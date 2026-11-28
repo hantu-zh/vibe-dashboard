@@ -23,9 +23,14 @@ const qInput = $('qName'), dimSel = $('dim'), scopeSel = $('scope'),
 
 // ───────── 数据加载 ─────────
 // 先拉轻量索引（供列表/候选），完整特征库在首次检索时按需加载
+/* 相对资源基路径：本脚本被根目录(similar.html)与 king/(sim.html) 共用。
+   fetch 相对路径按「页面 URL」解析——king/ 下打开时会请求 king/xxx.json 导致 404→HTML→JSON 解析失败。
+   故 king/ 下回根目录取特征库（2026-11-28 king/sim.html 并入后修复）。 */
+const LIB_BASE = /\/king\//.test(location.pathname) ? '../' : '';
+
 async function boot() {
   try {
-    const r = await fetch('trend_features_index.json');   // 每日收盘后才更新；去 ?t= 复用浏览器 10min 缓存（github.io max-age=600）
+    const r = await fetch(LIB_BASE + 'trend_features_index.json');   // 每日收盘后才更新；去 ?t= 复用浏览器 10min 缓存（github.io max-age=600）
     const data = await r.json();
     ALL = data.stocks || [];
     BYCODE = {}; ALL.forEach(s => BYCODE[s.code] = s);
@@ -84,7 +89,7 @@ function ensureFull() {
   if (FULL) return Promise.resolve(FULL);
   if (_fullReq) return _fullReq;
   statusEl.textContent = '首次检索：加载特征库…（约 1.2MB，请稍候）';
-  _fullReq = fetch('trend_features.json')
+  _fullReq = fetch(LIB_BASE + 'trend_features.json')
     .then(r => r.json())
     .then(data => {
       FULL = data.stocks || [];
@@ -109,7 +114,7 @@ function ensureQ() {
   if (QFULL) return Promise.resolve(QFULL);
   if (_qReq) return _qReq;
   statusEl.textContent = '加载四合一(q)序列…（约 1.3MB，请稍候）';
-  _qReq = fetch('trend_features_q.json')
+  _qReq = fetch(LIB_BASE + 'trend_features_q.json')
     .then(r => r.json())
     .then(data => {
       QFULL = data.stocks || [];
@@ -129,7 +134,7 @@ function ensureQ() {
 // 历史区间模式需要「带逐根日期」的源段 → 懒加载 kline_cache（371 只看板自选池）
 async function ensureKlineCache() {
   if (KC) return KC;
-  const r = await fetch('kline_cache.json?t=' + Date.now());
+  const r = await fetch(LIB_BASE + 'kline_cache.json?t=' + Date.now());
   const data = await r.json();
   KC = data.stocks || {};
   return KC;
@@ -295,7 +300,7 @@ function saveSelf() { localStorage.setItem(SELF_KEY, JSON.stringify([...SELF]));
 function selfCodes() {
   const set = new Set(SELF);
   try {
-    const xhr = new XMLHttpRequest(); xhr.open('GET', 'strongbuy_data.json', false); xhr.send();
+    const xhr = new XMLHttpRequest(); xhr.open('GET', LIB_BASE + 'strongbuy_data.json', false); xhr.send();
     if (xhr.status === 200) {
       const d = JSON.parse(xhr.responseText);
       (d.stocks || []).forEach(s => set.add(String(s.code)));
