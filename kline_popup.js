@@ -2014,7 +2014,10 @@ function getKline(code, period) {
           ? window.TDXIndicator.renderTabbedSub(ind)
           : window.TDXIndicator.render(ind, { tables: wantAll ? 'all' : 'current' });
         injectBoxOverlay(document.getElementById('kl-chart-wrap'), state.chart, ind);
-        loadFundFor(wrap, state.code, ind);
+        loadFundFor(wrap, state.code, ind, function (fu) {
+          /* B 弹窗板块反向下钻兜底：board_members 未收录的个股，fund 链解析出行业板块后出热力 */
+          if (typeof modalFundCb === 'function') { try { modalFundCb(fu); } catch (e) { } }
+        });
       } catch (e) {
         wrap.innerHTML = '<div class="kl-note">副图计算异常：' + (e && e.message ? e.message : e) + '</div>';
       }
@@ -2039,6 +2042,159 @@ function getKline(code, period) {
       cur.allBars = deep.bars.slice(0, idx + 1);
       if (cur.allBars.length > cur.bars.length) renderIndicator();
     }).catch(function () { });
+  }
+
+  /* ── B 弹窗：AI通道 + 板块反向下钻（2026-11-28，与 A 弹窗同款） ──
+   * 每次 render() 后调用：标题按钮/热力容器都是新建 DOM，监听器随 DOM 重建，无需解绑。
+   * 异步回调用 heatBox.isConnected 守卫：用户切周期/切股票后 DOM 已换，旧回调直接丢弃。 */
+  var modalFundCb = null;
+  function wireModalExtras() {
+    var body = document.getElementById('kl-pop-body');
+    if (!body || !state.chart) return;
+    var chart = state.chart, code = state.code, nm = state.name || '';
+    var opts = state.opts || {};
+
+    /* 1) AI 通道开关（与 A 弹窗共用 localStorage kl_chan_on；叠加层 class kl-chan-ov
+     *    不参与 injectFormulaOverlay 的「清除全部 .kl-fml-ov」逻辑，切副图不会冲掉） */
+    var chanBtn = body.querySelector('[data-chan-btn]');
+    function drawChan(on) {
+      var el = document.getElementById('kl-chart-wrap');
+      if (!el) return false;
+      var old = el.querySelector('svg.kl-chan-ov');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      if (!on) return false;
+      var csvg = channelOverlaySVG(chart);
+      if (!csvg) return false;
+      el.insertAdjacentHTML('beforeend', csvg);
+      return true;
+    }
+    if (chanBtn) {
+      chanBtn.addEventListener('click', function () {
+        var el = document.getElementById('kl-chart-wrap');
+        var on = !!(el && el.querySelector('svg.kl-chan-ov'));
+        var ok = drawChan(!on);
+        chanBtn.classList.toggle('on', ok);
+        try { localStorage.setItem('kl_chan_on', ok ? '1' : '0'); } catch (e) { }
+        if (!ok && !on) chanBtn.title = 'AI通道：本窗口枢轴不足（需≥3个高/低点），未画出';
+      });
+      try {
+        if (localStorage.getItem('kl_chan_on') === '1' && drawChan(true)) chanBtn.classList.add('on');
+      } catch (e) { }
+    }
+
+    /* 2) 板块反向下钻 */
+    var chipBtn = body.querySelector('[data-board-chip]');
+    var heatBox = body.querySelector('[data-board-heat]');
+    if (!chipBtn || !heatBox) return;
+    var curBk = '', curBkName = '';
+    function setChip(text, show) {
+      if (!show) { chipBtn.hidden = true; chipBtn.textContent = ''; chipBtn.title = ''; return; }
+      chipBtn.textContent = text; chipBtn.title = text; chipBtn.hidden = false;
+    }
+    function heatRow(lab, inner) {
+      return '<div class="kl-heat-row"><span class="kl-heat-lab">' + lab + '</span>' + inner + '</div>';
+    }
+    function chipHtml(attrs, text, cls2) {
+      return '<button class="kl-heat-chip' + (cls2 ? ' ' + cls2 : '') + '"' + attrs + '>' + text + '</button>';
+    }
+    function openBoardKline(bk, bkName) {
+      window.openKlineModal(bk, bkName || '', { tables: 'all', origin: { code: code, name: nm, period: 'day' } });
+    }
+    function renderHeatFor(bk, bkName, isStockView) {
+      curBk = bk; curBkName = bkName || '';
+      loadBoardMembers().then(function (bm) {
+        if (!heatBox.isConnected || curBk !== bk) return;
+        var rec = bm && bm.boards && bm.boards[bk];
+        if (!rec) {
+          heatBox.hidden = false;
+          heatBox.innerHTML = heatRow('成员热力', '<span class="kl-heat-lab">' + escapeHtml(bk.toUpperCase()) + ' 未收录成员</span>');
+          return;
+        }
+        var members = rec.c || [];
+        heatBox.hidden = false;
+        heatBox.innerHTML = heatRow('成员热力', '<span class="kl-heat-lab">' + escapeHtml(bkName || rec.n || bk) + ' · ' + members.length + '只 · 涨跌加载中…</span>');
+        loadCacheJson().then(function () { return fetchMemberQuotes(members); }).then(function (quotes) {
+          if (!heatBox.isConnected || curBk !== bk) return;
+          var cur6 = normAShare(code) || '';
+          var list = members.slice(0, 120), enriched = [], i;
+          for (i = 0; i < list.length; i++) {
+            var c6 = String(list[i]);
+            var q = quotes && quotes[c6];
+            enriched.push({ c: c6, n: (q && q.name) || '', chg: (q && q.chg != null) ? q.chg : cacheMemberChg(c6) });
+          }
+          enriched.sort(function (a, b2) {
+            if (a.chg == null && b2.chg == null) return 0;
+            if (a.chg == null) return 1;
+            if (b2.chg == null) return -1;
+            return b2.chg - a.chg;
+          });
+          var cap = 40, shown = [];
+          for (i = 0; i < enriched.length; i++) {
+            if (i < cap || enriched[i].c === cur6) shown.push(enriched[i]);
+          }
+          var note = enriched.length > shown.length ? '（涨跌前' + cap + '）' : '';
+          var chips = '';
+          for (i = 0; i < shown.length; i++) {
+            var it = shown[i];
+            var cc = it.chg == null ? '' : (it.chg > 0 ? 'up' : (it.chg < 0 ? 'dn' : ''));
+            if (it.c === cur6) cc += ' cur';
+            var txt = (it.n ? it.n + ' ' : '') + it.c + (it.chg == null ? '' : ' ' + pct(it.chg));
+            chips += chipHtml(' data-mem="' + escapeHtml(it.c) + '" title="查看K线"', escapeHtml(txt), cc);
+          }
+          chips += chipHtml(' data-kline="1" title="切到该板块K线"', '看板块K线 ▸');
+          var html2 = heatRow('成员热力' + note, chips);
+          if (isStockView) {
+            var bl = stockBoards(cur6);
+            if (bl.length > 1) {
+              var bchips = '';
+              for (i = 0; i < bl.length; i++) {
+                bchips += chipHtml(' data-bk="' + escapeHtml(bl[i].bk) + '" data-bkn="' + escapeHtml(bl[i].n) + '"', escapeHtml(bl[i].n), bl[i].bk === bk ? 'on' : '');
+              }
+              html2 = heatRow('所属板块', bchips) + html2;
+            }
+          }
+          heatBox.innerHTML = html2;
+        });
+      });
+    }
+    heatBox.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('.kl-heat-chip') : null;
+      if (!t) return;
+      if (t.getAttribute('data-kline')) { openBoardKline(curBk, curBkName); return; }
+      if (t.getAttribute('data-bk')) { renderHeatFor(t.getAttribute('data-bk'), t.getAttribute('data-bkn'), true); return; }
+      if (t.getAttribute('data-mem')) {
+        var mc = t.getAttribute('data-mem');
+        window.openKlineModal(mc, '', { tables: 'all' });
+      }
+    });
+    chipBtn.addEventListener('click', function () {
+      if (opts.origin) {
+        window.openKlineModal(opts.origin.code, opts.origin.name || '', { tables: 'all' });
+      } else if (curBk) {
+        openBoardKline(curBk, curBkName);
+      }
+    });
+    /* fund 链兜底：board_members 未收录该股时，getFundInfo 解析出的行业板块出热力 */
+    modalFundCb = function (fu) {
+      if (!fu || !heatBox.isConnected) return;
+      if (curBk || !fu.boardCode || !/^bk/i.test(String(fu.boardCode))) return;
+      renderHeatFor(String(fu.boardCode).toLowerCase(), fu.boardName || '', true);
+    };
+    /* 初始化：板块视图（含 origin 返回芯片）→ 直接出成员热力；个股 → board_members 倒排 */
+    if (opts.origin || /^bk/i.test(code)) {
+      setChip(opts.origin ? ('← 返回 ' + (opts.origin.name || '') + ' ' + opts.origin.code) : '', !!opts.origin);
+      renderHeatFor(String(code).toLowerCase(), nm, /^bk/i.test(code));
+      return;
+    }
+    var code6 = normAShare(code) || '';
+    if (!code6) return;
+    loadBoardMembers().then(function (bm) {
+      if (!heatBox.isConnected) return;
+      var bl = bm ? stockBoards(code6) : [];
+      if (!bl.length) return;   // 未收录 → 等 fund 链兜底（modalFundCb）
+      bl.sort(function (a, b2) { return (a.t === 'industry' ? 0 : 1) - (b2.t === 'industry' ? 0 : 1); });
+      renderHeatFor(bl[0].bk, bl[0].n, true);
+    });
   }
 
   function render() {
@@ -2124,6 +2280,7 @@ function getKline(code, period) {
 
       '<div class="kl-tip" id="kl-tipbox"></div></div>';
     // 主图下方：通达信「箱体操盘 + 四合一副图」独立面板（由 kline_indicator.js 渲染）
+    html += '<div class="kl-board-heat" data-board-heat hidden></div>';
     html += '<div class="kl-sub-label">' + (state.opts && state.opts.tables === 'all'
       ? '副图（四合一 / 缠论 / 寒梅傲雪 / 钱龙风格线 / MACD / 大观顾蓝）· 点标签切换'
       : '箱体操盘 · 四合一副图（MACD/量比/换手率/RSI + 箱体/买卖点）') + '</div>';
@@ -2164,6 +2321,8 @@ function getKline(code, period) {
 
     renderIndicator();
 
+    wireModalExtras();
+
 
     // 钩子：渲染完毕后通知调用方，让调用方可以注入侧栏 / 额外数据；未定义此函数则完全无影响（保持向后兼容）。
     if (typeof window.__KLINE_POPUP_RENDERED__ === 'function') {
@@ -2187,6 +2346,10 @@ function getKline(code, period) {
       '<span class="kl-margin" data-margin-code="' + mc + '" hidden title="融资融券标的">融</span>' +
 
       '<span class="kl-live">K线弹窗</span>' +
+
+      '<button class="kl-fsbtn" data-chan-btn title="AI通道：枢轴回归自动画通道（开关）">AI通道</button>' +
+
+      '<button class="kl-board-chip" data-board-chip hidden></button>' +
 
       '<button class="kl-fsbtn" title="全屏" onclick="klToggleFullscreen(this)">⛶</button>' +
 
