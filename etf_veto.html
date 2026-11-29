@@ -166,6 +166,10 @@
     .toc a.toc-top{margin:0;border-top:0;padding:4px 9px}
   }
   @media(max-width:820px){.grid3{grid-template-columns:1fr}.sig{grid-template-columns:1fr}}
+  /* 上下两图同步虚十字线 */
+  .xh-tip{position:fixed;z-index:9999;pointer-events:none;display:none;background:rgba(31,36,48,.94);color:#fff;border-radius:8px;padding:8px 11px;font-size:11.5px;line-height:1.65;box-shadow:0 6px 20px rgba(0,0,0,.22);white-space:nowrap}
+  .xh-tip b{font-weight:600}
+  .xh-tip .xh-d{color:#9fd0ff;margin-bottom:1px}
 </style>
 </head>
 <body>
@@ -322,7 +326,7 @@
     <b style="font-size:12px;color:var(--ink2)">上图 · 指数走势</b>
     <button data-tab="hs300" class="sel">沪深300</button>
     <button data-tab="cyb">创业板指</button>
-    <span class="dc-hint" id="dcHint">▼ VETO触发 · 琥珀条=双确认周 · 与下图共用周期</span>
+    <span class="dc-hint" id="dcHint">▼ VETO触发 · 琥珀条=双确认周 · 与下图共用周期 · 移动鼠标看同步虚十字线</span>
   </div>
   <div id="lineChart"></div>
   <div class="foot" id="dcFoot" style="margin-top:2px;font-size:11px;color:var(--ink3)">上图：主线 = 收盘价（蓝）；淡线 = MA20 / MA60。指数日K截至 11-27，比双确认判定（融资11-19/指数11-20）<b>新一周</b>，末周暂无融资判定，勿把指数新高误当成新信号。</div>
@@ -888,6 +892,8 @@ function dcRender(years){
   p.push('<rect x="490" y="18" width="12" height="12" fill="#D98A0B" rx="1"/><text x="507" y="28" font-size="11" fill="#5a6472">双确认成立</text>');
   p.push('<path d="M653 24 L661 24 L657 18 Z" fill="#1D9E75"/><text x="666" y="28" font-size="11" fill="#5a6472">VETO触发周</text>');
 
+  p.push('<g id="dcXH" style="display:none;pointer-events:none"><line id="dcXV" x1="55" y1="34" x2="55" y2="300" stroke="#5a6472" stroke-width="1" stroke-dasharray="4 3"/><line id="dcXHh" x1="55" y1="140" x2="905" y2="140" stroke="#5a6472" stroke-width="1" stroke-dasharray="4 3"/><circle id="dcXC" cx="55" cy="140" r="3.5" fill="#1b5fa8" style="display:none"/></g>');
+  window.DC_LAST={data:data,x0:x0,W:W,gw:gw,years:years,m:m};
   document.getElementById('dcChart').innerHTML='<svg viewBox="0 0 960 340" width="100%" role="img" style="display:block"><title>融资余额与沪深300周环比双确认图</title>'+p.join('')+'</svg>';
 }
 /* ---- 指数线性图数据（同源 fetch chan_overlay.json，收盘价+缠论一份数据，懒加载一次） ---- */
@@ -1032,6 +1038,8 @@ function lineRender(key,years){
     p.push('<circle cx="775" cy="24" r="3" fill="#d32f2f"/><text x="782" y="28" font-size="11" fill="#5a6472">1S/2S/3S 卖</text>');
   }
   p.push('<text x="'+x1+'" y="336" text-anchor="end" font-size="10" fill="#8b95a3">'+nm+' · 日K与缠论同源 · 截至 '+asof+' · 方向与VETO/双确认交叉参考</text>');
+  p.push('<g id="lnXH" style="display:none;pointer-events:none"><line id="lnXV" x1="55" y1="34" x2="55" y2="300" stroke="#5a6472" stroke-width="1" stroke-dasharray="4 3"/><line id="lnXHh" x1="55" y1="170" x2="905" y2="170" stroke="#5a6472" stroke-width="1" stroke-dasharray="4 3"/><circle id="lnXC" cx="55" cy="170" r="3.5" fill="#1b5fa8" style="display:none"/></g>');
+  window.LINE_LAST={data:data,x0:x0,W:W,yTop:yTop,yBot:yBot,lo:lo,hi:hi,H:H,m:m,key:key,keyName:nm};
   box.innerHTML='<svg viewBox="0 0 960 340" width="100%" role="img" style="display:block"><title>'+nm+'指数走势与VETO标记</title>'+p.join('')+'</svg>';
 }
 
@@ -1071,6 +1079,89 @@ function renderCurrent(){
   // 首屏：柱状图立即出；线性图懒加载一次后同窗口渲染
   dcRender(0.5);
   loadChanData(function(){dcUpdateFoot();renderCurrent()});
+})();
+
+/* ============ 上下两图同步虚十字线 ============ */
+(function(){
+  var tip=document.createElement('div');tip.className='xh-tip';document.body.appendChild(tip);
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+  function svgPoint(svg,cx,cy){
+    try{
+      var pt=svg.createSVGPoint();pt.x=cx;pt.y=cy;
+      var m=svg.getScreenCTM();if(!m)return null;
+      return pt.matrixTransform(m.inverse());
+    }catch(e){return null}
+  }
+  function setAttr(id,k,v){var el=document.getElementById(id);if(el)el.setAttribute(k,v)}
+  function show(id,on){var el=document.getElementById(id);if(el)el.style.display=on?'':'none'}
+
+  // 去掉原生 SVG <title> 提示，避免与自定义 tooltip 重叠
+  try{
+    var mo=new MutationObserver(function(muts){
+      muts.forEach(function(m){
+        [].forEach.call(m.addedNodes||[],function(n){
+          if(n.nodeType===1&&n.querySelectorAll){
+            [].forEach.call(n.querySelectorAll('title'),function(t){t.parentNode.removeChild(t)});
+          }
+        });
+      });
+    });
+    ['lineChart','dcChart'].forEach(function(id){var b=document.getElementById(id);if(b)mo.observe(b,{childList:true,subtree:true})});
+  }catch(e){}
+
+  function move(e,which){
+    var box=document.getElementById(which==='ln'?'lineChart':'dcChart');if(!box)return;
+    var svg=box.querySelector('svg');if(!svg)return;
+    var loc=svgPoint(svg,e.clientX,e.clientY);if(!loc)return;
+    var xv=clamp(loc.x,55,905), yv=loc.y;
+
+    // 两图竖线同步（同一相对位置）
+    setAttr('lnXV','x1',xv.toFixed(1));setAttr('lnXV','x2',xv.toFixed(1));
+    setAttr('dcXV','x1',xv.toFixed(1));setAttr('dcXV','x2',xv.toFixed(1));
+    show('lnXH',true);show('dcXH',true);
+
+    var L=window.LINE_LAST, D=window.DC_LAST, html='';
+    if(which==='ln'&&L){
+      var hy=clamp(yv,L.yTop,L.yBot);
+      setAttr('lnXHh','y1',hy.toFixed(1));setAttr('lnXHh','y2',hy.toFixed(1));
+      show('lnXHh',true);show('dcXHh',false);
+      var i=clamp(Math.round((xv-L.x0)/L.W*(L.m-1)),0,L.m-1), row=L.data[i];
+      if(row){
+        var cy=L.yBot-(row[1]-L.lo)/(L.hi-L.lo)*L.H;
+        show('lnXC',true);setAttr('lnXC','cx',xv.toFixed(1));setAttr('lnXC','cy',cy.toFixed(1));
+        show('dcXC',false);
+        html='<div class="xh-d">'+L.keyName+' '+row[0]+'</div><div>收盘价 <b>'+row[1].toFixed(2)+'</b></div>';
+      }
+    }else if(which==='dc'&&D){
+      var hy2=clamp(yv,34,300);
+      setAttr('dcXHh','y1',hy2.toFixed(1));setAttr('dcXHh','y2',hy2.toFixed(1));
+      show('dcXHh',true);show('lnXHh',false);
+      var j=clamp(Math.floor((xv-D.x0)/D.gw),0,D.m-1), r=D.data[j];
+      if(r){
+        show('dcXC',true);setAttr('dcXC','cx',xv.toFixed(1));setAttr('dcXC','cy','140');
+        show('lnXC',false);
+        var f=r[1]>=0?'+':'', g=r[2]>=0?'+':'';
+        html='<div class="xh-d">双确认周 '+r[0]+'</div><div>融资 <b>'+f+r[1].toFixed(2)+'%</b> · 沪深300 <b>'+g+r[2].toFixed(2)+'%</b></div>'+(r[4]?'<div style="color:#1D9E75">● VETO触发周</div>':'');
+      }
+    }
+    if(html){
+      tip.innerHTML=html;tip.style.display='block';
+      var tw=tip.offsetWidth||170, th=tip.offsetHeight||60;
+      var tx=e.clientX+14, ty=e.clientY-10;
+      if(tx+tw>window.innerWidth-8)tx=e.clientX-tw-14;
+      if(ty+th>window.innerHeight-8)ty=window.innerHeight-th-8;
+      tip.style.left=tx+'px';tip.style.top=ty+'px';
+    }else tip.style.display='none';
+  }
+  function leave(){
+    show('lnXH',false);show('dcXH',false);show('lnXHh',false);show('dcXHh',false);
+    show('lnXC',false);show('dcXC',false);tip.style.display='none';
+  }
+  ['lineChart','dcChart'].forEach(function(id){
+    var box=document.getElementById(id);if(!box)return;
+    box.addEventListener('mousemove',function(e){move(e,id==='lineChart'?'ln':'dc')});
+    box.addEventListener('mouseleave',leave);
+  });
 })();
 
 /* ============ 右侧目录滚动高亮 ============ */
