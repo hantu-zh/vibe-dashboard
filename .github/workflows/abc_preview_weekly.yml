@@ -1,0 +1,89 @@
+name: abc_preview_weekly
+
+# ABC 月线池「每周预选 · 观察中」自动更新
+# 2026-11-29 上线：此前 abc_preview.json / abc_preview_hist.json 是 11-15 手工一次性上传，
+# 从无自动更新。本 workflow 每周末用「当月未走完的月线」预演，产出观察名单（不进正式池）。
+# 引擎与月线缓存都在仓库 abc_pool_engine/，解压缓存后纯本地计算，不依赖行情接口实时可用。
+
+on:
+  schedule:
+    # 北京时间每周六 20:40（UTC 12:40）——当周最后交易日收盘后，周线数据稳定
+    - cron: '40 12 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: abc-preview-weekly
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 依赖
+        run: python -m pip install --quiet numpy pandas
+
+      - name: 解压月线缓存
+        run: tar -xzf abc_pool_engine/data/monthly_bfq.tar.gz -C abc_pool_engine/data
+
+      - name: 刷新全市场月线（bfq）
+        run: |
+          python abc_pool_engine/stock_pool.py refresh --all-a --include-existing --workers 12 2>&1 | tee /tmp/refresh.log
+          python - <<'PY'
+          import re
+          txt = open('/tmp/refresh.log', encoding='utf-8', errors='replace').read()
+          m = re.search(r'成功\s*(\d+)\s*/\s*失败\s*(\d+)', txt)
+          ok, fail = (int(m.group(1)), int(m.group(2))) if m else (0, 9999)
+          rate = ok / (ok + fail) if (ok + fail) else 0
+          print('月线刷新 成功=%d 失败=%d 成功率=%.1f%%' % (ok, fail, rate * 100))
+          if rate < 0.90:
+              raise SystemExit('::error::月线刷新成功率过低（%.1f%%），中止预选' % (rate * 100))
+          PY
+
+      - name: 计算每周预选
+        id: calc
+        run: |
+          python abc_pool_engine/abc_preview.py --quiet
+          python - <<'PY'
+          import json, os, pathlib
+          d = json.loads(pathlib.Path('king/abc_preview.json').read_text(encoding='utf-8'))
+          print('week=%s as_of=%s preview=%d' % (d.get('week'), d.get('as_of'), d.get('preview_count', 0)))
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write('week=%s\n' % d.get('week', ''))
+              f.write('asof=%s\n' % d.get('as_of', ''))
+          PY
+
+      - name: 回压月线缓存
+        run: |
+          cd abc_pool_engine/data
+          rm -f monthly_bfq.tar.gz
+          tar -czf monthly_bfq.tar.gz monthly_bfq
+          ls -lh monthly_bfq.tar.gz
+
+      - name: 提交
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add king/abc_preview.json king/abc_preview_hist.json abc_pool_engine/data/monthly_bfq.tar.gz
+          git diff --cached --quiet && { echo "本周无变化，无需提交"; exit 0; }
+          git commit -m "chore(abc): 每周预选更新 周=${{ steps.calc.outputs.week }} 数据=${{ steps.calc.outputs.asof }} [skip ci]"
+          for i in 1 2 3 4 5; do
+            if git push; then echo "pushed"; exit 0; fi
+            echo "push 冲突，第 $i 次重试"
+            git pull --rebase --autostash || true
+            sleep $((i * 3))
+          done
+          echo "push 失败"; exit 1
