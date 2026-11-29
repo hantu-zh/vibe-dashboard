@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>步骤清单 · 5步复盘 | 方瑟</title>
+<style>
+  :root { --neon-purple:#b829ff; --neon-cyan:#00fff2; --dark-bg:#0b0b10; --card-bg:#16161d;
+          --surface-2:#1e1e26; --line:rgba(255,255,255,0.055); --up:#ef5350; --down:#26c281;
+          --warn:#c9a86a; --muted:#8b93a3; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans SC',sans-serif;
+         background:var(--dark-bg); color:#e6e7eb; min-height:100vh; padding:22px; }
+  .container { max-width:1000px; margin:0 auto; }
+  header { text-align:center; margin-bottom:18px; padding:18px; border-radius:12px;
+           background:var(--card-bg); border:1px solid var(--line); }
+  h1 { font-size:1.7em; color:#f2e9f7; font-weight:600; }
+  .sub { color:var(--muted); font-size:0.88em; margin-top:8px; }
+  .progress-wrap { background:var(--card-bg); border:1px solid var(--line); border-radius:12px;
+                   padding:14px 18px; margin-bottom:16px; }
+  .progress-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:9px; }
+  .progress-top b { color:var(--neon-cyan); font-size:1.1em; }
+  .bar { height:8px; border-radius:6px; background:var(--surface-2); overflow:hidden; }
+  .bar > i { display:block; height:100%; width:0; border-radius:6px;
+             background:linear-gradient(90deg,#b829ff,#00fff2); transition:width .3s; }
+  .step { background:var(--card-bg); border:1px solid var(--line); border-radius:12px;
+          padding:14px 18px; margin-bottom:12px; transition:.2s; }
+  .step.done { border-color:rgba(0,255,242,0.3); background:linear-gradient(135deg,rgba(0,255,242,0.04),var(--card-bg)); }
+  .step-h { display:flex; align-items:flex-start; gap:12px; }
+  .chk { flex:0 0 auto; width:24px; height:24px; margin-top:2px; cursor:pointer; accent-color:var(--neon-purple); }
+  .step-body { flex:1; min-width:0; }
+  .step-title { font-size:1.02em; font-weight:600; color:#f2e9f7; display:flex; justify-content:space-between; }
+  .asof { font-size:0.72em; padding:2px 8px; border-radius:20px; color:var(--neon-cyan);
+          background:rgba(0,255,242,0.08); border:1px solid rgba(0,255,242,0.22); white-space:nowrap; font-weight:400; }
+  .asof.stale { color:var(--warn); background:rgba(201,168,106,0.08); border-color:rgba(201,168,106,0.3); }
+  .digest { font-size:0.84em; color:#b9c0cd; line-height:1.55; margin-top:7px; }
+  .digest .chip { display:inline-block; font-size:0.94em; padding:2px 8px; margin:2px 5px 2px 0;
+                  border-radius:6px; background:var(--surface-2); border:1px solid var(--line); }
+  .up { color:var(--up); } .down { color:var(--down); }
+  textarea { width:100%; margin-top:9px; min-height:44px; resize:vertical; padding:8px 10px;
+             border-radius:8px; border:1px solid var(--line); background:var(--surface-2);
+             color:#e6e7eb; font-family:inherit; font-size:0.85em; line-height:1.5; }
+  textarea:focus { outline:none; border-color:rgba(184,41,255,0.5); }
+  .ta-ph { color:#5f6675; }
+  .plan-card { display:none; margin-top:18px; background:linear-gradient(135deg,rgba(184,41,255,0.12),rgba(0,255,242,0.08));
+               border:1px solid rgba(184,41,255,0.4); border-radius:12px; padding:18px; }
+  .plan-card.show { display:block; }
+  .plan-card h2 { font-size:1.1em; color:#fff; margin-bottom:10px; }
+  .plan-card pre { white-space:pre-wrap; font-family:inherit; font-size:0.86em; line-height:1.7; color:#dfe3ec; }
+  .btn { padding:8px 16px; margin-top:10px; border-radius:8px; cursor:pointer; font-size:0.85em;
+         border:1px solid rgba(0,255,242,0.4); background:rgba(0,255,242,0.1); color:var(--neon-cyan); font-family:inherit; }
+  .btn:hover { background:rgba(0,255,242,0.2); }
+  .foot { text-align:center; color:var(--muted); font-size:0.78em; margin-top:18px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>✅ 步骤清单 · 5步复盘</h1>
+    <div class="sub">大盘温度 → 板块资金 → 龙虎榜 → 消息面 → 明日计划 · 逐项核对并留痕</div>
+  </header>
+
+  <div class="progress-wrap">
+    <div class="progress-top"><span>今日进度</span><b id="pnum">0 / 5 完成</b></div>
+    <div class="bar"><i id="pbar"></i></div>
+  </div>
+
+  <div id="steps"></div>
+
+  <div class="plan-card" id="planCard">
+    <h2>📋 明日计划摘要（已勾选步骤 + 你的备注）</h2>
+    <pre id="planTxt"></pre>
+    <button class="btn" id="copyBtn">复制摘要</button>
+  </div>
+
+  <div class="foot">勾选与备注按日期保存在本机浏览器（localStorage），每天一份 · 与「复盘工作台」共用同一批数据源</div>
+</div>
+
+<script>
+var KEY='review_checklist_v1';
+var STEPS=[
+  {id:'temp', title:'① 大盘温度', src:'breadth_snapshot.json', digest:function(d){
+      if(!d) return '数据不可用'; var lv={green:'偏暖',red:'偏冷',yellow:'中性'}[d.level]||d.level||'—';
+      return '温度 <b>'+d.score+'</b>（'+lv+'）· 覆盖 '+d.coverage+'/6 · 交易日 '+d.trading_day; }},
+  {id:'board', title:'② 板块资金', src:'market_review.json', digest:function(d){
+      if(!d) return '数据不可用'; var secs=(d.sectors||[]).slice(0,4).map(function(s){return s.name;});
+      var m=(d.money||{}).total_main_yi;
+      return '主力净流入 '+(m!=null?m:'—')+' 亿 · 领涨：'+secs.join(' / '); }},
+  {id:'dragon', title:'③ 龙虎榜', src:'jinlin_dragon.json', digest:function(d){
+      if(!d) return '数据不可用'; var last=(d.days||[])[0]||{};
+      var pm=(last.premium||[]).slice(0,5).map(function(s){return s.name;});
+      return (last.date||'')+' · 新高溢价：'+(pm.join(' / ')||'无'); }},
+  {id:'news', title:'④ 消息面', src:'ai_analysis_report.json', digest:function(d){
+      if(!d) return '数据不可用'; var first=(d.report||'').split(/\n/).filter(function(x){return x.trim();})[0]||'';
+      return (d.date||'')+' · '+first.replace(/[#*]/g,'').slice(0,80); }},
+  {id:'plan', title:'⑤ 明日计划', src:'king/picks.json', digest:function(d){
+      if(!d) return '数据不可用'; var recs=d.records||[];
+      return '精选池 '+(d.data_date||'')+' · 共 '+recs.length+' 只 · 待你确认明日操作'; }}
+];
+var TODAY=new Date().toISOString().slice(0,10);
+var store=load();
+function load(){ try{ var o=JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ o={}; }
+  if(!o[TODAY]) o[TODAY]={done:{},note:{},digest:{}}; return o; }
+function save(){ localStorage.setItem(KEY,JSON.stringify(store)); }
+var day=store[TODAY];
+
+function jget(u){ return fetch(u+'?cb='+Date.now(),{cache:'no-store'}).then(function(r){
+  if(!r.ok) throw new Error(u); return r.json(); }); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+function render(){
+  var box=document.getElementById('steps'), html='';
+  STEPS.forEach(function(s){
+    var checked=day.done[s.id]?'checked':'';
+    var note=day.note[s.id]||'';
+    var dig=day.digest[s.id]||'读取中…';
+    var dc=(dig.indexOf('截至')>=0 && dig.indexOf('stale')>=0)?' stale':'';
+    html+='<div class="step'+(day.done[s.id]?' done':'')+'" id="step-'+s.id+'">'
+      +'<div class="step-h"><input type="checkbox" class="chk" data-id="'+s.id+'" '+checked+'>'
+      +'<div class="step-body"><div class="step-title"><span>'+s.title+'</span><span class="asof'+dc+'" id="asof-'+s.id+'">—</span></div>'
+      +'<div class="digest" id="dig-'+s.id+'">'+dig+'</div>'
+      +'<textarea data-note="'+s.id+'" placeholder="写下你的核对结论 / 备注（自动保存）…">'+esc(note)+'</textarea>'
+      +'</div></div></div>';
+  });
+  box.innerHTML=html;
+  box.querySelectorAll('.chk').forEach(function(el){ el.addEventListener('change',function(){
+    day.done[el.dataset.id]=el.checked; save(); render(); updateProgress(); }); });
+  box.querySelectorAll('textarea').forEach(function(el){ el.addEventListener('input',function(){
+    day.note[el.dataset.id]=el.value; save(); updateProgress(); }); });
+  STEPS.forEach(function(s){
+    jget(s.src).then(function(d){
+      var dt=(d&&(d.trading_day||d.date||d.data_date||(d._meta&&d._meta.asof)||d.generated_at||'')||'').slice(0,10);
+      if(dt){ var a=document.getElementById('asof-'+s.id); if(a){ a.textContent='截至 '+dt.slice(5);
+        var stale=(TODAY.slice(0,7)!==dt.slice(0,7)); a.className='asof'+(stale?' stale':''); a.title='完整日期 '+dt; } }
+      var txt=s.digest(d); day.digest[s.id]=txt;
+      var dg=document.getElementById('dig-'+s.id); if(dg) dg.innerHTML=txt;
+    }).catch(function(){ var dg=document.getElementById('dig-'+s.id); if(dg) dg.innerHTML='<span style="color:#c9a86a">数据读取失败</span>'; });
+  });
+  updateProgress();
+}
+function updateProgress(){
+  var n=STEPS.filter(function(s){return day.done[s.id];}).length;
+  document.getElementById('pnum').textContent=n+' / 5 完成';
+  document.getElementById('pbar').style.width=(n/5*100)+'%';
+  var card=document.getElementById('planCard');
+  if(n===5){
+    var lines=['【明日计划 · '+TODAY+'】',''];
+    STEPS.forEach(function(s){
+      lines.push(s.title+'：'+(day.done[s.id]?'✓ 已核对':'○ 未核对'));
+      lines.push('  数据：'+String(day.digest[s.id]||'').replace(/<[^>]+>/g,''));
+      if(day.note[s.id]&&day.note[s.id].trim()) lines.push('  备注：'+day.note[s.id].trim());
+      lines.push('');
+    });
+    lines.push('（本摘要由步骤清单自动生成，请结合自身判断决策）');
+    document.getElementById('planTxt').textContent=lines.join('\n');
+    card.classList.add('show');
+  } else card.classList.remove('show');
+}
+document.getElementById('copyBtn').addEventListener('click',function(){
+  var t=document.getElementById('planTxt').textContent;
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){alert('已复制');});
+  else { var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
+         try{document.execCommand('copy');alert('已复制');}catch(e){} document.body.removeChild(ta); }
+});
+render();
+</script>
+</body>
+</html>

@@ -23,6 +23,17 @@ BOARD_KLINE_JSON = BASE_DIR / 'ai_analysis_board_kline.json'   # 板块日K缓�
 VALUATION_JSON = BASE_DIR / 'ai_analysis_valuation.json'       # 板块估值热度（collect_valuation.py 采集）
 OUTPUT_HTML = BASE_DIR / 'ai_analysis.html'
 
+# ── 复盘 Tab 壳药引（CSS/JS 全部外置，此处仅注入薄引导；用普通字符串规避 f-string 大括号转义）──
+REVIEW_TAB_BOOT = '''<div id="review-root" data-page="review_desk.html" data-label="复盘工作台"></div>
+<script>
+(function(){
+  var p = location.pathname, key = '/vibe-dashboard/', i = p.indexOf(key);
+  window.__SR__ = (i >= 0) ? p.substring(0, i + key.length) : (p.substring(0, p.lastIndexOf('/') + 1));
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = window.__SR__ + 'review_tabs.css?v=20261129a'; document.head.appendChild(l);
+  var s = document.createElement('script'); s.src = window.__SR__ + 'review_tabs.js?v=20261129a'; document.body.appendChild(s);
+})();
+</script>'''
+
 
 def md_to_html(md):
     """Markdown -> 折叠卡片式 HTML（## 标题 = 可展开卡片；风险提示单独红框）。"""
@@ -1120,6 +1131,7 @@ def build_html(data, report, slow_picks=None, slow_meta=''):
 </style>
 </head>
 <body>
+{REVIEW_TAB_BOOT}
 <div class="container">
   <header>
     <h1>📊 AI市场复盘报告</h1>

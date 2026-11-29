@@ -75,6 +75,17 @@ DAILY_PICKS_JSON  = BASE_DIR / 'daily_picks.json'
 SECTOR_RANK_JSON  = BASE_DIR / 'daily_picks.json'   # 复用
 OUTPUT_HTML       = BASE_DIR / 'research.html'
 
+# ── 复盘 Tab 壳药引（CSS/JS 全部外置，此处仅注入薄引导；用普通字符串规避 f-string 大括号转义）──
+REVIEW_TAB_BOOT = '''<div id="review-root" data-page="review_checklist.html" data-label="步骤清单·5步"></div>
+<script>
+(function(){
+  var p = location.pathname, key = '/vibe-dashboard/', i = p.indexOf(key);
+  window.__SR__ = (i >= 0) ? p.substring(0, i + key.length) : (p.substring(0, p.lastIndexOf('/') + 1));
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = window.__SR__ + 'review_tabs.css?v=20261129a'; document.head.appendChild(l);
+  var s = document.createElement('script'); s.src = window.__SR__ + 'review_tabs.js?v=20261129a'; document.body.appendChild(s);
+})();
+</script>'''
+
 # ── 选股系统关键字映射（从 daily_picks 中识别）──
 # 注: 底仓(CORE_STOCKS)已移除 —— 自选股票池不再硬编码任何股票，纯数据驱动(新闻事件 + 选股推荐)，见 build_dynamic_watchlist
 PICK_SYSTEMS = {
@@ -1396,6 +1407,7 @@ def generate_html(watchlist_stocks, events, meta, rps=None, funnel_html='',
   </style>
 </head>
 <body>
+  {REVIEW_TAB_BOOT}
   <div class="container">
     <header>
       <h1>投研信息筛选系统</h1>
