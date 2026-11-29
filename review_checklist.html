@@ -28,6 +28,13 @@ button{cursor:pointer}button:hover{border-color:var(--cyan)}
 .contract{margin-top:12px;padding:12px;background:linear-gradient(180deg,var(--card2),#121722);border:1px solid var(--line);border-radius:12px}
 .contract .ctitle{font-weight:600;color:var(--violet);margin-bottom:6px}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.kv div{background:#111621;border-radius:8px;padding:8px;font-size:11px;color:var(--mut)}.kv b{display:block;color:var(--txt);font-size:13px}
+.factors{margin-top:9px;padding:9px;background:#111621;border:1px solid var(--line);border-radius:9px}
+.factors .ft{display:flex;justify-content:space-between;gap:8px;font-size:11px;font-weight:600;color:var(--violet);margin-bottom:6px}
+.factors .fl{display:flex;flex-wrap:wrap;gap:6px}
+.factor{display:inline-flex;align-items:center;gap:5px;background:#1b2230;border:1px solid var(--line);border-radius:7px;padding:4px 7px;font-size:11px;color:#cbd3e2}
+.factor b{color:var(--cyan);font-size:12px}.factor i{display:inline-block;width:34px;height:4px;background:#273044;border-radius:3px;overflow:hidden}
+.factor i em{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--violet))}
+.vetoline{margin-top:7px;font-size:11px;color:var(--mut);line-height:1.75}.vetoline b{color:var(--txt)}.vetoline .vk{color:var(--amber)}
 .foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .note{color:var(--mut);font-size:11px;margin-top:10px}
 @media(max-width:720px){.kv{grid-template-columns:1fr 1fr}}
@@ -39,6 +46,11 @@ button{cursor:pointer}button:hover{border-color:var(--cyan)}
   <div class="progress"><i id="pbar"></i></div>
 
   <div class="step"><h2>① 温度闸门 <small id="s1st">未判定</small></h2><div class="ev" id="e1">读取市场温度…</div>
+    <div class="factors" id="etfFactors">
+      <div class="ft"><span>ETF 参数影响因子 · 仓位建议依据</span><span id="etfFactorDate">—</span></div>
+      <div class="fl" id="etfFactorList"><span style="color:var(--mut)">读取 ETF 因子…</span></div>
+      <div class="vetoline" id="etfVetoLine">读取 ETF VETO 参数…</div>
+    </div>
     <div class="ctl"><select id="temp"><option value="0">冰点 · 0仓位</option><option value="0.2">偏冷 · 20%</option><option value="0.4" selected>中性 · 40%</option><option value="0.6">偏热 · 60%</option></select><span class="btns" data-step="1"><button data-gate="pass">通过</button><button data-gate="watch">观察</button><button data-gate="veto">否决</button></span></div>
     <textarea id="n1" placeholder="备注：为什么这个温度对应这个仓位上限？"></textarea>
   </div>
@@ -72,9 +84,12 @@ var KEY='review_gate_v2_'+new Date().toISOString().slice(0,10);
 var GATE={pass:"通过",watch:"观察",veto:"否决"};
 var state={gates:{},notes:{},temp:0.4,strategy:""};
 var REPORT=null;
+var ETF={factors:null,veto:null,n:"N=4"};
 function q(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]})}
 function pct(x){var n=Number(x);return isFinite(n)?(n*100).toFixed(1)+"%":"—"}
+function sgnPct(v){var n=Number(v);if(!isFinite(n))return "—";return '<span style="color:'+(n<0?"var(--green)":"var(--red)")+'">'+(n>0?"+":"")+n.toFixed(2)+"%</span>"}
+function sgnPlain(v){var n=Number(v);return isFinite(n)?((n>0?"+":"")+n.toFixed(2)+"%"):"—"}
 function openK(code,name){var w=(window.parent&&window.parent!==window)?window.parent:window;if(w.openKlineModal)w.openKlineModal(code,name||"",{tables:"all"});else if(w.openKline)w.openKline(code,name||"",{tables:"all"})}
 function load(){try{var s=localStorage.getItem(KEY);if(s){var o=JSON.parse(s);state.gates=o.gates||{};state.notes=o.notes||{};state.temp=o.temp==null?0.4:o.temp;state.strategy=o.strategy||""}}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
@@ -91,6 +106,27 @@ function fetchJson(u){return fetch(u+"?cb="+Date.now()).then(function(r){return 
 function fillTemp(d){
   var score=d&&d.score;var level=d&&d.level;
   q("e1").innerHTML='<div class="row"><b>宽度温度</b> '+esc(score)+' / '+esc(level)+'</div><div class="row">交易日 '+esc(d&&(d.trading_day||d.as_of))+' · 状态 '+esc(d&&d.status)+'</div>';
+}
+function fillEtfFactors(d){
+  var s=d&&d.sentiment;
+  if(!s||!s.factors){q("etfFactorList").textContent="ETF 因子暂不可用";return}
+  ETF.factors=s;
+  q("etfFactorDate").textContent=s.date||"—";
+  var fs=s.factors.map(function(f){
+    var v=Number(f.score),w=isFinite(v)?Math.max(0,Math.min(100,v)):0;
+    return '<span class="factor" title="'+esc(f.note||"")+'">'+esc(f.name)+' <b>'+esc(f.score)+'</b><i><em style="width:'+w+'%"></em></i></span>';
+  }).join("");
+  q("etfFactorList").innerHTML=fs+'<span class="factor" title="5因子等权合成">合成恐贪 <b>'+esc(s.value)+'</b></span>';
+}
+function fillEtfVeto(d){
+  var st=d&&d.status;
+  if(!st){q("etfVetoLine").textContent="ETF VETO 参数暂不可用";return}
+  ETF.veto=st;
+  var badge=(d.kv&&d.kv.veto_badge)||"",nm=(badge.match(/N=\d+/)||["N=4"])[0];
+  ETF.n=nm;
+  var veto=st.veto?'<b class="vk">触发</b>':'<b style="color:var(--green)">未触发</b>';
+  var sig=esc(st.signal_state||"—")+(Number(st.signal_days)>0?("（"+esc(st.signal_days)+"天）"):"");
+  q("etfVetoLine").innerHTML='VETO '+veto+' · 融资连降 <b>'+esc(st.fin_streak==null?"—":st.fin_streak)+'</b>/'+esc(nm)+' · 当周融资 '+sgnPct(st.fin_pct)+' · 指数 '+sgnPct(st.idx_pct)+' · 左侧信号 <b>'+sig+'</b> · 数据截至 '+esc((d.asof&&d.asof.signal)||"—");
 }
 function fillSectors(d){
   var ss=(d&&d.sectors)||[];var top=ss.slice(0,6).map(function(x){return esc(x.name)+' +'+esc(x.chg)+'%'}).join(" · ")||"—";
@@ -130,6 +166,8 @@ function planText(){
   for(var i=1;i<=5;i++)parts.push(i+"、"+(GATE[state.gates[i]]||"未判定")+"："+(state.notes[i]||"—"));
   var s=(REPORT&&REPORT.strategies||[]).filter(function(x){return x.id===state.strategy})[0];
   if(s){var sc=(s.score===null||s.score===undefined)?'信号流/未验证':(s.score+'分');parts.push("策略契约："+s.name+" · "+s.status+" · "+sc+" · 仓位上限 "+pct(Math.min(Number(state.temp)||0,Number(s.position_cap)||0)));}
+  if(ETF.factors){var ef=(ETF.factors.factors||[]).map(function(x){return x.name+" "+x.score}).join(" / ");parts.push("ETF参数影响因子："+ef+"（合成恐贪 "+ETF.factors.value+" · "+String(ETF.factors.date||"—")+"）");}
+  if(ETF.veto){parts.push("ETF VETO：连降"+String(ETF.veto.fin_streak==null?"—":ETF.veto.fin_streak)+"/"+ETF.n+" · 融资"+sgnPlain(ETF.veto.fin_pct)+" · 指数"+sgnPlain(ETF.veto.idx_pct)+" · "+(ETF.veto.veto?"触发":"未触发")+" · 信号"+String(ETF.veto.signal_state||"—"));}
   return parts.join("\n");
 }
 document.addEventListener("click",function(e){
@@ -138,10 +176,12 @@ document.addEventListener("click",function(e){
 });
 ["temp","strategy"].forEach(function(id){q(id).addEventListener("change",function(){state[id==="temp"?"temp":"strategy"]=Number(this.value)||this.value;sync()})});
 for(var i=1;i<=5;i++)(function(i){q("n"+i).addEventListener("input",function(){state.notes[i]=this.value;save()})})(i);
-q("export").onclick=function(){var blob=new Blob([JSON.stringify({date:q("today").textContent,state:state,report:REPORT&&REPORT.overall},null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="review_gate_"+q("today").textContent+".json";a.click();q("msg").textContent="已导出";};
+q("export").onclick=function(){var blob=new Blob([JSON.stringify({date:q("today").textContent,state:state,report:REPORT&&REPORT.overall,etf:{factors:ETF.factors,veto:ETF.veto}},null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="review_gate_"+q("today").textContent+".json";a.click();q("msg").textContent="已导出";};
 q("copy").onclick=function(){var t=planText();if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){q("msg").textContent="已复制"})}else{q("msg").textContent=t}};
 load();sync();
 fetchJson("breadth_snapshot.json").then(fillTemp).catch(function(){q("e1").textContent="温度数据暂不可用"});
+fetchJson("ai_analysis_data.json").then(fillEtfFactors).catch(function(){q("etfFactorList").textContent="ETF 因子暂不可用"});
+fetchJson("etf_veto_comment.json").then(fillEtfVeto).catch(function(){q("etfVetoLine").textContent="ETF VETO 参数暂不可用"});
 fetchJson("market_review.json").then(fillSectors).catch(function(){q("e2").textContent="板块数据暂不可用"});
 fetchJson("jinlin_dragon.json").then(fillDragon).catch(function(){q("e3").textContent="龙虎榜数据暂不可用"});
 fetchJson("ai_analysis_report.json").then(fillReport).catch(function(){q("e4").textContent="消息面数据暂不可用"});
