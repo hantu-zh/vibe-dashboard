@@ -61,6 +61,10 @@ h1{font-size:22px;margin:0;font-weight:600;letter-spacing:.5px}
 .sr-empty{color:var(--mut)}
 .sr-open{margin-top:8px;background:var(--card2);border:1px solid var(--violet);color:var(--violet);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
 .sr-note{margin-top:8px;color:var(--amber);font-size:11px}
+.st.pool{border-style:dashed}
+.tier-tag{font-size:10px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);color:var(--mut);font-weight:400;margin-left:6px;vertical-align:middle}
+.src{font-size:10px;color:var(--mut);margin-top:8px;opacity:.8}
+.pnote{font-size:10px;color:var(--mut);margin-top:7px;line-height:1.5;border-top:1px solid var(--line);padding-top:7px}
 @media(max-width:900px){.grid{grid-template-columns:1fr}.kv{grid-template-columns:repeat(2,1fr)}.sr-kv{min-width:45%}}
 </style>
 </head>
@@ -103,7 +107,7 @@ h1{font-size:22px;margin:0;font-weight:600;letter-spacing:.5px}
     </div>
   </div>
   <div class="card" style="margin-top:16px">
-    <h2>策略验证卡 <small>按综合分排序</small></h2>
+    <h2>策略验证卡 <small>5 张 L1 回测卡 + 现成池接入 · A级真实收益 / B级信号流未验证 · 按综合分排序</small></h2>
     <div class="strats" id="strats"></div>
     <div class="note" id="note"></div>
   </div>
@@ -129,12 +133,25 @@ function render(d){
     folds.forEach(function(f){max=Math.max(max,Number(f.win_rate)||0)});
     var bars=folds.map(function(f){var h=Math.max(3,Math.round((Number(f.win_rate)||0)/max*38));return '<i style="height:'+h+'px" title="'+esc(f.from)+'→'+esc(f.to)+' 胜率 '+pct(f.win_rate)+'"></i>'}).join("");
     var sig=(s.latest_signals||[]).map(function(x){return '<a href="javascript:;" onclick="openK(\''+esc(x.code)+'\',\''+esc(x.name)+'\')">'+esc(x.code)+' '+esc(x.name)+'</a>'}).join("")||'<span>—</span>';
-    html+='<div class="st"><div class="top"><span class="nm">'+esc(s.name)+'</span><span class="chip '+cls(s.status)+'">'+esc(s.status)+'</span></div>'+
+    var isPool=!!s.tier;
+    var tierTag=isPool?' <span class="tier-tag">'+esc(s.tier)+'</span>':'';
+    var src=isPool?'<div class="src">来源 '+esc(s.data_source||'')+(s.data_asof?' · 截至 '+esc(s.data_asof):'')+'</div>':'';
+    if(s.score===null||s.score===undefined){
+      // B 级信号流：不编胜率/分数，只显示信号数与最新标的
+      html+='<div class="st pool"><div class="top"><span class="nm">'+esc(s.name)+tierTag+'</span><span class="chip watch">未验证</span></div>'+
+        '<div class="score">— <small>无事后收益数据</small></div>'+
+        '<div class="mrow"><div>信号数<b>'+esc(m.signals||0)+'</b></div><div>口径<b>信号流</b></div></div>'+
+        '<div class="sig">最新标的：'+sig+'</div>'+src+
+        '<div class="pnote">'+esc(s.note||'')+'</div></div>';
+      return;
+    }
+    html+='<div class="st'+(isPool?' pool':'')+'"><div class="top"><span class="nm">'+esc(s.name)+tierTag+'</span><span class="chip '+cls(s.status)+'">'+esc(s.status)+'</span></div>'+
       '<div class="score">'+esc(s.score)+' <small>综合分</small></div>'+
       '<div class="mrow"><div>胜率<b>'+pct(m.win_rate)+'</b></div><div>超额<b>'+pct(m.mean_excess)+'</b></div>'+
       '<div>盲测胜率<b>'+pct(m.blind_win_rate)+'</b></div><div>成本后胜率<b>'+pct(m.win_rate_after_cost)+'</b></div>'+
       '<div>PBO代理<b>'+pct(m.pbo_proxy)+'</b></div><div>Deflated SR<b>'+esc(m.deflated_sharpe)+'</b></div></div>'+
-      '<div class="folds">'+bars+'</div><div class="sig">最新信号：'+sig+'</div></div>';
+      '<div class="folds">'+bars+'</div><div class="sig">最新信号：'+sig+'</div>'+src+
+      (s.note?'<div class="pnote">'+esc(s.note)+'</div>':'')+'</div>';
   });
   q("strats").innerHTML=html||'<div style="color:var(--mut)">暂无策略数据</div>';
 }

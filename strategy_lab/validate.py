@@ -245,8 +245,35 @@ def main():
     for spec in cfg.get("strategies", []):
         results.append(validate_one(spec, root, cfg, names, trials))
 
-    results.sort(key=lambda x: x.get("score", 0), reverse=True)
-    ranked = [r for r in results if r.get("status") != "无数据"]
+    # 合并现成股票池适配卡（strong/ma/king/week）：A 级真实收益、B 级信号流未验证。
+    # 去重与剔除由 pool_adapter 负责；失败不影响 L1 主报告。
+    try:
+        import pool_adapter
+        pool_cards, dropped = pool_adapter.build(root)
+        for card in pool_cards:
+            # 去重：把池卡的最新信号并进同名 L1 卡，不新增重复卡
+            merged = False
+            for r in results:
+                if r.get("id") == card.get("id") or (
+                    "盗火线" in r.get("name", "") and "盗火线" in card.get("name", "")
+                ) or ("高欣" in r.get("name", "") and "高欣" in card.get("name", "")):
+                    seen = {(s.get("code"), s.get("date")) for s in r.get("latest_signals", [])}
+                    for s in card.get("latest_signals", []):
+                        if (s.get("code"), s.get("date")) not in seen:
+                            r.setdefault("latest_signals", []).append(s)
+                    r.setdefault("pool_signals", 0)
+                    r["pool_signals"] += card.get("metrics", {}).get("signals", 0) or 0
+                    merged = True
+                    break
+            if not merged:
+                results.append(card)
+        print("POOL_CARDS", len(pool_cards), "DROPPED", len(dropped))
+    except Exception as e:
+        print("POOL_ADAPTER_SKIPPED", repr(e))
+
+    results.sort(key=lambda x: (x.get("score") is not None, x.get("score") or 0), reverse=True)
+    # 总闸门只由 L1 回测卡（无 tier）决定；池卡口径不同（T+1/持仓收益），不主导仓位
+    ranked = [r for r in results if r.get("status") != "无数据" and not r.get("tier")]
     best = ranked[0] if ranked else {"status": "无数据", "score": 0, "position_cap": 0.0, "name": "—"}
 
     all_dates = []
@@ -259,10 +286,13 @@ def main():
             except Exception:
                 pass
 
+    # data_asof 取所有卡（含新池）里的最新日期，避免 badge 停在 L1 旧缓存日
+    card_dates = [str(c.get("data_asof", "")) for c in results if c.get("data_asof")]
+    all_asof = [d for d in all_dates + card_dates if d]
     now = dt.datetime.now().replace(microsecond=0)
     report = {
         "generated_at": now.isoformat(sep=" "),
-        "data_asof": max(all_dates) if all_dates else "",
+        "data_asof": max(all_asof) if all_asof else "",
         "engine_version": cfg.get("engine_version", "v1"),
         "site_version": cfg.get("site_version", ""),
         "primary_horizon": cfg.get("primary_horizon", 5),
@@ -274,7 +304,7 @@ def main():
             "top_strategy": best.get("name", "—"),
         },
         "strategies": results,
-        "note": "PBO 为稳健性代理指标，Deflated Sharpe 为简化实现；仅用于策略间比较，不预测未来收益。",
+        "note": "总闸门只由 5 张 L1 回测卡决定；A级池卡为真实 T+1/持仓收益口径，B级池卡为信号流未验证，均不主导仓位。PBO/Deflated Sharpe 为简化实现，仅用于策略间比较，不预测未来收益。",
     }
 
     out_path = Path(args.out).resolve() if args.out else (root / "strategy_lab" / "report.json")

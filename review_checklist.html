@@ -107,7 +107,7 @@ function fillReport(d){
 }
 function fillStrategies(d){
   REPORT=d;var sel=q("strategy");var opts='<option value="">选择策略…</option>';
-  (d.strategies||[]).forEach(function(s){opts+='<option value="'+esc(s.id)+'">'+esc(s.name)+' · '+esc(s.score)+' · '+esc(s.status)+'</option>'});
+  (d.strategies||[]).forEach(function(s){var sc=(s.score===null||s.score===undefined)?'信号流':(s.score+'分');opts+='<option value="'+esc(s.id)+'">'+esc(s.name)+' · '+esc(sc)+' · '+esc(s.status)+'</option>'});
   sel.innerHTML=opts;sel.value=state.strategy||"";
   q("e5").innerHTML='<div class="row"><b>报告生成</b> '+esc(d.generated_at)+' · 数据截至 '+esc(d.data_asof)+'</div><div class="row">总闸门 '+esc((d.overall||{}).status)+' · 仓位上限 '+pct((d.overall||{}).position_cap)+'</div>';
   if(state.strategy)renderContract();
@@ -115,19 +115,21 @@ function fillStrategies(d){
 function renderContract(){
   var s=(REPORT.strategies||[]).filter(function(x){return x.id===state.strategy})[0];if(!s)return;
   var c=s.contract||{},m=s.metrics||{};var cap=Math.min(Number(state.temp)||0,Number(s.position_cap)||0);
+  var scoreTxt=(s.score===null||s.score===undefined)?'信号流/未验证':(s.score+'分');
+  var pctOrDash=function(v){return (v===null||v===undefined)?'—':pct(v)};
   var sig=(s.latest_signals||[]).slice(0,5).map(function(x){return '<a href="javascript:;" onclick="openK(\''+esc(x.code)+'\',\''+esc(x.name)+'\')">'+esc(x.code)+' '+esc(x.name)+'</a>'}).join("")||"—";
   q("contract").style.display="block";
   q("contract").innerHTML='<div class="ctitle">策略契约 · '+esc(s.name)+'</div>'+
     '<div class="kv"><div>入场<b>'+esc(c.entry_rule||"—")+'</b></div><div>退出<b>'+esc(c.exit_rule||"—")+'</b></div><div>止损<b>'+esc(c.stop_rule||"—")+'</b></div>'+
-    '<div>仓位<b>'+pct(cap)+'</b></div><div>风控预算<b>'+esc(c.risk_budget||"—")+'</b></div><div>验证分<b>'+esc(s.score)+' · '+esc(s.status)+'</b></div>'+
-    '<div>胜率<b>'+pct(m.win_rate)+'</b></div><div>超额<b>'+pct(m.mean_excess)+'</b></div><div>盲测<b>'+pct(m.blind_win_rate)+'</b></div></div>'+
+    '<div>仓位<b>'+pct(cap)+'</b></div><div>风控预算<b>'+esc(c.risk_budget||"—")+'</b></div><div>验证分<b>'+esc(scoreTxt)+' · '+esc(s.status)+'</b></div>'+
+    '<div>胜率<b>'+pctOrDash(m.win_rate)+'</b></div><div>超额<b>'+pctOrDash(m.mean_excess)+'</b></div><div>盲测<b>'+pctOrDash(m.blind_win_rate)+'</b></div></div>'+
     '<div class="row" style="margin-top:8px;color:var(--mut);font-size:11px">最新信号：'+sig+'</div>';
 }
 function planText(){
   var parts=["【5步执行闸门】"+q("today").textContent];
   for(var i=1;i<=5;i++)parts.push(i+"、"+(GATE[state.gates[i]]||"未判定")+"："+(state.notes[i]||"—"));
   var s=(REPORT&&REPORT.strategies||[]).filter(function(x){return x.id===state.strategy})[0];
-  if(s)parts.push("策略契约："+s.name+" · "+s.status+" · "+s.score+"分 · 仓位上限 "+pct(Math.min(Number(state.temp)||0,Number(s.position_cap)||0)));
+  if(s){var sc=(s.score===null||s.score===undefined)?'信号流/未验证':(s.score+'分');parts.push("策略契约："+s.name+" · "+s.status+" · "+sc+" · 仓位上限 "+pct(Math.min(Number(state.temp)||0,Number(s.position_cap)||0)));}
   return parts.join("\n");
 }
 document.addEventListener("click",function(e){
