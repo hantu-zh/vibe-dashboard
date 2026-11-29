@@ -113,7 +113,9 @@ def build_kv(r, signal, bond, sig_date, sig_state, sig_days, week):
         kv['arb_badge'] = u'否决未触发 → 默认层（防御档维持不动）'
 
     # —— 图表徽章 ——
-    kv['chart_badge'] = u'真实数据 · 截至 {}/{}'.format(md(fin_last), md(idx_last))
+    # badge 用指数日K末日（与 etf_veto.html 上方指数线性图口径一致，随行情自动更新）；
+    # 不再用周环比判定末日 fin_last/idx_last（那条口径只用于双确认周判定）。
+    kv['chart_badge'] = u'数据截至 {}'.format(md(r['idx_raw'][-1]['date']))
 
     # —— 否决层质量校验 ——
     kv['veto_badge'] = (u'已触发 · 连降计数 {} 周 ≥ N={}'.format(streak, N)
