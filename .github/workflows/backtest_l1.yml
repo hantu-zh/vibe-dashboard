@@ -1,0 +1,109 @@
+name: backtest_l1
+# 5 套 L1 规则回测（威震天/盗火线/四周新高/高欣/LST）全市场历史跑批 + 自包含页面生成。
+# 生成器此前只在本机 backtest_l1/，2026-11-29 云端化入库：数据包(data.tar.gz)随仓库走，
+# 每周刷新日K/财报→重跑 5 策略→重新生成 backtest.html 的 5 个 L1 tab，回写仓库根。
+# 与 backtest.yml（多策略受控回测，每周五 17:30 北京）相互独立，时间错开。
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 13 * * 5'   # 每周五 21:00 北京时间（UTC 13:00）
+
+permissions:
+  contents: write
+
+jobs:
+  l1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Dependencies
+        run: |
+          python -m pip install --quiet numpy pandas matplotlib
+
+      - name: Unpack data cache
+        run: |
+          cd backtest_l1
+          # 数据包因 REST blob 上限切成 3 卷入库，先合并再解压
+          cat data_part_aa data_part_ab data_part_ac > data.tar.gz
+          tar -xzf data.tar.gz
+          echo "klines=$(ls data/klines/*.csv 2>/dev/null | wc -l) fin=$(ls data/fin/raw_*.json 2>/dev/null | wc -l)"
+
+      - name: Refresh daily K-lines (incremental)
+        run: |
+          cd backtest_l1
+          python fetch_data.py --all
+          python - <<'PY'
+          import json, pathlib
+          p = pathlib.Path('data/failed.json')
+          failed = json.loads(p.read_text(encoding='utf-8')) if p.exists() else []
+          print('fetch failed:', len(failed))
+          # 假绿防护：海外 runner 拉新浪/腾讯被大面积限流时失败数会飙升，
+          # 此时中止，保留线上上一版完整报告，不用残缺数据覆盖。
+          if len(failed) > 80:
+              raise SystemExit('::error::拉取失败 %d 只过多（疑似限流），中止本周更新' % len(failed))
+          PY
+
+      - name: Refresh financials (quarterly)
+        run: |
+          cd backtest_l1
+          python fetch_fin.py
+
+      - name: Run 5 L1 strategies
+        run: |
+          cd backtest_l1
+          python run_all.py --all
+
+      - name: Render backtest.html
+        run: |
+          cd backtest_l1
+          python gen_page.py
+          test -s out_deploy/backtest.html
+          cp out_deploy/backtest.html ../backtest.html
+          echo "backtest.html bytes: $(wc -c < ../backtest.html)"
+          grep -q 'pane-weizhentian' ../backtest.html || { echo "::error::页面缺 weizhentian tab"; exit 1; }
+          grep -q 'pane-lst' ../backtest.html || { echo "::error::页面缺 lst tab"; exit 1; }
+
+      - name: Repack data cache (split for REST blob limit)
+        run: |
+          cd backtest_l1
+          rm -f data.tar.gz data_part_*
+          tar -czf data.tar.gz data
+          split -b 24m data.tar.gz data_part_
+          rm -f data.tar.gz
+          ls -lh data_part_*
+
+      - name: Commit report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 与 backtest.yml 同款：fetch+reset --mixed 对齐最新 main（保留工作区本次产物），
+          # 只 add 指定文件（绝不 add -A，避免回滚他人半小时内的推送），带退避重试。
+          for i in 1 2 3 4 5; do
+            git fetch --quiet origin main
+            git reset --mixed FETCH_HEAD
+            git add backtest.html backtest_l1/data_part_*
+            if git diff --cached --quiet; then
+              echo "no report change, skip commit"
+              exit 0
+            fi
+            git commit -m "chore: weekly L1 backtest refresh [skip ci]"
+            if git push origin HEAD:main; then
+              echo "pushed on attempt $i"
+              exit 0
+            fi
+            echo "push rejected (attempt $i), re-align and retry"
+            git reset --soft HEAD~1
+            sleep $((i * 5))
+          done
+          echo "::error::推送失败：5 次重试后仍无法回写 L1 回测报告"
+          exit 1
