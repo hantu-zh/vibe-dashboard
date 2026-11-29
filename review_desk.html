@@ -1,177 +1,149 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>复盘工作台 | 方瑟</title>
+<title>策略验证台 | 方瑟</title>
 <style>
-  :root { --neon-purple:#b829ff; --neon-cyan:#00fff2; --dark-bg:#0b0b10; --card-bg:#16161d;
-          --surface-2:#1e1e26; --line:rgba(255,255,255,0.055); --up:#ef5350; --down:#26c281;
-          --warn:#c9a86a; --muted:#8b93a3; }
-  * { margin:0; padding:0; box-sizing:border-box; }
-  body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans SC',sans-serif;
-         background:var(--dark-bg); color:#e6e7eb; min-height:100vh; padding:22px; }
-  .container { max-width:1400px; margin:0 auto; }
-  header { text-align:center; margin-bottom:20px; padding:18px; border-radius:12px;
-           background:var(--card-bg); border:1px solid var(--line); }
-  h1 { font-size:1.7em; color:#f2e9f7; font-weight:600; }
-  .sub { color:var(--muted); font-size:0.88em; margin-top:8px; }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
-  @media(max-width:980px){ .grid{ grid-template-columns:1fr; } }
-  .card { background:var(--card-bg); border:1px solid var(--line); border-radius:12px;
-          padding:16px 18px; min-height:200px; }
-  .card.full { grid-column:1 / -1; }
-  .card-h { display:flex; align-items:center; justify-content:space-between;
-            margin-bottom:12px; padding-bottom:9px; border-bottom:1px solid var(--line); }
-  .card-t { font-size:1.05em; font-weight:600; color:#f2e9f7; }
-  .asof { font-size:0.74em; padding:3px 9px; border-radius:20px; color:var(--neon-cyan);
-          background:rgba(0,255,242,0.08); border:1px solid rgba(0,255,242,0.22); white-space:nowrap; }
-  .asof.stale { color:var(--warn); background:rgba(201,168,106,0.08); border-color:rgba(201,168,106,0.3); }
-  .kv { display:flex; flex-wrap:wrap; gap:10px 26px; }
-  .kv .item { min-width:96px; }
-  .kv .lab { font-size:0.74em; color:var(--muted); }
-  .kv .val { font-size:1.35em; font-weight:600; margin-top:3px; }
-  .up { color:var(--up); } .down { color:var(--down); }
-  .chip { display:inline-block; font-size:0.8em; padding:4px 9px; margin:3px 5px 3px 0;
-          border-radius:7px; background:var(--surface-2); border:1px solid var(--line); }
-  table { width:100%; border-collapse:collapse; font-size:0.86em; }
-  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
-  th { color:var(--muted); font-weight:500; font-size:0.9em; }
-  .md h3 { font-size:0.95em; color:var(--neon-cyan); margin:10px 0 5px; }
-  .md p { font-size:0.86em; line-height:1.6; color:#c9ced9; margin:4px 0; }
-  .md strong { color:#f2e9f7; }
-  .md ul { padding-left:18px; } .md li { font-size:0.86em; line-height:1.6; color:#c9ced9; }
-  .empty { color:var(--muted); font-size:0.9em; padding:14px 0; text-align:center; }
-  .foot { text-align:center; color:var(--muted); font-size:0.78em; margin-top:18px; }
+:root{--bg:#0c0f15;--card:#151a24;--card2:#1a2030;--line:#273044;--txt:#e8edf7;--mut:#8b95a5;--cyan:#00e5ff;--violet:#a78bfa;--amber:#f5b642;--green:#3ddc97;--red:#ff5d78}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1400px;margin:0 auto;padding:22px 18px 48px}
+.hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin-bottom:18px}
+h1{font-size:22px;margin:0;font-weight:600;letter-spacing:.5px}
+.sub{color:var(--mut);font-size:12px}
+.badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px;font-size:11px;color:var(--mut)}
+.badge b{color:var(--cyan);font-weight:600}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:15px;margin:0 0 12px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.card h2 small{font-size:11px;color:var(--mut);font-weight:400}
+.big{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.gate{font-size:34px;font-weight:700;line-height:1}
+.gate.ok{color:var(--green)}.gate.watch{color:var(--amber)}.gate.no{color:var(--red)}
+.kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.kv div{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.kv span{display:block;color:var(--mut);font-size:11px}.kv b{font-size:17px;font-weight:600}
+.bar{height:7px;border-radius:9px;background:#222a3a;overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--violet))}
+.strats{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.st{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:13px}
+.st .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.st .nm{font-size:15px;font-weight:600}.chip{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+.chip.ok{color:var(--green);border-color:var(--green)}.chip.watch{color:var(--amber);border-color:var(--amber)}.chip.no{color:var(--red);border-color:var(--red)}
+.score{font-size:23px;font-weight:700;margin:10px 0 2px}.score small{font-size:11px;color:var(--mut);font-weight:400}
+.mrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.mrow div{background:#111621;border-radius:8px;padding:7px 9px;font-size:11px;color:var(--mut)}.mrow b{display:block;color:var(--txt);font-size:13px;font-weight:600}
+.folds{display:flex;gap:4px;align-items:end;height:42px;margin-top:12px}.folds i{flex:1;display:block;background:var(--violet);border-radius:4px 4px 0 0;min-height:3px;opacity:.82}
+.sig{margin-top:10px;font-size:11px;color:var(--mut)}.sig a{color:var(--cyan);text-decoration:none;margin-right:8px}.sig a:hover{text-decoration:underline}
+.tl{border-left:1px solid var(--line);padding-left:12px;margin-left:4px}.tl div{position:relative;padding:0 0 12px;font-size:12px;color:var(--mut)}.tl div:before{content:"";position:absolute;left:-17px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--cyan)}
+.tl b{color:var(--txt);font-weight:600}
+.note{color:var(--mut);font-size:11px;margin-top:14px}
+.sr{margin-bottom:16px}
+.srtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px}
+.srtop input{flex:1;min-width:220px;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:8px 11px;color:var(--txt);font:14px/1.4 inherit;outline:none}
+.srtop input:focus{border-color:var(--cyan)}
+.srtop button{background:var(--card2);border:1px solid var(--cyan);color:var(--cyan);border-radius:9px;padding:8px 14px;cursor:pointer;font-size:13px}
+.sr-status{font-size:12px;color:var(--mut)}
+.sr-status.ok{color:var(--green)}
+.sr-status.bad{color:var(--red)}
+.sr-meta{font-size:11px;color:var(--mut);margin-bottom:10px}
+.sr-meta b{color:var(--cyan)}
+.sr-sec{border-top:1px solid var(--line);padding:11px 0}
+.sr-h{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;margin-bottom:7px}
+.sr-n{display:inline-flex;width:21px;height:21px;align-items:center;justify-content:center;border-radius:6px;background:var(--card2);border:1px solid var(--line);color:var(--cyan);font-size:11px}
+.sr-b{font-size:12px;color:var(--mut)}
+.sr-kv{display:inline-block;min-width:150px;margin:0 12px 8px 0}
+.sr-kv span{display:block;font-size:11px;color:var(--mut)}
+.sr-kv b{display:block;font-size:13px;color:var(--txt);font-weight:600}
+.sr-list{margin:0;padding-left:18px}
+.sr-list li{margin:3px 0}
+.sr-list b{color:var(--txt)}
+.sr-empty{color:var(--mut)}
+.sr-open{margin-top:8px;background:var(--card2);border:1px solid var(--violet);color:var(--violet);border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+.sr-note{margin-top:8px;color:var(--amber);font-size:11px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.kv{grid-template-columns:repeat(2,1fr)}.sr-kv{min-width:45%}}
 </style>
 </head>
 <body>
-<div class="container">
-  <header>
-    <h1>🗂️ 复盘工作台</h1>
-    <div class="sub">收盘后一眼看全 · 温度 / 板块资金 / 龙虎榜 / 消息面 / 明日计划 · 每卡标注数据截至</div>
-  </header>
-
-  <div class="grid">
-    <section class="card">
-      <div class="card-h"><span class="card-t">① 大盘温度</span><span class="asof" id="a-temp">—</span></div>
-      <div class="kv" id="v-temp"><div class="empty">加载中…</div></div>
-    </section>
-
-    <section class="card">
-      <div class="card-h"><span class="card-t">② 板块资金</span><span class="asof" id="a-board">—</span></div>
-      <div id="v-board"><div class="empty">加载中…</div></div>
-    </section>
-
-    <section class="card">
-      <div class="card-h"><span class="card-t">③ 龙虎榜 · 新高溢价</span><span class="asof" id="a-dragon">—</span></div>
-      <div id="v-dragon"><div class="empty">加载中…</div></div>
-    </section>
-
-    <section class="card">
-      <div class="card-h"><span class="card-t">④ 消息面 · AI 复盘结论</span><span class="asof" id="a-news">—</span></div>
-      <div class="md" id="v-news"><div class="empty">加载中…</div></div>
-    </section>
-
-    <section class="card full">
-      <div class="card-h"><span class="card-t">⑤ 明日计划 · 精选池来源</span><span class="asof" id="a-plan">—</span></div>
-      <div id="v-plan"><div class="empty">加载中…</div></div>
-    </section>
+<div class="wrap">
+  <div class="hd">
+    <h1>策略验证台</h1>
+    <span class="badge">引擎 <b id="eng">v1</b></span>
+    <span class="badge">站点 <b id="site">—</b></span>
+    <span class="badge">数据截至 <b id="asof">—</b></span>
+    <span class="badge">生成 <b id="gen">—</b></span>
   </div>
-  <div class="foot">数据来自站内每日自动任务 · 悬停「数据截至」标签可核对时点 · 与「步骤清单」共用同一批数据源</div>
+  <div class="card sr">
+    <h2>个股报告 <small>输入代码，汇总六段证据</small></h2>
+    <div class="srtop">
+      <input id="srCode" placeholder="输入股票代码，如 300199 / sz300199 / 688349" autocomplete="off">
+      <button id="srBtn">生成报告</button>
+      <span class="sr-status" id="srStatus"></span>
+    </div>
+    <div id="srOut" class="sr-out"><div class="sr-empty">输入代码后生成：身份与行情 / 命中信号 / 策略背景 / 技术图 / 证据链 / 治理结论。</div></div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>总闸门 <small>只消费验证后的结论</small></h2>
+      <div class="big">
+        <div class="gate" id="gate">—</div>
+        <div><div style="color:var(--mut);font-size:12px">当前领先策略</div><div id="top" style="font-size:18px;font-weight:600">—</div></div>
+      </div>
+      <div class="bar"><i id="bar" style="width:0%"></i></div>
+      <div class="kv">
+        <div><span>仓位上限</span><b id="cap">—</b></div>
+        <div><span>综合分</span><b id="score">—</b></div>
+        <div><span>策略数</span><b id="cnt">—</b></div>
+        <div><span>验证口径</span><b id="hz">—</b></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>审计时间线 <small>最近 8 次</small></h2>
+      <div class="tl" id="audit"><div>等待 audit.jsonl…</div></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>策略验证卡 <small>按综合分排序</small></h2>
+    <div class="strats" id="strats"></div>
+    <div class="note" id="note"></div>
+  </div>
 </div>
-
 <script>
-var TODAY = new Date().toISOString().slice(0,10);
-function jget(u){ return fetch(u + '?cb=' + Date.now(), {cache:'no-store'}).then(function(r){
-  if(!r.ok) throw new Error(u+' HTTP '+r.status); return r.json(); }); }
-function cls(v){ return v>0?'up':(v<0?'down':''); }
-function sgn(v,d){ return (v>0?'+':'') + Number(v||0).toFixed(d==null?2:d); }
-function setAsof(id, dateStr, label){
-  var el=document.getElementById(id); if(!el) return;
-  if(!dateStr){ el.textContent='无数据'; el.className='asof stale'; return; }
-  var stale = (TODAY.slice(0,7) !== dateStr.slice(0,7)); // 跨月视为陈旧
-  el.textContent=(label||'截至 ')+dateStr.slice(5);
-  el.title='完整日期 '+dateStr+(stale?'（非本月，可能陈旧）':'');
-  el.className='asof'+(stale?' stale':'');
-}
-function mdRender(s){
-  if(!s) return '<div class="empty">暂无复盘结论</div>';
-  var lines=s.split(/\n/), out=[], inUl=false;
-  lines.forEach(function(ln){
-    if(/^###?\s*/.test(ln)){ if(inUl){out.push('</ul>');inUl=false;} out.push('<h3>'+ln.replace(/^#+\s*/,'')+'</h3>'); }
-    else if(/^[-*]\s+/.test(ln)){ if(!inUl){out.push('<ul>');inUl=true;} out.push('<li>'+ln.replace(/^[-*]\s+/,'')+'</li>'); }
-    else if(/^\d+[\.、]\s*/.test(ln)){ if(!inUl){out.push('<ul>');inUl=true;} out.push('<li>'+ln.replace(/^\d+[\.、]\s*/,'')+'</li>'); }
-    else if(ln.trim()){ if(inUl){out.push('</ul>');inUl=false;} out.push('<p>'+ln+'</p>'); }
+var FALLBACK={generated_at:"—",data_asof:"—",engine_version:"v1",site_version:"—",primary_horizon:5,overall:{status:"无数据",score:0,position_cap:0,top_strategy:"—"},strategies:[],note:"等待 strategy_lab/report.json"};
+function q(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]})}
+function pct(x){var n=Number(x);return isFinite(n)?(n*100).toFixed(1)+"%":"—"}
+function cls(s){return s==="通过"?"ok":s==="观察"?"watch":"no"}
+function openK(code,name){var w=(window.parent&&window.parent!==window)?window.parent:window;if(w.openKlineModal)w.openKlineModal(code,name||"",{tables:"all"});else if(w.openKline)w.openKline(code,name||"",{tables:"all"})}
+function render(d){
+  q("eng").textContent=d.engine_version||"v1";q("site").textContent=d.site_version||"—";
+  q("asof").textContent=d.data_asof||"—";q("gen").textContent=(d.generated_at||"—").slice(5,16);
+  var o=d.overall||{};var g=q("gate");g.textContent=o.status||"—";g.className="gate "+cls(o.status);
+  q("top").textContent=o.top_strategy||"—";q("bar").style.width=Math.max(0,Math.min(100,Number(o.score)||0))+"%";
+  q("cap").textContent=pct(o.position_cap);q("score").textContent=o.score||0;
+  q("cnt").textContent=(d.strategies||[]).length;q("hz").textContent=(d.primary_horizon||5)+"日";
+  q("note").textContent=d.note||"";
+  var html="";
+  (d.strategies||[]).forEach(function(s){
+    var m=s.metrics||{};var folds=s.folds||[];var max=1;
+    folds.forEach(function(f){max=Math.max(max,Number(f.win_rate)||0)});
+    var bars=folds.map(function(f){var h=Math.max(3,Math.round((Number(f.win_rate)||0)/max*38));return '<i style="height:'+h+'px" title="'+esc(f.from)+'→'+esc(f.to)+' 胜率 '+pct(f.win_rate)+'"></i>'}).join("");
+    var sig=(s.latest_signals||[]).map(function(x){return '<a href="javascript:;" onclick="openK(\''+esc(x.code)+'\',\''+esc(x.name)+'\')">'+esc(x.code)+' '+esc(x.name)+'</a>'}).join("")||'<span>—</span>';
+    html+='<div class="st"><div class="top"><span class="nm">'+esc(s.name)+'</span><span class="chip '+cls(s.status)+'">'+esc(s.status)+'</span></div>'+
+      '<div class="score">'+esc(s.score)+' <small>综合分</small></div>'+
+      '<div class="mrow"><div>胜率<b>'+pct(m.win_rate)+'</b></div><div>超额<b>'+pct(m.mean_excess)+'</b></div>'+
+      '<div>盲测胜率<b>'+pct(m.blind_win_rate)+'</b></div><div>成本后胜率<b>'+pct(m.win_rate_after_cost)+'</b></div>'+
+      '<div>PBO代理<b>'+pct(m.pbo_proxy)+'</b></div><div>Deflated SR<b>'+esc(m.deflated_sharpe)+'</b></div></div>'+
+      '<div class="folds">'+bars+'</div><div class="sig">最新信号：'+sig+'</div></div>';
   });
-  if(inUl) out.push('</ul>');
-  return out.join('').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
+  q("strats").innerHTML=html||'<div style="color:var(--mut)">暂无策略数据</div>';
 }
-
-// ① 温度
-jget('breadth_snapshot.json').then(function(d){
-  setAsof('a-temp', (d.trading_day||'').slice(0,10));
-  var lvMap={green:'偏暖 🟢',red:'偏冷 🔴',yellow:'中性 🟡'};
-  var lv=lvMap[d.level]||d.level||'—';
-  var html='<div class="item"><div class="lab">温度评分</div><div class="val '+cls(d.score>=60?1:-1)+'">'+d.score+'</div></div>'
-    +'<div class="item"><div class="lab">档位</div><div class="val" style="font-size:1em">'+lv+'</div></div>'
-    +'<div class="item"><div class="lab">覆盖因子</div><div class="val">'+d.coverage+'/6</div></div>';
-  return jget('market_review.json').then(function(m){
-    var idx=m.indices||{}, names=Object.keys(idx).slice(0,5);
-    html+='<div style="width:100%;margin-top:10px">' + names.map(function(n){
-      var o=idx[n]||{}; return '<span class="chip">'+n+' <b class="'+cls(o.chg)+'">'+sgn(o.chg,2)+'%</b></span>'; }).join('') + '</div>';
-    document.getElementById('v-temp').innerHTML=html;
-  });
-}).catch(function(e){ document.getElementById('v-temp').innerHTML='<div class="empty">数据读取失败</div>'; });
-
-// ② 板块资金
-jget('market_review.json').then(function(m){
-  setAsof('a-board', (m.date||'').slice(0,10));
-  var secs=(m.sectors||[]).slice(0,6);
-  var money=(m.money||{}).total_main_yi;
-  var html='<div class="kv"><div class="item"><div class="lab">主力净流入(亿)</div><div class="val '+cls(money)+'">'+(money!=null?sgn(money,0):'—')+'</div></div></div>';
-  html+='<div style="margin-top:10px">'+secs.map(function(s){
-    return '<span class="chip">'+s.name+' <b class="'+cls(s.chg)+'">'+sgn(s.chg,2)+'%</b></span>'; }).join('')+'</div>';
-  document.getElementById('v-board').innerHTML=html||'<div class="empty">暂无板块数据</div>';
-}).catch(function(e){ document.getElementById('v-board').innerHTML='<div class="empty">数据读取失败</div>'; });
-
-// ③ 龙虎榜
-jget('jinlin_dragon.json').then(function(d){
-  var days=d.days||[], last=days[0]||{};
-  setAsof('a-dragon', (last.date||'').slice(0,10));
-  var pm=(last.premium||[]).slice(0,7);
-  if(!pm.length){ document.getElementById('v-dragon').innerHTML='<div class="empty">当日无新高溢价记录</div>'; return; }
-  var html='<table><thead><tr><th>名称</th><th>代码</th><th>类型</th><th>涨幅</th><th>量比</th></tr></thead><tbody>';
-  pm.forEach(function(s){ html+='<tr><td>'+s.name+'</td><td>'+s.code+'</td><td>'+(s.type||'')+'</td>'
-    +'<td class="'+cls(s.pct)+'">'+sgn(s.pct,2)+'%</td><td>'+(s.vol_ratio||'')+'</td></tr>'; });
-  html+='</tbody></table>';
-  document.getElementById('v-dragon').innerHTML=html;
-}).catch(function(e){ document.getElementById('v-dragon').innerHTML='<div class="empty">数据读取失败</div>'; });
-
-// ④ 消息面
-jget('ai_analysis_report.json').then(function(d){
-  setAsof('a-news', (d.date||'').slice(0,10), '报告 '+((d.generated_at||'').slice(5,16)||''));
-  document.getElementById('v-news').innerHTML=mdRender(d.report||'');
-}).catch(function(e){ document.getElementById('v-news').innerHTML='<div class="empty">数据读取失败</div>'; });
-
-// ⑤ 明日计划
-Promise.all([jget('king/picks.json').catch(function(){return null;}), jget('ai_analysis_report.json').catch(function(){return null;})])
-.then(function(arr){
-  var picks=arr[0], rep=arr[1];
-  var d=(picks&&(picks.data_date||picks.updated_at)||'').slice(0,10);
-  setAsof('a-plan', d);
-  var recs=(picks&&picks.records)||[];
-  var html='';
-  if(rep&&rep.date) html+='<p style="font-size:0.86em;color:#c9ced9;margin-bottom:8px">复盘日期 <b>'+rep.date+'</b> · 策略结论见上卡「消息面」。</p>';
-  if(recs.length){
-    html+='<table><thead><tr><th>代码</th><th>名称</th><th>策略</th><th>入选日</th><th>状态</th></tr></thead><tbody>';
-    recs.slice(0,10).forEach(function(r){ html+='<tr><td>'+(r.code||'')+'</td><td>'+(r.name||'')+'</td><td>'+(r.strategy||r.tag||'')+'</td>'
-      +'<td>'+((r.date||r.pick_date||'')+'').slice(5)+'</td><td>'+(r.status||'')+'</td></tr>'; });
-    html+='</tbody></table>';
-  } else html+='<div class="empty">精选池暂无记录</div>';
-  document.getElementById('v-plan').innerHTML=html;
-});
+fetch("strategy_lab/report.json?cb="+Date.now()).then(function(r){return r.json()}).then(render).catch(function(){render(FALLBACK)});
+fetch("strategy_lab/audit.jsonl?cb="+Date.now()).then(function(r){return r.text()}).then(function(t){
+  var lines=t.trim().split("\n").filter(Boolean).slice(-8).reverse();if(!lines.length)return;
+  q("audit").innerHTML=lines.map(function(l){try{var a=JSON.parse(l);return '<div><b>'+esc(a.top)+'</b> · '+esc(a.status)+' · '+esc(a.score||"")+'<br>'+esc(a.ts)+' · '+esc(a.data_asof)+'</div>'}catch(e){return ""}}).join("");
+}).catch(function(){});
 </script>
+<script src="strategy_lab/stock_report.js?v=20261129c"></script>
 </body>
 </html>

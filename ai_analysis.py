@@ -24,7 +24,7 @@ VALUATION_JSON = BASE_DIR / 'ai_analysis_valuation.json'       # 板块估值热
 OUTPUT_HTML = BASE_DIR / 'ai_analysis.html'
 
 # ── 复盘 Tab 壳药引（CSS/JS 全部外置，此处仅注入薄引导；用普通字符串规避 f-string 大括号转义）──
-REVIEW_TAB_BOOT = '''<div id="review-root" data-page="review_desk.html" data-label="复盘工作台"></div>
+REVIEW_TAB_BOOT = '''<div id="review-root" data-page="review_desk.html" data-label="策略验证台"></div>
 <script>
 (function(){
   var p = location.pathname, key = '/vibe-dashboard/', i = p.indexOf(key);

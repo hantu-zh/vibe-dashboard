@@ -1,169 +1,149 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>步骤清单 · 5步复盘 | 方瑟</title>
+<title>5步执行闸门 | 方瑟</title>
 <style>
-  :root { --neon-purple:#b829ff; --neon-cyan:#00fff2; --dark-bg:#0b0b10; --card-bg:#16161d;
-          --surface-2:#1e1e26; --line:rgba(255,255,255,0.055); --up:#ef5350; --down:#26c281;
-          --warn:#c9a86a; --muted:#8b93a3; }
-  * { margin:0; padding:0; box-sizing:border-box; }
-  body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans SC',sans-serif;
-         background:var(--dark-bg); color:#e6e7eb; min-height:100vh; padding:22px; }
-  .container { max-width:1000px; margin:0 auto; }
-  header { text-align:center; margin-bottom:18px; padding:18px; border-radius:12px;
-           background:var(--card-bg); border:1px solid var(--line); }
-  h1 { font-size:1.7em; color:#f2e9f7; font-weight:600; }
-  .sub { color:var(--muted); font-size:0.88em; margin-top:8px; }
-  .progress-wrap { background:var(--card-bg); border:1px solid var(--line); border-radius:12px;
-                   padding:14px 18px; margin-bottom:16px; }
-  .progress-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:9px; }
-  .progress-top b { color:var(--neon-cyan); font-size:1.1em; }
-  .bar { height:8px; border-radius:6px; background:var(--surface-2); overflow:hidden; }
-  .bar > i { display:block; height:100%; width:0; border-radius:6px;
-             background:linear-gradient(90deg,#b829ff,#00fff2); transition:width .3s; }
-  .step { background:var(--card-bg); border:1px solid var(--line); border-radius:12px;
-          padding:14px 18px; margin-bottom:12px; transition:.2s; }
-  .step.done { border-color:rgba(0,255,242,0.3); background:linear-gradient(135deg,rgba(0,255,242,0.04),var(--card-bg)); }
-  .step-h { display:flex; align-items:flex-start; gap:12px; }
-  .chk { flex:0 0 auto; width:24px; height:24px; margin-top:2px; cursor:pointer; accent-color:var(--neon-purple); }
-  .step-body { flex:1; min-width:0; }
-  .step-title { font-size:1.02em; font-weight:600; color:#f2e9f7; display:flex; justify-content:space-between; }
-  .asof { font-size:0.72em; padding:2px 8px; border-radius:20px; color:var(--neon-cyan);
-          background:rgba(0,255,242,0.08); border:1px solid rgba(0,255,242,0.22); white-space:nowrap; font-weight:400; }
-  .asof.stale { color:var(--warn); background:rgba(201,168,106,0.08); border-color:rgba(201,168,106,0.3); }
-  .digest { font-size:0.84em; color:#b9c0cd; line-height:1.55; margin-top:7px; }
-  .digest .chip { display:inline-block; font-size:0.94em; padding:2px 8px; margin:2px 5px 2px 0;
-                  border-radius:6px; background:var(--surface-2); border:1px solid var(--line); }
-  .up { color:var(--up); } .down { color:var(--down); }
-  textarea { width:100%; margin-top:9px; min-height:44px; resize:vertical; padding:8px 10px;
-             border-radius:8px; border:1px solid var(--line); background:var(--surface-2);
-             color:#e6e7eb; font-family:inherit; font-size:0.85em; line-height:1.5; }
-  textarea:focus { outline:none; border-color:rgba(184,41,255,0.5); }
-  .ta-ph { color:#5f6675; }
-  .plan-card { display:none; margin-top:18px; background:linear-gradient(135deg,rgba(184,41,255,0.12),rgba(0,255,242,0.08));
-               border:1px solid rgba(184,41,255,0.4); border-radius:12px; padding:18px; }
-  .plan-card.show { display:block; }
-  .plan-card h2 { font-size:1.1em; color:#fff; margin-bottom:10px; }
-  .plan-card pre { white-space:pre-wrap; font-family:inherit; font-size:0.86em; line-height:1.7; color:#dfe3ec; }
-  .btn { padding:8px 16px; margin-top:10px; border-radius:8px; cursor:pointer; font-size:0.85em;
-         border:1px solid rgba(0,255,242,0.4); background:rgba(0,255,242,0.1); color:var(--neon-cyan); font-family:inherit; }
-  .btn:hover { background:rgba(0,255,242,0.2); }
-  .foot { text-align:center; color:var(--muted); font-size:0.78em; margin-top:18px; }
+:root{--bg:#0c0f15;--card:#151a24;--card2:#1a2030;--line:#273044;--txt:#e8edf7;--mut:#8b95a5;--cyan:#00e5ff;--violet:#a78bfa;--amber:#f5b642;--green:#3ddc97;--red:#ff5d78}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:22px 18px 48px}
+.hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin-bottom:16px}
+h1{font-size:22px;margin:0;font-weight:600}.sub{color:var(--mut);font-size:12px}
+.badge{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px;font-size:11px;color:var(--mut)}
+.badge b{color:var(--cyan)}
+.progress{height:8px;background:#222a3a;border-radius:9px;overflow:hidden;margin-bottom:16px}.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .2s}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:12px}
+.step h2{font-size:15px;margin:0 0 8px;font-weight:600;display:flex;justify-content:space-between;gap:10px}
+.step h2 small{font-size:11px;color:var(--mut);font-weight:400}
+.ev{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;color:#cbd3e2;min-height:44px}
+.ev b{color:var(--cyan)}.ev .row{margin:2px 0}.ev a{color:var(--cyan);text-decoration:none;margin-right:10px}.ev a:hover{text-decoration:underline}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+select,textarea,button{font:inherit;color:var(--txt);background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+textarea{width:100%;min-height:48px;margin-top:9px;resize:vertical}
+button{cursor:pointer}button:hover{border-color:var(--cyan)}
+.btns{display:inline-flex;gap:6px}.btns button.on{background:#263043;border-color:var(--cyan);color:var(--cyan)}
+.g-pass{color:var(--green)}.g-watch{color:var(--amber)}.g-veto{color:var(--red)}
+.contract{margin-top:12px;padding:12px;background:linear-gradient(180deg,var(--card2),#121722);border:1px solid var(--line);border-radius:12px}
+.contract .ctitle{font-weight:600;color:var(--violet);margin-bottom:6px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.kv div{background:#111621;border-radius:8px;padding:8px;font-size:11px;color:var(--mut)}.kv b{display:block;color:var(--txt);font-size:13px}
+.foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.note{color:var(--mut);font-size:11px;margin-top:10px}
+@media(max-width:720px){.kv{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
-<div class="container">
-  <header>
-    <h1>✅ 步骤清单 · 5步复盘</h1>
-    <div class="sub">大盘温度 → 板块资金 → 龙虎榜 → 消息面 → 明日计划 · 逐项核对并留痕</div>
-  </header>
+<div class="wrap">
+  <div class="hd"><h1>5步执行闸门</h1><span class="sub">温度 → 板块资金 → 龙虎榜 → 消息 → 计划契约</span><span class="badge">日期 <b id="today">—</b></span><span class="badge">进度 <b id="prog">0/5</b></span></div>
+  <div class="progress"><i id="pbar"></i></div>
 
-  <div class="progress-wrap">
-    <div class="progress-top"><span>今日进度</span><b id="pnum">0 / 5 完成</b></div>
-    <div class="bar"><i id="pbar"></i></div>
+  <div class="step"><h2>① 温度闸门 <small id="s1st">未判定</small></h2><div class="ev" id="e1">读取市场温度…</div>
+    <div class="ctl"><select id="temp"><option value="0">冰点 · 0仓位</option><option value="0.2">偏冷 · 20%</option><option value="0.4" selected>中性 · 40%</option><option value="0.6">偏热 · 60%</option></select><span class="btns" data-step="1"><button data-gate="pass">通过</button><button data-gate="watch">观察</button><button data-gate="veto">否决</button></span></div>
+    <textarea id="n1" placeholder="备注：为什么这个温度对应这个仓位上限？"></textarea>
   </div>
 
-  <div id="steps"></div>
-
-  <div class="plan-card" id="planCard">
-    <h2>📋 明日计划摘要（已勾选步骤 + 你的备注）</h2>
-    <pre id="planTxt"></pre>
-    <button class="btn" id="copyBtn">复制摘要</button>
+  <div class="step"><h2>② 板块资金闸门 <small id="s2st">未判定</small></h2><div class="ev" id="e2">读取板块资金…</div>
+    <div class="ctl"><span class="btns" data-step="2"><button data-gate="pass">通过</button><button data-gate="watch">观察</button><button data-gate="veto">否决</button></span></div>
+    <textarea id="n2" placeholder="备注：主线是否持续？资金是否一日游？"></textarea>
   </div>
 
-  <div class="foot">勾选与备注按日期保存在本机浏览器（localStorage），每天一份 · 与「复盘工作台」共用同一批数据源</div>
+  <div class="step"><h2>③ 龙虎榜 / 资金闸门 <small id="s3st">未判定</small></h2><div class="ev" id="e3">读取龙虎榜…</div>
+    <div class="ctl"><span class="btns" data-step="3"><button data-gate="pass">通过</button><button data-gate="watch">观察</button><button data-gate="veto">否决</button></span></div>
+    <textarea id="n3" placeholder="备注：机构/游资质量，三日榜是否边拉边撤？"></textarea>
+  </div>
+
+  <div class="step"><h2>④ 消息 / 事件闸门 <small id="s4st">未判定</small></h2><div class="ev" id="e4">读取消息面…</div>
+    <div class="ctl"><span class="btns" data-step="4"><button data-gate="pass">通过</button><button data-gate="watch">观察</button><button data-gate="veto">否决</button></span></div>
+    <textarea id="n4" placeholder="备注：是否有业绩雷/监管/减持/事件冲突？"></textarea>
+  </div>
+
+  <div class="step"><h2>⑤ 计划 / 契约闸门 <small id="s5st">未判定</small></h2><div class="ev" id="e5">读取策略验证报告…</div>
+    <div class="ctl"><select id="strategy"><option value="">选择策略…</option></select><span class="btns" data-step="5"><button data-gate="pass">通过</button><button data-gate="watch">观察</button><button data-gate="veto">否决</button></span></div>
+    <div class="contract" id="contract" style="display:none"></div>
+    <textarea id="n5" placeholder="备注：明日计划，触发价/止损/仓位/复盘条件"></textarea>
+  </div>
+
+  <div class="foot"><button id="export">导出计划 JSON</button><button id="copy">复制计划文本</button><span class="note" id="msg"></span></div>
+  <div class="note">所有判定按日期保存在本机浏览器；策略数据来自 strategy_lab/report.json，点击个股打开全站 B 版 K 线弹窗。</div>
 </div>
-
 <script>
-var KEY='review_checklist_v1';
-var STEPS=[
-  {id:'temp', title:'① 大盘温度', src:'breadth_snapshot.json', digest:function(d){
-      if(!d) return '数据不可用'; var lv={green:'偏暖',red:'偏冷',yellow:'中性'}[d.level]||d.level||'—';
-      return '温度 <b>'+d.score+'</b>（'+lv+'）· 覆盖 '+d.coverage+'/6 · 交易日 '+d.trading_day; }},
-  {id:'board', title:'② 板块资金', src:'market_review.json', digest:function(d){
-      if(!d) return '数据不可用'; var secs=(d.sectors||[]).slice(0,4).map(function(s){return s.name;});
-      var m=(d.money||{}).total_main_yi;
-      return '主力净流入 '+(m!=null?m:'—')+' 亿 · 领涨：'+secs.join(' / '); }},
-  {id:'dragon', title:'③ 龙虎榜', src:'jinlin_dragon.json', digest:function(d){
-      if(!d) return '数据不可用'; var last=(d.days||[])[0]||{};
-      var pm=(last.premium||[]).slice(0,5).map(function(s){return s.name;});
-      return (last.date||'')+' · 新高溢价：'+(pm.join(' / ')||'无'); }},
-  {id:'news', title:'④ 消息面', src:'ai_analysis_report.json', digest:function(d){
-      if(!d) return '数据不可用'; var first=(d.report||'').split(/\n/).filter(function(x){return x.trim();})[0]||'';
-      return (d.date||'')+' · '+first.replace(/[#*]/g,'').slice(0,80); }},
-  {id:'plan', title:'⑤ 明日计划', src:'king/picks.json', digest:function(d){
-      if(!d) return '数据不可用'; var recs=d.records||[];
-      return '精选池 '+(d.data_date||'')+' · 共 '+recs.length+' 只 · 待你确认明日操作'; }}
-];
-var TODAY=new Date().toISOString().slice(0,10);
-var store=load();
-function load(){ try{ var o=JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ o={}; }
-  if(!o[TODAY]) o[TODAY]={done:{},note:{},digest:{}}; return o; }
-function save(){ localStorage.setItem(KEY,JSON.stringify(store)); }
-var day=store[TODAY];
-
-function jget(u){ return fetch(u+'?cb='+Date.now(),{cache:'no-store'}).then(function(r){
-  if(!r.ok) throw new Error(u); return r.json(); }); }
-function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
-
-function render(){
-  var box=document.getElementById('steps'), html='';
-  STEPS.forEach(function(s){
-    var checked=day.done[s.id]?'checked':'';
-    var note=day.note[s.id]||'';
-    var dig=day.digest[s.id]||'读取中…';
-    var dc=(dig.indexOf('截至')>=0 && dig.indexOf('stale')>=0)?' stale':'';
-    html+='<div class="step'+(day.done[s.id]?' done':'')+'" id="step-'+s.id+'">'
-      +'<div class="step-h"><input type="checkbox" class="chk" data-id="'+s.id+'" '+checked+'>'
-      +'<div class="step-body"><div class="step-title"><span>'+s.title+'</span><span class="asof'+dc+'" id="asof-'+s.id+'">—</span></div>'
-      +'<div class="digest" id="dig-'+s.id+'">'+dig+'</div>'
-      +'<textarea data-note="'+s.id+'" placeholder="写下你的核对结论 / 备注（自动保存）…">'+esc(note)+'</textarea>'
-      +'</div></div></div>';
-  });
-  box.innerHTML=html;
-  box.querySelectorAll('.chk').forEach(function(el){ el.addEventListener('change',function(){
-    day.done[el.dataset.id]=el.checked; save(); render(); updateProgress(); }); });
-  box.querySelectorAll('textarea').forEach(function(el){ el.addEventListener('input',function(){
-    day.note[el.dataset.id]=el.value; save(); updateProgress(); }); });
-  STEPS.forEach(function(s){
-    jget(s.src).then(function(d){
-      var dt=(d&&(d.trading_day||d.date||d.data_date||(d._meta&&d._meta.asof)||d.generated_at||'')||'').slice(0,10);
-      if(dt){ var a=document.getElementById('asof-'+s.id); if(a){ a.textContent='截至 '+dt.slice(5);
-        var stale=(TODAY.slice(0,7)!==dt.slice(0,7)); a.className='asof'+(stale?' stale':''); a.title='完整日期 '+dt; } }
-      var txt=s.digest(d); day.digest[s.id]=txt;
-      var dg=document.getElementById('dig-'+s.id); if(dg) dg.innerHTML=txt;
-    }).catch(function(){ var dg=document.getElementById('dig-'+s.id); if(dg) dg.innerHTML='<span style="color:#c9a86a">数据读取失败</span>'; });
-  });
-  updateProgress();
+var KEY='review_gate_v2_'+new Date().toISOString().slice(0,10);
+var GATE={pass:"通过",watch:"观察",veto:"否决"};
+var state={gates:{},notes:{},temp:0.4,strategy:""};
+var REPORT=null;
+function q(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]})}
+function pct(x){var n=Number(x);return isFinite(n)?(n*100).toFixed(1)+"%":"—"}
+function openK(code,name){var w=(window.parent&&window.parent!==window)?window.parent:window;if(w.openKlineModal)w.openKlineModal(code,name||"",{tables:"all"});else if(w.openKline)w.openKline(code,name||"",{tables:"all"})}
+function load(){try{var s=localStorage.getItem(KEY);if(s){var o=JSON.parse(s);state.gates=o.gates||{};state.notes=o.notes||{};state.temp=o.temp==null?0.4:o.temp;state.strategy=o.strategy||""}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function sync(){
+  q("today").textContent=KEY.replace("review_gate_v2_","");q("temp").value=String(state.temp);
+  var n=0;for(var i=1;i<=5;i++){var g=state.gates[i];var el=q("s"+i+"st");if(g){n++;el.textContent=GATE[g];el.className="g-"+g}else{el.textContent="未判定";el.className=""}
+    var box=document.querySelector('.btns[data-step="'+i+'"]');if(box)Array.prototype.forEach.call(box.querySelectorAll("button"),function(b){b.className=b.getAttribute("data-gate")===g?"on":""})
+    if(q("n"+i))q("n"+i).value=state.notes[i]||""}
+  q("prog").textContent=n+"/5";q("pbar").style.width=(n/5*100)+"%";
+  if(REPORT&&state.strategy)renderContract();save();
 }
-function updateProgress(){
-  var n=STEPS.filter(function(s){return day.done[s.id];}).length;
-  document.getElementById('pnum').textContent=n+' / 5 完成';
-  document.getElementById('pbar').style.width=(n/5*100)+'%';
-  var card=document.getElementById('planCard');
-  if(n===5){
-    var lines=['【明日计划 · '+TODAY+'】',''];
-    STEPS.forEach(function(s){
-      lines.push(s.title+'：'+(day.done[s.id]?'✓ 已核对':'○ 未核对'));
-      lines.push('  数据：'+String(day.digest[s.id]||'').replace(/<[^>]+>/g,''));
-      if(day.note[s.id]&&day.note[s.id].trim()) lines.push('  备注：'+day.note[s.id].trim());
-      lines.push('');
-    });
-    lines.push('（本摘要由步骤清单自动生成，请结合自身判断决策）');
-    document.getElementById('planTxt').textContent=lines.join('\n');
-    card.classList.add('show');
-  } else card.classList.remove('show');
+function setGate(i,g){state.gates[i]=g;sync()}
+function fetchJson(u){return fetch(u+"?cb="+Date.now()).then(function(r){return r.json()})}
+function fillTemp(d){
+  var score=d&&d.score;var level=d&&d.level;
+  q("e1").innerHTML='<div class="row"><b>宽度温度</b> '+esc(score)+' / '+esc(level)+'</div><div class="row">交易日 '+esc(d&&(d.trading_day||d.as_of))+' · 状态 '+esc(d&&d.status)+'</div>';
 }
-document.getElementById('copyBtn').addEventListener('click',function(){
-  var t=document.getElementById('planTxt').textContent;
-  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){alert('已复制');});
-  else { var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
-         try{document.execCommand('copy');alert('已复制');}catch(e){} document.body.removeChild(ta); }
+function fillSectors(d){
+  var ss=(d&&d.sectors)||[];var top=ss.slice(0,6).map(function(x){return esc(x.name)+' +'+esc(x.chg)+'%'}).join(" · ")||"—";
+  q("e2").innerHTML='<div class="row"><b>领涨板块</b> '+top+'</div><div class="row">数据时间 '+esc(d&&(d.updated_at||d.date))+'</div>';
+}
+function fillDragon(d){
+  var days=(d&&d.days)||[];var last=days[0]||{};var rows=(last.premium||[]).slice(0,6);
+  var links=rows.map(function(r){return '<a href="javascript:;" onclick="openK(\''+esc(r.code)+'\',\''+esc(r.name)+'\')">'+esc(r.name)+' '+esc(r.pct)+'%</a>'}).join("")||"—";
+  q("e3").innerHTML='<div class="row"><b>龙虎榜日期</b> '+esc(last.date||"—")+' · 样本 '+rows.length+'</div><div class="row">'+links+'</div>';
+}
+function fillReport(d){
+  var t=String((d&&d.report)||"").split("\n").filter(Boolean).slice(0,6).map(esc).join("<br>")||"—";
+  q("e4").innerHTML='<div class="row"><b>AI复盘摘要</b></div><div class="row">'+t+'</div>';
+}
+function fillStrategies(d){
+  REPORT=d;var sel=q("strategy");var opts='<option value="">选择策略…</option>';
+  (d.strategies||[]).forEach(function(s){opts+='<option value="'+esc(s.id)+'">'+esc(s.name)+' · '+esc(s.score)+' · '+esc(s.status)+'</option>'});
+  sel.innerHTML=opts;sel.value=state.strategy||"";
+  q("e5").innerHTML='<div class="row"><b>报告生成</b> '+esc(d.generated_at)+' · 数据截至 '+esc(d.data_asof)+'</div><div class="row">总闸门 '+esc((d.overall||{}).status)+' · 仓位上限 '+pct((d.overall||{}).position_cap)+'</div>';
+  if(state.strategy)renderContract();
+}
+function renderContract(){
+  var s=(REPORT.strategies||[]).filter(function(x){return x.id===state.strategy})[0];if(!s)return;
+  var c=s.contract||{},m=s.metrics||{};var cap=Math.min(Number(state.temp)||0,Number(s.position_cap)||0);
+  var sig=(s.latest_signals||[]).slice(0,5).map(function(x){return '<a href="javascript:;" onclick="openK(\''+esc(x.code)+'\',\''+esc(x.name)+'\')">'+esc(x.code)+' '+esc(x.name)+'</a>'}).join("")||"—";
+  q("contract").style.display="block";
+  q("contract").innerHTML='<div class="ctitle">策略契约 · '+esc(s.name)+'</div>'+
+    '<div class="kv"><div>入场<b>'+esc(c.entry_rule||"—")+'</b></div><div>退出<b>'+esc(c.exit_rule||"—")+'</b></div><div>止损<b>'+esc(c.stop_rule||"—")+'</b></div>'+
+    '<div>仓位<b>'+pct(cap)+'</b></div><div>风控预算<b>'+esc(c.risk_budget||"—")+'</b></div><div>验证分<b>'+esc(s.score)+' · '+esc(s.status)+'</b></div>'+
+    '<div>胜率<b>'+pct(m.win_rate)+'</b></div><div>超额<b>'+pct(m.mean_excess)+'</b></div><div>盲测<b>'+pct(m.blind_win_rate)+'</b></div></div>'+
+    '<div class="row" style="margin-top:8px;color:var(--mut);font-size:11px">最新信号：'+sig+'</div>';
+}
+function planText(){
+  var parts=["【5步执行闸门】"+q("today").textContent];
+  for(var i=1;i<=5;i++)parts.push(i+"、"+(GATE[state.gates[i]]||"未判定")+"："+(state.notes[i]||"—"));
+  var s=(REPORT&&REPORT.strategies||[]).filter(function(x){return x.id===state.strategy})[0];
+  if(s)parts.push("策略契约："+s.name+" · "+s.status+" · "+s.score+"分 · 仓位上限 "+pct(Math.min(Number(state.temp)||0,Number(s.position_cap)||0)));
+  return parts.join("\n");
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("button[data-gate]");if(!b)return;
+  setGate(b.parentNode.getAttribute("data-step"),b.getAttribute("data-gate"));
 });
-render();
+["temp","strategy"].forEach(function(id){q(id).addEventListener("change",function(){state[id==="temp"?"temp":"strategy"]=Number(this.value)||this.value;sync()})});
+for(var i=1;i<=5;i++)(function(i){q("n"+i).addEventListener("input",function(){state.notes[i]=this.value;save()})})(i);
+q("export").onclick=function(){var blob=new Blob([JSON.stringify({date:q("today").textContent,state:state,report:REPORT&&REPORT.overall},null,2)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="review_gate_"+q("today").textContent+".json";a.click();q("msg").textContent="已导出";};
+q("copy").onclick=function(){var t=planText();if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){q("msg").textContent="已复制"})}else{q("msg").textContent=t}};
+load();sync();
+fetchJson("breadth_snapshot.json").then(fillTemp).catch(function(){q("e1").textContent="温度数据暂不可用"});
+fetchJson("market_review.json").then(fillSectors).catch(function(){q("e2").textContent="板块数据暂不可用"});
+fetchJson("jinlin_dragon.json").then(fillDragon).catch(function(){q("e3").textContent="龙虎榜数据暂不可用"});
+fetchJson("ai_analysis_report.json").then(fillReport).catch(function(){q("e4").textContent="消息面数据暂不可用"});
+fetchJson("strategy_lab/report.json").then(fillStrategies).catch(function(){q("e5").textContent="策略报告暂不可用"});
 </script>
 </body>
 </html>

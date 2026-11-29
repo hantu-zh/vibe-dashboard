@@ -76,7 +76,7 @@ SECTOR_RANK_JSON  = BASE_DIR / 'daily_picks.json'   # 复用
 OUTPUT_HTML       = BASE_DIR / 'research.html'
 
 # ── 复盘 Tab 壳药引（CSS/JS 全部外置，此处仅注入薄引导；用普通字符串规避 f-string 大括号转义）──
-REVIEW_TAB_BOOT = '''<div id="review-root" data-page="review_checklist.html" data-label="步骤清单·5步"></div>
+REVIEW_TAB_BOOT = '''<div id="review-root" data-page="review_checklist.html" data-label="5步执行闸门"></div>
 <script>
 (function(){
   var p = location.pathname, key = '/vibe-dashboard/', i = p.indexOf(key);
