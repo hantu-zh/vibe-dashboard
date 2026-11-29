@@ -240,6 +240,32 @@
     <div class="oi-note">配合价格一起看：<b>价涨仓增</b>＝新多进场；<b>价涨仓减</b>＝空头回补；<b>价跌仓增</b>＝新空进场；<b>价跌仓减</b>＝多头离场。“净空单”只是头部席位结构指标，套保盘增空偏中性，投机盘增空才偏空。</div>
   </section>
 
+  <!-- 空头压力 × 行情监测 -->
+  <section class="panel" id="lsPanel">
+    <div class="panel-head">
+      <h2>空头持仓压力 × 行情走势监测</h2>
+      <p class="hint">上：沪深300 收盘价 · 下：中金所前20席位空头占比（反向情绪指标）＋ 融资余额比（右轴）。默认显示近 3 个月，可缩放至全历史 117 个交易日；核心是捕捉“空头过多 → 跌不动甚至暴涨”的临界点。</p>
+    </div>
+    <style>
+      .ls-stats{display:flex;gap:20px;flex-wrap:wrap;margin:6px 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);font-size:11px;color:var(--muted)}
+      .ls-stats b{font-family:var(--mono);font-size:14px;color:var(--text)}
+      .ls-stats .warn b{color:var(--up)}
+      .ls-stats .cool b{color:var(--cyan)}
+      .ls-switch{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+      .ls-switch button{font:inherit;font-size:11px;letter-spacing:.06em;color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:999px;padding:4px 13px;cursor:pointer}
+      .ls-switch button:hover{color:var(--text-2);border-color:var(--line-strong)}
+      .ls-switch button.active{color:var(--text);border-color:rgba(255,45,106,.5);background:rgba(255,45,106,.08)}
+      #lsChart{width:100%;height:440px}
+      .ls-verdict{margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);font-size:11.5px;line-height:1.8;color:var(--text-2)}
+      .ls-verdict b{color:var(--text)}
+      .ls-verdict .hi{color:var(--up);font-weight:700}
+    </style>
+    <div class="ls-stats" id="lsStats">读取中…</div>
+    <div class="ls-switch" id="lsSwitch"></div>
+    <div id="lsChart"></div>
+    <div class="ls-verdict" id="lsVerdict"></div>
+  </section>
+
   <!-- 榜单 -->
   <section class="panel">
     <div class="panel-head">
@@ -344,5 +370,131 @@
 
 <script src="echarts.min.js"></script>
 <script src="app.js"></script>
+<script>
+/* 空头压力 × 行情监测 — 独立渲染，不依赖 app.js 内部变量 */
+(function(){
+  function J(id){return document.getElementById(id)}
+  function fetchJ(p){return fetch(p,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+  var P4=['IF','IH','IC','IM'];
+  var NM={IF:'IF·沪深300',IH:'IH·上证50',IC:'IC·中证500',IM:'IM·中证1000',ALL:'四品种合计'};
+  var UP='#ff3b52', GOLD='#ffb020', CYAN='#00e0d4', MUT='#7c7c93';
+  var LINE='rgba(255,255,255,.07)', TXT='#eaeaf3';
+  /* 双阈值 AND（回测校准：15%+1pct 合计 0 触发 -> 放宽绝对阈值到 0.7pct -> 4 次触发，去重后 1 波） */
+  var REL=0.15, DSR=0.007;
+  var cffex=null, closeMap={}, finMap={}, ks=[], cur='ALL', chart=null;
+  function sr(k,p){
+    if(p==='ALL'){var s=0,l=0;P4.forEach(function(q){s+=cffex[k][q].short;l+=cffex[k][q].long});return s/(l+s)}
+    var x=cffex[k][p];return x.short/(x.long+x.short);
+  }
+  function nr(k,p){
+    if(p==='ALL'){var n=0,b=0;P4.forEach(function(q){n+=cffex[k][q].net;b+=cffex[k][q].long+cffex[k][q].short});return n/b}
+    return cffex[k][p].net_ratio;
+  }
+  function p90(p){
+    var v=ks.map(function(k){return sr(k,p)}).sort(function(a,b){return a-b});
+    return v[Math.floor(v.length*0.9)];
+  }
+  /* 空头压力脉冲：净空比单周变负幅度>REL 且 空头占比单周上升>=DSR；相邻<=2个交易日合并为一次事件 */
+  function pulses(p){
+    var out=[],last=-9;
+    for(var i=5;i<ks.length;i++){
+      var base=nr(ks[i-5],p);
+      if(!base) continue;
+      var chg=(nr(ks[i],p)-base)/Math.abs(base);
+      var dsr=sr(ks[i],p)-sr(ks[i-5],p);
+      if(chg<-REL && dsr>=DSR){
+        if(i-last>2) out.push({i:i,date:ks[i],dsr:dsr});
+        last=i;
+      }
+    }
+    return out;
+  }
+  function fmt(v,d){return isFinite(v)?v.toFixed(d):'—'}
+  function render(p){
+    var lim=p90(p), pl=pulses(p), curDay=ks[ks.length-1];
+    var srNow=sr(curDay,p)*100, finLast=null;
+    for(var i=ks.length-1;i>=0;i--){if(finMap[ks[i]]!=null){finLast={d:ks[i],v:finMap[ks[i]]};break}}
+    var warn=srNow>=lim*100, margin=srNow-lim*100;
+    J('lsStats').innerHTML=
+      '<span>当前空头占比 <b>'+fmt(srNow,2)+'%</b></span>'
+      +'<span class="'+(warn?'warn':'cool')+'">90分位警戒 <b>'+fmt(lim*100,2)+'%</b>（'+NM[p]+'）</span>'
+      +'<span class="cool">融资余额比 <b>'+(finLast?fmt(finLast.v,3)+'%':'—')+'</b>（'+(finLast?finLast.d:'')+'）</span>'
+      +'<span>数据截至 <b>'+curDay+'</b></span>';
+    var v='<b>当前判定：'+(warn?'<span class="hi">高能预警状态</span>':'常态')+'</b> — 空头占比 '+fmt(srNow,2)+'%，'
+      +(warn
+        ?'已越过'+NM[p]+'的90分位警戒线（'+fmt(lim*100,2)+'%）：空头拥挤、对手盘稀少，此时不宜盲目追空——任何利好都可能触发集中回补（轧空），多空比在此区间是<b>反向指标</b>。'
+        :'距'+NM[p]+'的90分位警戒线（'+fmt(lim*100,2)+'%）尚有 '+fmt(Math.abs(margin),2)+' pct。结合上方四象限读法：关注空头占比是否继续抬升、价格是否跌不动。');
+    if(pl.length){
+      var last=pl[pl.length-1];
+      v+='<br/><b>最近空头脉冲</b>：'+last.date+'（空头占比单周 +'+fmt(last.dsr*100,2)+'pct，且净空比单周变负幅度>15%）——抛压短期加重，但按实证口径这类脉冲往往对应抛售接近尾声，回补反弹随时可能出现。';
+    }else{
+      v+='<br/>近 117 个交易日未触发空头脉冲（双阈值：净空比单周变负>15% 且 空头占比单周 +0.7pct，回测校准）。';
+    }
+    v+='<br/><b>读法边界</b>：前20席位增空多为套保盘（中性），席位性质无法拆分；空头占比升高＝反向情绪指标升温，不是“要跌”的正向信号。';
+    J('lsVerdict').innerHTML=v;
+    var barData=ks.map(function(k){var val=sr(k,p)*100;return {value:+val.toFixed(3),itemStyle:{color:val>=lim*100?UP:'rgba(255,59,82,.42)'}}});
+    var price=ks.map(function(k){return closeMap[k]!=null?+closeMap[k].toFixed(2):null});
+    var fin=ks.map(function(k){return finMap[k]!=null?+finMap[k].toFixed(3):null});
+    var startPct=ks.length>63?+((ks.length-63)/ks.length*100).toFixed(1):0;
+    if(!chart) chart=echarts.init(J('lsChart'));
+    chart.setOption({
+      backgroundColor:'transparent',animationDuration:400,
+      textStyle:{color:TXT,fontFamily:'Inter,PingFang SC,Microsoft YaHei,sans-serif'},
+      axisPointer:{link:{xAxisIndex:'all'},label:{backgroundColor:'rgba(14,14,22,.9)'}},
+      tooltip:{trigger:'axis',backgroundColor:'rgba(14,14,22,.96)',borderColor:'rgba(255,255,255,.12)',borderWidth:1,textStyle:{color:TXT,fontSize:11},
+        formatter:function(ps){
+          var i=ps[0].dataIndex,s='<b>'+ks[i]+'</b><br/>';
+          ps.forEach(function(x){if(x.value!=null)s+=x.marker+x.seriesName+'：'+x.value+(x.seriesName==='沪深300收盘'?'':'%')+'<br/>'});
+          return s;
+        }},
+      grid:[{left:64,right:72,top:16,height:'24%'},{left:64,right:72,top:'44%',height:'36%'}],
+      xAxis:[
+        {type:'category',gridIndex:0,data:ks,show:false},
+        {type:'category',gridIndex:1,data:ks,axisLine:{lineStyle:{color:'rgba(255,255,255,.12)'}},axisTick:{show:false},axisLabel:{color:MUT,fontSize:10,interval:Math.floor(ks.length/9)}}
+      ],
+      yAxis:[
+        {gridIndex:0,scale:true,axisLine:{show:false},axisTick:{show:false},splitLine:{lineStyle:{color:LINE}},axisLabel:{color:MUT,fontSize:10},name:'沪深300',nameTextStyle:{color:MUT,fontSize:10,align:'left'},nameGap:10},
+        {gridIndex:1,scale:true,axisLine:{show:false},axisTick:{show:false},splitLine:{lineStyle:{color:LINE}},axisLabel:{color:MUT,fontSize:10,formatter:'{value}%'},name:'空头占比（反向指标）',nameTextStyle:{color:MUT,fontSize:10,align:'left'},nameGap:10},
+        {gridIndex:1,min:2.45,max:2.95,position:'right',axisLine:{show:false},axisTick:{show:false},splitLine:{show:false},axisLabel:{color:MUT,fontSize:10,formatter:'{value}%'},name:'融资余额比',nameTextStyle:{color:MUT,fontSize:10,align:'right'},nameGap:10}
+      ],
+      dataZoom:[
+        {type:'inside',xAxisIndex:[0,1],start:startPct,end:100},
+        {type:'slider',xAxisIndex:[0,1],start:startPct,end:100,bottom:6,height:16,borderColor:'rgba(255,255,255,.12)',textStyle:{color:MUT,fontSize:9}}
+      ],
+      series:[
+        {name:'沪深300收盘',type:'line',xAxisIndex:0,yAxisIndex:0,data:price,showSymbol:false,lineStyle:{color:TXT,width:2}},
+        {name:'空头占比',type:'bar',xAxisIndex:1,yAxisIndex:1,data:barData,barMaxWidth:14,
+         markLine:{symbol:'none',silent:true,lineStyle:{color:UP,type:'dashed',width:1,opacity:.8},
+           label:{color:UP,fontSize:10,formatter:'90分位 '+fmt(lim*100,2)+'%'},data:[{yAxis:+(lim*100).toFixed(2)}]},
+         markPoint:{symbol:'arrow',symbolRotate:180,symbolSize:13,itemStyle:{color:GOLD},label:{show:false},
+           data:pl.map(function(x){return {coord:[x.date,+(sr(x.date,p)*100).toFixed(3)]}})}
+        },
+        {name:'融资余额比',type:'line',xAxisIndex:1,yAxisIndex:2,data:fin,showSymbol:false,connectNulls:false,lineStyle:{color:CYAN,width:1.5,opacity:.9}}
+      ]
+    },true);
+  }
+  function buildSwitch(){
+    var box=J('lsSwitch');
+    ['ALL'].concat(P4).forEach(function(p){
+      var b=document.createElement('button');
+      b.textContent=NM[p]; b.dataset.p=p;
+      if(p===cur)b.className='active';
+      b.onclick=function(){cur=p;Array.prototype.forEach.call(box.children,function(x){x.className=x===b?'active':''});render(p)};
+      box.appendChild(b);
+    });
+  }
+  Promise.all([fetchJ('../cffex_data.json'),fetchJ('../margin_hs300.json'),fetchJ('../margin_ratio.json')])
+    .then(function(rs){
+      cffex=rs[0];
+      ks=Object.keys(cffex).filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k)}).sort();
+      if(ks.length<20) throw new Error('cffex days too few');
+      (rs[1].data||[]).forEach(function(r){if(r.close!=null)closeMap[r.date]=r.close});
+      (rs[2].data||[]).forEach(function(r){finMap[r.date]=r.ratio*100});
+      buildSwitch(); render(cur);
+      window.addEventListener('resize',function(){chart&&chart.resize()});
+    })
+    .catch(function(e){J('lsStats').textContent='空头持仓数据暂不可用（'+((e&&e.message)||'加载失败')+'）';});
+})();
+</script>
 </body>
 </html>
