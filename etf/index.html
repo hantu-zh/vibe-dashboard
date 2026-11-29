@@ -175,6 +175,7 @@
       <h2>多空持仓四象限 · 增减组合读指数</h2>
       <p class="hint">纵轴＝多头动作，横轴＝空头动作；格内为持仓量变化与通常含义。期货是双边合约，全市场多空恒等，这里看的是“谁在接货”。</p>
     </div>
+    <div class="oi-live" id="oiLive"><span class="dot"></span><span id="oiLiveText">正在计算当前象限…</span><span class="oi-live-sub" id="oiLiveSub"></span></div>
     <style>
       .oi-spec{position:relative;margin-top:8px;padding-bottom:2px}
       .oi-band{position:absolute;left:6%;right:6%;top:36px;height:9px;border-radius:9px;opacity:.7;
@@ -196,6 +197,13 @@
       .oi-node.fade .oi-node-tag{color:var(--text-2)}
       .oi-node.cont .oi-node-tag{color:var(--gold)}
       .oi-node.bullish .oi-node-tag{color:var(--up)}
+      .oi-node.current{border-color:var(--gold);box-shadow:0 0 0 1px rgba(255,176,32,.55),0 0 24px rgba(255,176,32,.30);background:linear-gradient(180deg,rgba(255,176,32,.12),rgba(255,176,32,.02))}
+      .oi-live-badge{position:absolute;top:-10px;right:12px;font-size:9.5px;padding:2px 9px;border-radius:999px;background:var(--gold);color:#141414;font-weight:700;letter-spacing:.06em}
+      .oi-live{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding:11px 15px;border:1px solid rgba(255,176,32,.45);border-radius:10px;background:linear-gradient(90deg,rgba(255,176,32,.10),rgba(255,176,32,.02));font-size:12px;color:var(--text)}
+      .oi-live .dot{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 9px rgba(255,176,32,.85);animation:oiPulse 1.6s infinite;flex:none}
+      @keyframes oiPulse{0%,100%{opacity:1}50%{opacity:.3}}
+      .oi-live b{color:var(--gold)}
+      .oi-live .oi-live-sub{font-size:10.5px;color:var(--muted);width:100%}
       .oi-axis{display:flex;justify-content:space-between;margin-top:11px;font-size:10.5px;color:var(--muted);letter-spacing:.06em}
       .oi-axis span:first-child{color:var(--down)}
       .oi-axis span:last-child{color:var(--up)}
@@ -238,6 +246,47 @@
       <div class="oi-axis"><span>← 偏空 · 指数承压</span><span>⟵ 趋势光谱 ⟶</span><span>偏多 · 指数上行 →</span></div>
     </div>
     <div class="oi-note">配合价格一起看：<b>价涨仓增</b>＝新多进场；<b>价涨仓减</b>＝空头回补；<b>价跌仓增</b>＝新空进场；<b>价跌仓减</b>＝多头离场。“净空单”只是头部席位结构指标，套保盘增空偏中性，投机盘增空才偏空。</div>
+    <script>
+    /* 当前象限实时定位：中金所前20席位，5日窗口，四大期指合计 */
+    (function(){
+      function J(id){return document.getElementById(id)}
+      var P4=['IF','IH','IC','IM'];
+      fetch('../cffex_data.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+        .then(function(c){
+          var ks=Object.keys(c).filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k)}).sort();
+          if(ks.length<7) throw new Error('days too few');
+          function sum(k,f){var s=0;P4.forEach(function(p){s+=c[k][p][f]});return s}
+          var last=ks[ks.length-1],prev=ks[ks.length-6];
+          var dl=sum(last,'long')-sum(prev,'long');
+          var ds=sum(last,'short')-sum(prev,'short');
+          var a=dl>0?'多开':'多平', b=ds>0?'空开':'空平';
+          var key, name, cls;
+          if(dl>0&&ds>0){key='多开 × 空开';cls='cont'}
+          else if(dl>0&&ds<=0){key='多开 × 空平';cls='bullish'}
+          else if(dl<=0&&ds>0){key='多平 × 空开';cls='bearish'}
+          else{key='多平 × 空平';cls='fade'}
+          var node=null;
+          Array.prototype.forEach.call(document.querySelectorAll('.oi-node'),function(n){
+            var act=n.querySelector('.oi-node-act');
+            if(act&&act.textContent.trim()===key){node=n}
+          });
+          if(node){
+            node.classList.add('current');
+            var badge=document.createElement('div');
+            badge.className='oi-live-badge';badge.textContent='当前';
+            node.appendChild(badge);
+          }
+          var names={cont:'延续',bullish:'偏多（空头回补）',bearish:'偏空（空头接货）',fade:'衰减'};
+          var read={cont:'新资金进场、分歧加大，原趋势往往延续——本格不给方向，只给动能；多空谁更激进由下方监测图确认。',
+                    bullish:'多头从空头手里接货，偏多；若伴随价格走强，回补行情有望延续。',
+                    bearish:'空头从多头手里接货，偏空；若伴随价格放量下跌，抛压确认。',
+                    fade:'双方离场，趋势动能衰减，方向转弱。'}[cls];
+          J('oiLiveText').innerHTML='当前处于 <b>「'+key+'」'+names[cls]+'象限</b>（5日窗口 · 四大期指合计）：多头 <b>'+(dl>0?'+':'')+dl.toLocaleString()+'</b> 手 · 空头 <b>'+(ds>0?'+':'')+ds.toLocaleString()+'</b> 手。'+read;
+          J('oiLiveSub').textContent='数据截至 '+last+' · 中金所前20席位持仓';
+        })
+        .catch(function(e){J('oiLiveText').textContent='当前象限暂不可用（'+((e&&e.message)||'加载失败')+'）';});
+    })();
+    </script>
   </section>
 
   <!-- 空头压力 × 行情监测 -->
