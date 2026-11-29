@@ -293,13 +293,18 @@
   <section class="panel" id="lsPanel">
     <div class="panel-head">
       <h2>空头持仓压力 × 行情走势监测</h2>
-      <p class="hint">上：沪深300 收盘价 · 下：中金所前20席位空头占比（反向情绪指标）＋ 融资余额比（右轴）。默认显示近 3 个月，可缩放至全历史 117 个交易日；核心是捕捉“空头过多 → 跌不动甚至暴涨”的临界点。</p>
+      <p class="hint">上：沪深300 收盘价 · 下：中金所前20席位空头占比（反向情绪指标）＋ 融资余额比（右轴）。默认显示近 3 个月，可缩放至全历史 117 个交易日；核心是捕捉“空头过多 → 跌不动甚至暴涨”的临界点。融资余额比真实区间仅约 2.49~2.90%，折线平缓属正常，不是数据问题。</p>
     </div>
     <style>
       .ls-stats{display:flex;gap:20px;flex-wrap:wrap;margin:6px 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);font-size:11px;color:var(--muted)}
       .ls-stats b{font-family:var(--mono);font-size:14px;color:var(--text)}
       .ls-stats .warn b{color:var(--up)}
       .ls-stats .cool b{color:var(--cyan)}
+      .ls-stats .cur{padding-left:10px;border-left:3px solid var(--cyan)}
+      .ls-stats .cur.calm b{color:var(--cyan)}
+      .ls-stats .cur.hot{border-left-color:var(--up)}
+      .ls-stats .cur.hot b{color:var(--up)}
+      .ls-stats .ls-fin-note{font-style:normal;color:var(--muted);font-size:10px}
       .ls-switch{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
       .ls-switch button{font:inherit;font-size:11px;letter-spacing:.06em;color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:999px;padding:4px 13px;cursor:pointer}
       .ls-switch button:hover{color:var(--text-2);border-color:var(--line-strong)}
@@ -452,7 +457,7 @@
       var chg=(nr(ks[i],p)-base)/Math.abs(base);
       var dsr=sr(ks[i],p)-sr(ks[i-5],p);
       if(chg<-REL && dsr>=DSR){
-        if(i-last>2) out.push({i:i,date:ks[i],dsr:dsr});
+        if(i-last>2) out.push({i:i,date:ks[i],dsr:dsr,chg:chg});
         last=i;
       }
     }
@@ -465,10 +470,15 @@
     for(var i=ks.length-1;i>=0;i--){if(finMap[ks[i]]!=null){finLast={d:ks[i],v:finMap[ks[i]]};break}}
     var warn=srNow>=lim*100, margin=srNow-lim*100;
     J('lsStats').innerHTML=
-      '<span>当前空头占比 <b>'+fmt(srNow,2)+'%</b></span>'
+      '<span class="cur '+(warn?'hot':'calm')+'">当前空头占比 <b>'+fmt(srNow,2)+'%</b></span>'
       +'<span class="'+(warn?'warn':'cool')+'">90分位警戒 <b>'+fmt(lim*100,2)+'%</b>（'+NM[p]+'）</span>'
-      +'<span class="cool">融资余额比 <b>'+(finLast?fmt(finLast.v,3)+'%':'—')+'</b>（'+(finLast?finLast.d:'')+'）</span>'
+      +'<span class="cool">融资余额比 <b>'+(finLast?fmt(finLast.v,3)+'%':'—')+'</b>（'+(finLast?finLast.d:'')+'）<i class="ls-fin-note"></i></span>'
       +'<span>数据截至 <b>'+curDay+'</b></span>';
+    var finVals=Object.keys(finMap).map(function(k){return finMap[k]});
+    if(finVals.length>1){
+      var fn=document.querySelector('#lsStats .ls-fin-note');
+      if(fn) fn.textContent='· 区间 '+fmt(Math.min.apply(null,finVals),2)+'~'+fmt(Math.max.apply(null,finVals),2)+'，波动平缓属正常';
+    }
     var v='<b>当前判定：'+(warn?'<span class="hi">高能预警状态</span>':'常态')+'</b> — 空头占比 '+fmt(srNow,2)+'%，'
       +(warn
         ?'已越过'+NM[p]+'的90分位警戒线（'+fmt(lim*100,2)+'%）：空头拥挤、对手盘稀少，此时不宜盲目追空——任何利好都可能触发集中回补（轧空），多空比在此区间是<b>反向指标</b>。'
@@ -479,9 +489,9 @@
     }else{
       v+='<br/>近 117 个交易日未触发空头脉冲（双阈值：净空比单周变负>15% 且 空头占比单周 +0.7pct，回测校准）。';
     }
-    v+='<br/><b>读法边界</b>：前20席位增空多为套保盘（中性），席位性质无法拆分；空头占比升高＝反向情绪指标升温，不是“要跌”的正向信号。';
+    v+='<br/><b>读法边界</b>：前20席位增空多为套保盘（中性），席位性质无法拆分；<b>空头占比为反向情绪指标</b>——占比越高，空头拥挤度越高，后续空头回补（轧空）风险越大，不是“要跌”的正向信号。';
     J('lsVerdict').innerHTML=v;
-    var barData=ks.map(function(k){var val=sr(k,p)*100;return {value:+val.toFixed(3),itemStyle:{color:val>=lim*100?UP:'rgba(255,59,82,.42)'}}});
+    var barData=ks.map(function(k){var val=sr(k,p)*100;return {value:+val.toFixed(3),itemStyle:val>=lim*100?{color:UP,borderColor:'#ffb3bf',borderWidth:1}:{color:'rgba(255,90,110,.25)'}}});
     var price=ks.map(function(k){return closeMap[k]!=null?+closeMap[k].toFixed(2):null});
     var fin=ks.map(function(k){return finMap[k]!=null?+finMap[k].toFixed(3):null});
     var startPct=ks.length>63?+((ks.length-63)/ks.length*100).toFixed(1):0;
@@ -494,6 +504,8 @@
         formatter:function(ps){
           var i=ps[0].dataIndex,s='<b>'+ks[i]+'</b><br/>';
           ps.forEach(function(x){if(x.value!=null)s+=x.marker+x.seriesName+'：'+x.value+(x.seriesName==='沪深300收盘'?'':'%')+'<br/>'});
+          var hit=null;for(var q=0;q<pl.length;q++){if(pl[q].date===ks[i]){hit=pl[q];break}}
+          if(hit) s+='<span style="color:#ffb020;font-weight:600">⚡ 空头脉冲：空头占比单周 +'+fmt(hit.dsr*100,2)+'pct / 净空比单周变负 '+fmt(Math.abs(hit.chg)*100,1)+'%</span><br/>';
           return s;
         }},
       grid:[{left:64,right:72,top:16,height:'24%'},{left:64,right:72,top:'44%',height:'36%'}],
@@ -513,10 +525,11 @@
       series:[
         {name:'沪深300收盘',type:'line',xAxisIndex:0,yAxisIndex:0,data:price,showSymbol:false,lineStyle:{color:TXT,width:2}},
         {name:'空头占比',type:'bar',xAxisIndex:1,yAxisIndex:1,data:barData,barMaxWidth:14,
-         markLine:{symbol:'none',silent:true,lineStyle:{color:UP,type:'dashed',width:1,opacity:.8},
-           label:{color:UP,fontSize:10,formatter:'90分位 '+fmt(lim*100,2)+'%'},data:[{yAxis:+(lim*100).toFixed(2)}]},
+         markLine:{symbol:'none',silent:true,lineStyle:{color:UP,type:'dashed',width:1.5,opacity:.9},
+           label:{color:UP,fontSize:11,fontWeight:600,formatter:'90分位 '+fmt(lim*100,2)+'%'},data:[{yAxis:+(lim*100).toFixed(2)}]},
          markPoint:{symbol:'arrow',symbolRotate:180,symbolSize:13,itemStyle:{color:GOLD},label:{show:false},
-           data:pl.map(function(x){return {coord:[x.date,+(sr(x.date,p)*100).toFixed(3)]}})}
+           data:pl.map(function(x){return {coord:[x.date,+(sr(x.date,p)*100).toFixed(3)],
+             label:{show:true,formatter:'⚡ +'+fmt(x.dsr*100,1)+'pct',position:'top',color:GOLD,fontSize:9.5,fontWeight:600}}})}
         },
         {name:'融资余额比',type:'line',xAxisIndex:1,yAxisIndex:2,data:fin,showSymbol:false,connectNulls:false,lineStyle:{color:CYAN,width:1.5,opacity:.9}}
       ]
