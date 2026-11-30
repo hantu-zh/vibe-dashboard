@@ -301,16 +301,36 @@ def build():
     hs = reg.get("hs300", [])
     cont = trailing_count(rr, lambda v: v >= 2.5)
 
-    today = datetime.now(CST).date()
+    now_cst = datetime.now(CST)
+    today = now_cst.date()
     etf_date = datetime.strptime(snap["trade_date"], "%Y-%m-%d").date()
     sig_date = datetime.strptime(now["date"], "%Y-%m-%d").date()
     reg_date = datetime.strptime(meta["latest"], "%Y-%m-%d").date()
-    # 简单新鲜度判断：周末/节假日顺延属正常，超过 4 自然日标记 stale
+
+    # 新鲜度：数据交易日必须 == 「当前应得的最新交易日」，落后即 stale（不拿旧数据出稿）。
+    # 期望交易日：交易日 15:00 收盘后 = 当天；收盘前 / 周末 = 最近一个已交易日。
+    # 这样晚间 21:40 定时跑要求当天数据；早上手动补跑则以上一交易日为准，不误伤。
+    def _expected_trade_day(n):
+        d = n.date()
+        if d.weekday() >= 5:                       # 周末 → 回退到周五
+            return d - timedelta(days=d.weekday() - 4)
+        if n.hour < 15:                            # 交易日未收盘 → 上一交易日
+            prev = d - timedelta(days=1)
+            while prev.weekday() >= 5:
+                prev -= timedelta(days=1)
+            return prev
+        return d
+
+    expected = _expected_trade_day(now_cst)
+
+    def _is_fresh(d):
+        return d == expected
+
     stale = {}
     for k, d in (("etf_snapshot", etf_date), ("etf_signal", sig_date), ("regime", reg_date)):
-        stale[k] = (today - d).days > 4
+        stale[k] = not _is_fresh(d)
 
-    # 大盘分析三块：只做状态识别，不进硬性 stale_flags（失败/过期只降级，不阻断主简报）
+    # 大盘分析三块：过期纳入硬性 guard（stale[aux_*]），抓取失败(None)只降级不阻断
     breadth = build_breadth(raw.get("breadth"))
     gjd = build_gjd(raw.get("gjd"))
     chan = build_chan(raw.get("chan"))
@@ -322,9 +342,13 @@ def build():
     aux_stale = {}
     for k, ds in aux_dates.items():
         try:
-            aux_stale[k] = (today - datetime.strptime(ds, "%Y-%m-%d").date()).days > 4 if ds else None
+            aux_stale[k] = (not _is_fresh(datetime.strptime(ds, "%Y-%m-%d").date())) if ds else None
         except Exception:
             aux_stale[k] = None
+    # 大盘分析三块纳入硬性 guard：任一确认过期即阻断出稿（值为 None 表示抓取失败/未知，不阻断）
+    for k, v in aux_stale.items():
+        if v is True:
+            stale["aux_" + k] = True
 
     # 人工确认的重大事件注入口（失败降级为空，不影响主简报）
     try:
@@ -399,6 +423,7 @@ def build():
     digest = {
         "fetched_at": datetime.now(CST).isoformat(timespec="seconds"),
         "stale_flags": stale,
+        "expected_trade_date": expected.isoformat(),
         "etf": etf,
         "regime": regime,
         "ai": ai_brief,
@@ -416,7 +441,7 @@ def build():
     lines = [
         f"# 短评数据 digest · {digest['fetched_at']}",
         "",
-        f"新鲜度: {stale}  (任一 true 则不得当作当日数据出稿)",
+        f"新鲜度: {stale}  (期望交易日 {expected}；数据日不等即拦截，任一 true 不得出稿)",
         "",
         "## ETF 资金观测台",
         f"- 交易日 {etf['trade_date']} | 核心池成交 {etf['core_amount_yi']} 亿 / 20日均量 {etf['ma20_yi']} 亿 = {etf['ratio20']}× / 60日 {etf['ratio60']}×",
