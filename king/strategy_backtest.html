@@ -79,7 +79,12 @@
   .sigRow .out-dn { color: #27c993; }
   .sigRow .tag-inv { color: #6b7688; font-size: 11px; }
   #legend { position: absolute; left: 10px; top: 8px; font-size: 11px; color: #8a97ad;
-    background: rgba(12,18,32,.72); padding: 4px 8px; border-radius: 4px; pointer-events: none; z-index: 4; line-height: 1.7; }
+    background: rgba(12,18,32,.82); padding: 4px 8px; border-radius: 4px; z-index: 4; line-height: 1.7;
+    max-width: min(620px, 72%); }
+  #legend .lgHead { cursor: pointer; user-select: none; color: #9fb0d8; font-weight: bold; letter-spacing: 1px; }
+  #legend .lgHead:hover { color: #dceaff; }
+  #legend .lgBody { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 2px; }
+  #legend.closed .lgBody { display: none; }
   .lg1 { color: #e8ecf5; } .lg2 { color: #35c2ff; } .lg3 { color: #ff5bd0; }
 </style>
 </head>
@@ -88,6 +93,13 @@
   <span>代码 <input id="codeInput" value="600519" placeholder="如 600519 / 000001"></span>
   <span>根数 <input id="barsInput" value="300"></span>
   <span>数据源 <select id="srcSel"><option value="tx">腾讯</option><option value="em">东财</option></select></span>
+  <span>周期 <select id="pSel">
+    <option value="day" selected>日线</option>
+    <option value="m5">5分钟</option><option value="m15">15分钟</option>
+    <option value="m30">30分钟</option><option value="m60">60分钟</option>
+    <option value="m120">120分钟</option>
+    <option value="week">周线</option><option value="month">月线</option><option value="quarter">季线</option>
+  </select></span>
   <span>分型N <select id="nSel"><option>2</option><option>3</option><option>4</option></select></span>
   <button class="btn" id="loadBtn">加载</button>
   <span id="stockName"></span>
@@ -104,8 +116,9 @@
   </div>
   <div id="chartWrap">
     <canvas id="chart"></canvas>
-    <div id="legend">
-      <span class="lg1">— 趋势线(破线)</span>
+    <div id="legend" class="closed">
+      <div class="lgHead" id="lgHead">图例 <span id="lgArrow">▸</span></div>
+      <div class="lgBody"><span class="lg1">— 趋势线(破线)</span>
       <span class="lg2">- - 前高</span>
       <span class="lg3">- - 前低</span>
       <span style="color:#ff3b3b">●买入信号</span>
@@ -126,7 +139,7 @@
       <span style="color:#35e0ff">地→放=地量转放</span>
       <span style="color:#ff5b5b">爆量=爆量滞涨</span>
       <span style="color:#ffb84d">▲换启=换手启动</span>
-      <span style="color:#b48cff">吸/派=OBV吸筹/派发</span>
+      <span style="color:#b48cff">吸/派=OBV吸筹/派发</span></div>
     </div>
     <div id="tooltip"></div>
   </div>
@@ -244,30 +257,78 @@ async function tryFetch(url) {
   if (!r.ok) throw new Error("HTTP " + r.status);
   return await r.json();
 }
-async function loadTX(code, bars) {
-  const base = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" +
-    code.full + ",day,,," + bars + ",qfq";
-  let d;
-  try { d = await tryFetch(base); }            // CORS 直连（预览面板/网页环境）
-  catch (e) { d = await jsonp(base + "&_var=CBNAME"); }  // JSONP 兜底（file:// 等）
-  const o = d && d.data && d.data[code.full];
-  if (!o) throw new Error("腾讯无数据");
-  const arr = o.qfqday || o.day;
-  if (!arr || !arr.length) throw new Error("腾讯K线为空");
-  return { name: (o.qt && o.qt[code.full] && o.qt[code.full][1]) || code.full,
-    bars: arr.map(r => ({ d: r[0], o: +r[1], c: +r[2], h: +r[3], l: +r[4], v: +r[5], tr: null })) };
+/* ================= 周期定义与加载 ================= */
+// 分钟线走腾讯 mkline（m5~m120 全支持）；日/周/月走 fqkline 前复权；季线由月线合成（两家源均无原生季线）
+const PERIODS = {
+  day:     { name: "日线",    fq: "day",   emKlt: 101 },
+  week:    { name: "周线",    fq: "week",  emKlt: 102 },
+  month:   { name: "月线",    fq: "month", emKlt: 103 },
+  quarter: { name: "季线",    fq: null },   // 合成
+  m5:      { name: "5分钟",  mk: "m5",   emKlt: 5   },
+  m15:     { name: "15分钟", mk: "m15",  emKlt: 15  },
+  m30:     { name: "30分钟", mk: "m30",  emKlt: 30  },
+  m60:     { name: "60分钟", mk: "m60",  emKlt: 60  },
+  m120:    { name: "120分钟", mk: "m120", emKlt: 120 }
+};
+function fmtMin(ts) {  // "202611301030" → "2026-11-30 10:30"
+  return ts.slice(0, 4) + "-" + ts.slice(4, 6) + "-" + ts.slice(6, 8) + " " + ts.slice(8, 10) + ":" + ts.slice(10, 12);
 }
-async function loadEM(code, bars) {
+function aggQuarter(months) {  // 月线按自然季度聚合（3个月=1季）
+  const out = [];
+  for (const b of months) {
+    const y = b.d.slice(0, 4), q = Math.floor((+b.d.slice(5, 7) - 1) / 3) + 1;
+    const lab = y + "Q" + q;
+    const last = out[out.length - 1];
+    if (last && last.q === lab) {
+      last.c = b.c; last.h = Math.max(last.h, b.h); last.l = Math.min(last.l, b.l); last.v += b.v; last.dEnd = b.d;
+    } else out.push({ q: lab, d: b.d, dEnd: b.d, o: b.o, c: b.c, h: b.h, l: b.l, v: b.v, tr: null });
+  }
+  return out;
+}
+async function loadTX(code, bars, period) {
+  const P = PERIODS[period];
+  let arr, name;
+  if (P.mk) {  // 分钟线
+    const base = "https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=" + code.full + "," + P.mk + ",," + bars;
+    let d;
+    try { d = await tryFetch(base); } catch (e) { d = await jsonp(base + "&_var=CBNAME"); }
+    const o = d && d.data && d.data[code.full];
+    if (!o || !o[P.mk] || !o[P.mk].length) throw new Error("腾讯分钟线无数据");
+    arr = o[P.mk].map(r => ({ d: fmtMin(r[0]), o: +r[1], c: +r[2], h: +r[3], l: +r[4], v: +r[5], tr: null }));
+    name = (o.qt && o.qt[code.full] && o.qt[code.full][1]) || code.full;
+  } else if (P.fq) {  // 日/周/月 fqkline
+    const base = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" +
+      code.full + "," + P.fq + ",,," + bars + ",qfq";
+    let d;
+    try { d = await tryFetch(base); } catch (e) { d = await jsonp(base + "&_var=CBNAME"); }
+    const o = d && d.data && d.data[code.full];
+    if (!o) throw new Error("腾讯无数据");
+    arr = o["qfq" + P.fq] || o[P.fq];
+    if (!arr || !arr.length) throw new Error("腾讯K线为空");
+    arr = arr.map(r => ({ d: r[0], o: +r[1], c: +r[2], h: +r[3], l: +r[4], v: +r[5], tr: null }));
+    name = (o.qt && o.qt[code.full] && o.qt[code.full][1]) || code.full;
+  } else {  // 季线：月线合成
+    const months = await loadTX(code, Math.ceil(bars / 3) + 8, "month");
+    arr = aggQuarter(months.bars);
+    if (!arr.length) throw new Error("季线合成为空");
+    name = months.name;
+  }
+  return { name: name + " · " + P.name, bars: arr };
+}
+async function loadEM(code, bars, period) {
+  const P = PERIODS[period];
+  if (!P.emKlt) throw new Error("东财无季线，请切腾讯源");
   const secid = (code.pref === "sh" ? "1." : "0.") + code.num;
-  // 注意：不带 beg 时 lmt 才是从最新往前取 N 根；带 beg=0 会返回最老的历史
+  // 注意1：不带 beg 时 lmt 才是从最新往前取 N 根；带 beg=0 会返回最老的历史
+  // 注意2：fields2 必须完整 f51~f61（缺字段会返回 rc=102 空数据）
   const base = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secid +
-    "&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=101&fqt=1" +
-    "&lmt=" + bars + "&end=20500101";
+    "&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=" + P.emKlt +
+    "&fqt=1&lmt=" + bars + "&end=20500101";
   let d;
   try { d = await tryFetch(base); }
   catch (e) { d = await jsonp(base + "&cb=CBNAME"); }
   if (!d || !d.data || !d.data.klines) throw new Error("东财无数据");
-  return { name: d.data.name || code.full,
+  return { name: (d.data.name || code.full) + " · " + P.name,
     bars: d.data.klines.map(s => { const p = s.split(",");
       return { d: p[0], o: +p[1], c: +p[2], h: +p[3], l: +p[4], v: +p[5], tr: p[10] !== undefined && p[10] !== "" && p[10] !== "-" ? +p[10] : null }; }) };
 }
@@ -1260,14 +1321,16 @@ function drawMACD(r, pane, a0, b0, barW) {
       ctx.closePath(); ctx.fill();
       ctx.shadowBlur = 0;
       ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 1; ctx.stroke();
-      // 编号 + 水上/水下
-      const lab = (c.type === "gold" ? "金" : "死") + c.n;
-      const yl = c.type === "gold" ? y + 13 : y - 12;
-      ctx.fillStyle = col; ctx.fillText(lab, x, yl);
-      ctx.fillStyle = c.above ? "#ffd75f" : "#7d8aa3";
-      ctx.font = "8px Consolas";
-      ctx.fillText(c.above ? "上" : "下", x + ctx.measureText(lab).width / 2 + 7, yl);
-      ctx.font = "bold 9px Consolas";
+      // 编号 + 水上/水下（副图太矮时只留三角形标记，文字隐藏防遮挡）
+      if (pane.h >= 62) {
+        const lab = (c.type === "gold" ? "金" : "死") + c.n;
+        const yl = c.type === "gold" ? y + 13 : y - 12;
+        ctx.fillStyle = col; ctx.fillText(lab, x, yl);
+        ctx.fillStyle = c.above ? "#ffd75f" : "#7d8aa3";
+        ctx.font = "8px Consolas";
+        ctx.fillText(c.above ? "上" : "下", x + ctx.measureText(lab).width / 2 + 7, yl);
+        ctx.font = "bold 9px Consolas";
+      }
     }
   }
   if (document.getElementById("ckMACDShrink").checked) {
@@ -1733,7 +1796,8 @@ async function doLoad() {
   st.className = ""; st.textContent = "加载中…";
   try {
     const src = document.getElementById("srcSel").value;
-    const data = src === "em" ? await loadEM(code, bars) : await loadTX(code, bars);
+    const period = document.getElementById("pSel").value;
+    const data = src === "em" ? await loadEM(code, bars, period) : await loadTX(code, bars, period);
     K = data.bars;
     document.getElementById("stockName").textContent = data.name;
     const n = +document.getElementById("nSel").value;
@@ -1756,7 +1820,13 @@ async function doLoad() {
     st.className = "err";
   }
 }
+document.getElementById("lgHead").addEventListener("click", () => {
+  const lg = document.getElementById("legend");
+  lg.classList.toggle("closed");
+  document.getElementById("lgArrow").textContent = lg.classList.contains("closed") ? "\u25B8" : "\u25BE";
+});
 document.getElementById("loadBtn").addEventListener("click", doLoad);
+document.getElementById("pSel").addEventListener("change", doLoad);
 document.getElementById("codeInput").addEventListener("keydown", e => { if (e.key === "Enter") doLoad(); });
 document.getElementById("nSel").addEventListener("change", () => {
   if (K.length) {
