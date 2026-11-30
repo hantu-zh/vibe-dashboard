@@ -1247,6 +1247,10 @@ def build():
         concl.append('<b class="k">中期信号：</b>周线级别<b class="em-r">底背驰成立</b>'
                      '（面积比 <span class="em-c">%.2f</span>），说明本轮下跌的力度已弱于前一段，'
                      '属于「跌势衰竭」而非「跌势加速」，<span class="em-w">但背驰只提示下跌力度衰减，不等于立刻反转。</span>' % cd_w["ratio"])
+    elif cd_w and cd_w.get("ratio") is None:
+        # 前段同向面积过小 → 面积比不可比，属合法「无法判定」状态（与 div_block/概览卡口径一致）
+        concl.append('<b class="k">中期信号：</b>周线级别<b class="em-w">无法判定</b>'
+                     '（前段同向面积过小，面积比不可比），需结合日线级别背驰状态判断力度是否衰竭。')
     elif cd_w:
         concl.append('<b class="k">中期信号：</b>周线级别<b class="em-g">未背驰</b>'
                      '（面积比 <span class="em-c">%.2f</span>），下跌力度尚未衰竭。' % cd_w["ratio"])
