@@ -86,6 +86,22 @@
   #legend .lgHead:hover { color: #dceaff; }
   #legend .lgBody { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 2px; }
   #legend.closed .lgBody { display: none; }
+  /* ===== 历史信号回测统计浮层（辅助参考） ===== */
+  #statPanel { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:min(760px,86vw); max-height:80vh; overflow:auto; z-index:12;
+    background:#0d1322; border:1px solid #3d6fd8; border-radius:8px;
+    box-shadow:0 12px 50px rgba(0,0,0,.82); padding:14px 16px; }
+  #statPanel.open { display:block; }
+  #statPanel .spHead { display:flex; justify-content:space-between; align-items:center;
+    color:#ffd75f; font-size:13px; letter-spacing:1px; margin-bottom:8px; }
+  #statPanel .spNote { color:#8a97ad; font-size:11px; line-height:1.65; margin-bottom:10px; }
+  #statPanel .spNote b { color:#d8e0ee; }
+  #statPanel table { width:100%; border-collapse:collapse; font-size:12px; }
+  #statPanel th, #statPanel td { padding:5px 8px; border-bottom:1px solid #1c2740; text-align:right; }
+  #statPanel th:first-child, #statPanel td:first-child { text-align:left; }
+  #statPanel th { color:#7fd6ff; font-weight:normal; }
+  #statPanel .up { color:#ff5b5b; } #statPanel .dn { color:#27c993; }
+  #statPanel .warn { color:#ffb84d; font-size:10px; }
   .lg1 { color: #e8ecf5; } .lg2 { color: #35c2ff; } .lg3 { color: #ff5bd0; }
   /* ===== 移动端适配（≤820px）：侧栏变抽屉，浮动按钮呼出 ===== */
   .mBtn { display: none; }
@@ -117,6 +133,7 @@
   </select></span>
   <span>分型N <select id="nSel"><option>2</option><option>3</option><option>4</option></select></span>
   <button class="btn" id="loadBtn">加载</button>
+  <button class="btn" id="statBtn">📊 信号统计</button>
   <span id="stockName"></span>
   <span id="status"></span>
 </div>
@@ -243,6 +260,13 @@
     </div>
     <div id="sigStats">信号统计加载中…</div>
     <div id="detail"><div class="h">信号详情</div>点击左侧信号查看详情，图表将定位并高亮该信号。</div>
+  </div>
+  <div id="statPanel">
+    <div class="spHead"><b>历史信号统计 · 辅助参考</b><button class="btn" id="statClose">关闭</button></div>
+    <div class="spNote">口径：形态只用<b>信号确认前</b>的K线识别；确认后<b>下一根开盘</b>成交，持有 <b>10 根</b>收盘平仓，
+      <b>+8% / -5%</b> 止盈止损，扣 <b>0.22%</b> 往返成本；数据为前复权。买入=上涨为盈，卖出=下跌为盈。
+      样本 &lt;20 只作参考，不足以定论。</div>
+    <div id="statBody"></div>
   </div>
 </div>
 <script>
@@ -1848,6 +1872,69 @@ function renderAuxList() {
     }));
 }
 
+/* ================= 历史信号回测统计（辅助参考，不做实盘） ================= */
+const BT_HOLD = 10, BT_COST = 0.0022, BT_TP = 0.08, BT_SL = 0.05;
+function btDir(s) {
+  return s.kind === "box" ? (s.dir === "bot" ? 1 : -1) : (s.type === "bull" ? 1 : -1);
+}
+function btTrade(s, K) {
+  const i0 = s.end + 1;
+  if (i0 >= K.length) return null;          // 信号后无K线：跳过，不强行估算
+  const entry = K[i0].o;
+  if (!(entry > 0)) return null;
+  const dir = btDir(s), last = Math.min(i0 + BT_HOLD - 1, K.length - 1);
+  let exit = K[last].c, hit = "hold";
+  const up = entry * (1 + BT_TP), dn = entry * (1 - BT_SL);
+  for (let i = i0; i <= last; i++) {        // 同根同时触及按止损保守处理
+    if (dir > 0) {
+      if (K[i].l <= dn) { exit = dn; hit = "sl"; break; }
+      if (K[i].h >= up) { exit = up; hit = "tp"; break; }
+    } else {
+      if (K[i].h >= up) { exit = up; hit = "sl"; break; }
+      if (K[i].l <= dn) { exit = dn; hit = "tp"; break; }
+    }
+  }
+  const net = (exit - entry) / entry * dir - BT_COST;
+  return { net, hit };
+}
+function btLabel(s) {
+  const m = { "123": "123法则", box: "MACD箱体", triple: "三推衰竭", chan: "通道回调", bdiv: "背驰回调" };
+  return (m[s.kind] || s.kind) + (btDir(s) > 0 ? "·买" : "·卖");
+}
+function renderBTStats() {
+  const box = document.getElementById("statBody");
+  if (!K.length) { box.textContent = "请先加载数据"; return; }
+  const groups = {};
+  for (const def of STRATS) {
+    for (const s of (RESULTS[def.id] && RESULTS[def.id].setups || [])) {
+      if (s.status !== "signal") continue;
+      const r = btTrade(s, K);
+      if (!r) continue;
+      const key = btLabel(s);
+      (groups[key] = groups[key] || []).push(r);
+    }
+  }
+  const rows = Object.keys(groups).map(k => {
+    const a = groups[k], n = a.length;
+    return { k, n, win: a.filter(x => x.net > 0).length / n * 100,
+      avg: a.reduce((t, x) => t + x.net, 0) / n * 100,
+      tp: a.filter(x => x.hit === "tp").length, sl: a.filter(x => x.hit === "sl").length };
+  }).sort((a, b) => b.avg - a.avg);
+  if (!rows.length) { box.textContent = "当前数据内没有可统计的已完成信号（信号后需至少1根K线）"; return; }
+  box.innerHTML = "<table><tr><th>信号类型</th><th>样本</th><th>胜率</th><th>平均收益</th><th>止盈/止损</th></tr>" +
+    rows.map(r => "<tr><td>" + r.k + (r.n < 20 ? " <span class='warn'>样本少</span>" : "") +
+      "</td><td>" + r.n + "</td><td>" + r.win.toFixed(1) + "%</td><td class='" +
+      (r.avg >= 0 ? "up" : "dn") + "'>" + (r.avg >= 0 ? "+" : "") + r.avg.toFixed(2) +
+      "%</td><td>" + r.tp + "/" + r.sl + "</td></tr>").join("") + "</table>";
+}
+document.getElementById("statBtn").addEventListener("click", () => {
+  const p = document.getElementById("statPanel");
+  p.classList.toggle("open");
+  if (p.classList.contains("open")) renderBTStats();
+});
+document.getElementById("statClose").addEventListener("click", () =>
+  document.getElementById("statPanel").classList.remove("open"));
+
 /* ================= 加载流程 ================= */
 async function doLoad() {
   const st = document.getElementById("status");
@@ -1876,6 +1963,7 @@ async function doLoad() {
       curRes().setups.filter(s => s.status === "signal").length + " 个";
     resize();  // 数据就绪后强制按当前布局重绘一次
     draw();
+    if (document.getElementById("statPanel").classList.contains("open")) renderBTStats();
   } catch (err) {
     st.textContent = "失败：" + err.message + "（可换数据源重试）";
     st.className = "err";
