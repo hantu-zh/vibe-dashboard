@@ -8,7 +8,7 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0e17; color: #d8e0ee;
     font-family: "Consolas", "Microsoft YaHei", monospace; font-size: 13px; }
-  #topbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  #topbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; flex: none;
     background: #101726; border-bottom: 1px solid #1c2740; flex-wrap: wrap; }
   #topbar .title { color: #ffd75f; font-weight: bold; font-size: 14px; letter-spacing: 1px; }
   #topbar input, #topbar select {
@@ -24,7 +24,8 @@
   #stockName { color: #7fd6ff; }
   #status { color: #8a97ad; }
   #status.err { color: #ff6b6b; }
-  #main { display: flex; height: calc(100% - 42px); }
+  body { display: flex; flex-direction: column; }
+  #main { display: flex; flex: 1; min-height: 0; position: relative; }
   #left { width: 230px; background: #0d1322; border-right: 1px solid #1c2740;
     display: flex; flex-direction: column; }
   #listHead { padding: 8px 12px; font-size: 12px; color: #ffd75f; font-weight: bold;
@@ -86,6 +87,20 @@
   #legend .lgBody { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 2px; }
   #legend.closed .lgBody { display: none; }
   .lg1 { color: #e8ecf5; } .lg2 { color: #35c2ff; } .lg3 { color: #ff5bd0; }
+  /* ===== 移动端适配（≤820px）：侧栏变抽屉，浮动按钮呼出 ===== */
+  .mBtn { display: none; }
+  @media (max-width: 820px) {
+    #main { position: relative; }
+    #left, #side { position: absolute; top: 0; bottom: 0; z-index: 8; width: 82vw; max-width: 330px;
+      transform: translateX(-102%); transition: transform .18s ease; }
+    #side { right: 0; transform: translateX(102%); }
+    #left.open, #side.open { transform: translateX(0); box-shadow: 0 0 30px rgba(0,0,0,.65); }
+    .mBtn { display: block; position: absolute; bottom: 16px; z-index: 9; padding: 7px 12px; font-size: 12px; }
+    #mLeft { left: 12px; }
+    #mRight { right: 12px; }
+    #legend { max-width: 88%; }
+    .sigRow, .stratRow { padding-top: 8px; padding-bottom: 8px; }
+  }
 </style>
 </head>
 <body>
@@ -142,6 +157,8 @@
       <span style="color:#b48cff">吸/派=OBV吸筹/派发</span></div>
     </div>
     <div id="tooltip"></div>
+    <button class="btn mBtn" id="mLeft">☰ 策略/信号</button>
+    <button class="btn mBtn" id="mRight">☰ 开关设置</button>
   </div>
   <div id="side">
     <div id="panel">
@@ -1541,6 +1558,50 @@ cvs.addEventListener("mousemove", e => {
   draw();
 });
 cvs.addEventListener("mouseleave", () => { mouse.in = false; drag = null; draw(); });
+/* ===== 移动端触屏：单指拖动 + 点按十字线 + 双指缩放 ===== */
+let tPinch = null;
+cvs.addEventListener("touchstart", e => {
+  if (!K.length) return;
+  const r = cvs.getBoundingClientRect();
+  if (e.touches.length === 1) {
+    mouse.x = e.touches[0].clientX - r.left; mouse.y = e.touches[0].clientY - r.top; mouse.in = true;
+    drag = { x: mouse.x, s: view.s };
+    draw();
+  } else if (e.touches.length === 2) {
+    tPinch = { d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY),
+      cnt: visibleCount(), mid: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, s: view.s };
+    drag = null;
+  }
+  e.preventDefault();
+}, { passive: false });
+cvs.addEventListener("touchmove", e => {
+  if (!K.length) return;
+  const r = cvs.getBoundingClientRect();
+  if (e.touches.length === 1 && drag) {
+    const x = e.touches[0].clientX - r.left;
+    mouse.x = x; mouse.y = e.touches[0].clientY - r.top; mouse.in = true;
+    const rc = chartRect(); const plot = rc.W - rc.padL - rc.padR;
+    view.s = drag.s + (drag.x - x) / plot * visibleCount();
+    view.e = view.s + visibleCount(); clampView(); draw();
+  } else if (e.touches.length === 2 && tPinch) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const anchor = idxOf(tPinch.mid);
+    let cnt = Math.min(Math.max(15, tPinch.cnt * tPinch.d / d), K.length * 1.4);
+    const ratio = (anchor - tPinch.s) / tPinch.cnt;
+    view.s = anchor - ratio * cnt; view.e = view.s + cnt; clampView(); draw();
+  }
+  e.preventDefault();
+}, { passive: false });
+cvs.addEventListener("touchend", e => { drag = null; tPinch = null; if (!e.touches.length) { mouse.in = false; draw(); } });
+/* ===== 移动端抽屉开关 ===== */
+const mLeft = document.getElementById("left"), mSide = document.getElementById("side");
+document.getElementById("mLeft").addEventListener("click", e => {
+  e.stopPropagation(); mSide.classList.remove("open"); mLeft.classList.toggle("open");
+});
+document.getElementById("mRight").addEventListener("click", e => {
+  e.stopPropagation(); mLeft.classList.remove("open"); mSide.classList.toggle("open");
+});
+wrap.addEventListener("click", () => { mLeft.classList.remove("open"); mSide.classList.remove("open"); });
 function clampView() {
   const cnt = view.e - view.s;
   view.s = Math.min(Math.max(-cnt * 0.05, view.s), K.length - cnt * 0.4);
