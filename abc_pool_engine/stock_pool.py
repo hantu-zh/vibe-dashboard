@@ -39,6 +39,7 @@ import datetime as dt
 import html
 import json
 import re
+import random
 import shutil
 import sys
 import time
@@ -270,23 +271,39 @@ def parse_quotes(syms: list[str]) -> tuple[dict, str | None]:
     return out, max(dates) if dates else None
 
 
-def refresh_months(syms: list[str], workers: int = 8) -> tuple[int, int]:
-    """刷新 bfq 月线缓存。返回 (成功, 失败)。"""
+def refresh_months(syms: list[str], workers: int = 8,
+                   stale_before: str | None = None) -> tuple[int, int]:
+    """刷新 bfq 月线缓存。stale_before=YYYY-MM 时，已含该月及以后数据的缓存直接跳过（计成功）。"""
     ok = fail = 0
 
     def one(sym: str) -> bool:
+        # 增量模式：缓存最后一根月线 >= stale_before 就跳过联网，避免每次全量重刷已有缓存。
+        if stale_before:
+            fp0 = BFQ_DIR / f"{sym}.json"
+            old0 = json_read(fp0) or {}
+            node0 = (old0.get("data") or {}).get(sym) or {}
+            arr0 = (node0.get("month") or node0.get("qfqmonth")
+                    or node0.get("hfqmonth") or [])
+            last = (arr0[-1][0] if arr0 and isinstance(arr0[-1], list) and arr0[-1] else "")
+            if last[:7] >= stale_before:
+                return True
         # 腾讯两个域名会轮流被 WAF 501 限流（大批量抓取尤其明显），
-        # 任一不可用就切到另一个，避免整批票静默缺失。
+        # 任一不可用就切到另一个；失败加指数退避+抖动重试，降低 CI 出口 IP 被限流的影响。
         q = f"param={sym},month,,,400,bfq"
         urls = [
             "https://ifzq.gtimg.cn/appstock/app/fqkline/get?" + q,
             "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?" + q,
         ]
         txt = None
-        for u in urls:
-            txt = http_get(u)
+        for attempt in range(3):
+            for u in urls:
+                txt = http_get(u)
+                if txt:
+                    break
             if txt:
                 break
+            if attempt < 2:
+                time.sleep(0.6 * (2 ** attempt) + random.random() * 0.4)
         if not txt:
             return False
         try:
@@ -1386,9 +1403,11 @@ def cmd_refresh(args) -> None:
         all_syms = [r["symbol"] for r in (json_read(A_LIST_FP) or [])
                     if isinstance(r, dict) and r.get("symbol")]
         have = {fp.stem for fp in BFQ_DIR.glob("*.json")}
-        syms = (all_syms if args.include_existing
+        # 有 --stale-before 时保留全部票，由 refresh_months 内部跳过新鲜缓存
+        syms = (all_syms if (args.include_existing or args.stale_before)
                 else [s for s in all_syms if s not in have])
-        p(f"全 A {len(all_syms)} 只，本地已有 {len(have)} 只，本次待补 {len(syms)} 只")
+        p(f"全 A {len(all_syms)} 只，本地已有 {len(have)} 只，本次候选 {len(syms)} 只"
+          + (f"（缓存 >= {args.stale_before} 自动跳过）" if args.stale_before else ""))
     elif args.members_only:
         syms = sorted(active(json_read(STATE_FP) or {}).keys())
     else:
@@ -1397,7 +1416,8 @@ def cmd_refresh(args) -> None:
         syms = syms[:args.limit]
     p(f"刷新 {len(syms)} 只票的 bfq 月线缓存（并发 {args.workers}）...")
     t0 = time.time()
-    ok, fail = refresh_months(syms, workers=args.workers)
+    ok, fail = refresh_months(syms, workers=args.workers,
+                              stale_before=getattr(args, "stale_before", None))
     p(f"完成：成功 {ok} / 失败 {fail}，耗时 {time.time()-t0:.1f}s")
     p(f"当前缓存总数 {len(list(BFQ_DIR.glob('*.json')))}；"
       f"补全后执行 python stock_pool.py init --force 重建池子")
@@ -1434,8 +1454,10 @@ def main() -> None:
                    help="从 data/all_a.json 补全全市场，默认只补本地缺失的票")
     d.add_argument("--include-existing", action="store_true",
                    help="配合 --all-a：连已有缓存也一起刷新")
+    d.add_argument("--stale-before", metavar="YYYY-MM",
+                   help="配合 --all-a：缓存最后月线 >= 该月则跳过，避免全量重刷")
     d.add_argument("--limit", type=int, default=0, help="只处理前 N 只（试探用）")
-    d.add_argument("--workers", type=int, default=8)
+    d.add_argument("--workers", type=int, default=5)
     d.set_defaults(func=cmd_refresh)
     sub.add_parser("report", parents=[common]).set_defaults(func=cmd_report)
     sub.add_parser("status", parents=[common]).set_defaults(func=cmd_status)

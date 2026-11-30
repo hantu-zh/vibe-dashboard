@@ -118,7 +118,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # 本轮产物在工作区；--mixed 把 HEAD+index 对齐最新 main，工作区产物保留
           # 只 add brief/：其它目录（含 king/）保持远端版本，绝不回退别人的提交
-          for i in 1 2 3; do
+          for i in 1 2 3 4 5; do
             git rebase --abort >/dev/null 2>&1 || true
             git fetch origin main || { sleep 5; continue; }
             git reset --mixed FETCH_HEAD
@@ -128,4 +128,4 @@ jobs:
             if git push origin HEAD:main; then echo "推送成功（第 $i 次）"; exit 0; fi
             sleep 5
           done
-          echo "::error::简报推送失败（重试 3 次）"; exit 1
+          echo "::error::简报推送失败（重试 5 次）"; exit 1

@@ -4,7 +4,7 @@ name: abc_pool_monthly
 # 2026-11-29 上线：此前 abc_pool.json 是 11-15 手工一次性上传，从无自动更新；
 # 且原脚本口径是「季末再平衡」，本次按用户确认改为「每月末再平衡」。
 # 流程：每月 28-31 号试跑 → 前置 gate 判定是否月末最后交易日所在窗口（非窗口直接跳过，
-#      不浪费抓取）→ 刷新全市场月线缓存 → rebalance → 产出 king/abc_pool.json + 回写状态。
+#      不浪费抓取）→ 按缓存新鲜度增量刷新月线（已有目标月数据直接跳过）→ rebalance → 产出 king/abc_pool.json + 回写状态。
 # 刷新失败率过高时中止，绝不用残缺月线覆盖上一次好结果。
 
 on:
@@ -74,18 +74,22 @@ jobs:
               f.write('run=%s\n' % ('true' if run else 'false'))
           PY
 
-      - name: 刷新全市场月线（bfq）
+      - name: 增量刷新月线（bfq）
         if: steps.gate.outputs.run == 'true'
         id: refresh
         run: |
-          python abc_pool_engine/stock_pool.py refresh --all-a --include-existing --workers 12 2>&1 | tee /tmp/refresh.log
+          # 目标月 = 上一个自然月；缓存已含该月数据的票直接跳过，只补缺失/过时缓存
+          STALE_BEFORE=$(python -c "import datetime as d; t=d.date.today(); y,m=(t.year,t.month-1) if t.month>1 else (t.year-1,12); print('%04d-%02d' % (y,m))")
+          echo "缓存月份 >= $STALE_BEFORE 视为新鲜，跳过重刷"
+          python abc_pool_engine/stock_pool.py refresh --all-a --stale-before "$STALE_BEFORE" --workers 5 2>&1 | tee /tmp/refresh.log
           python - <<'PY'
           import re, os
           txt = open('/tmp/refresh.log', encoding='utf-8', errors='replace').read()
           m = re.search(r'成功\s*(\d+)\s*/\s*失败\s*(\d+)', txt)
           ok, fail = (int(m.group(1)), int(m.group(2))) if m else (0, 9999)
           total = ok + fail
-          rate = ok / total if total else 0
+          # 全部命中缓存（0 次联网）也视为成功，避免 0/0 被误判为失败
+          rate = ok / total if total else 1.0
           print('月线刷新 成功=%d 失败=%d 成功率=%.1f%%' % (ok, fail, rate * 100))
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
               f.write('rate=%.4f\n' % rate)
