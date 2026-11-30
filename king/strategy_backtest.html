@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>回测平台 · 多策略信号叠加标注</title>
+<title>回测平台 · 专业回测架构 DEMO（线上预览版）</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0e17; color: #d8e0ee;
@@ -102,6 +102,40 @@
   #statPanel th { color:#7fd6ff; font-weight:normal; }
   #statPanel .up { color:#ff5b5b; } #statPanel .dn { color:#27c993; }
   #statPanel .warn { color:#ffb84d; font-size:10px; }
+  /* ===== 专业回测工作台 DEMO ===== */
+  #proPanel { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:min(1020px,94vw); max-height:88vh; overflow:auto; z-index:14;
+    background:#0b1020; border:1px solid #a06ae0; border-radius:9px;
+    box-shadow:0 16px 64px rgba(0,0,0,.86); padding:14px 16px; }
+  #proPanel.open { display:block; }
+  #proPanel .ph { display:flex; justify-content:space-between; align-items:center;
+    color:#c792ff; font-size:13px; letter-spacing:1px; margin-bottom:6px; }
+  #proPanel .pnote { color:#8a97ad; font-size:11px; line-height:1.6; margin-bottom:10px; }
+  #proWrap { display:flex; gap:14px; }
+  #proCfgBox { width:250px; flex:none; border-right:1px solid #1c2740; padding-right:12px; }
+  #proCfgBox .ct { color:#ffd75f; font-size:12px; margin-bottom:6px; }
+  #proCfgBox label { display:block; font-size:11px; color:#9fb0d8; margin:5px 0 1px; }
+  #proCfgBox input, #proCfgBox select { width:100%; background:#0a0e17; border:1px solid #2a3a5f;
+    color:#d8e0ee; padding:3px 6px; border-radius:3px; font-family:inherit; font-size:12px; }
+  #proRun { width:100%; margin-top:10px; }
+  #proOut { flex:1; min-width:0; font-size:12px; }
+  #proOut h4 { color:#7fd6ff; font-size:12px; margin:12px 0 5px; border-bottom:1px solid #1c2740; padding-bottom:3px; }
+  #proOut table { width:100%; border-collapse:collapse; }
+  #proOut th, #proOut td { padding:4px 6px; border-bottom:1px solid #141d31; text-align:right; }
+  #proOut th:first-child, #proOut td:first-child { text-align:left; }
+  #proOut th { color:#8a97ad; font-weight:normal; }
+  #proOut .up { color:#ff5b5b; } #proOut .dn { color:#27c993; }
+  #proOut .kpi { display:flex; flex-wrap:wrap; gap:6px; }
+  #proOut .kpi div { background:#101a30; border:1px solid #1c2740; border-radius:4px;
+    padding:5px 8px; min-width:88px; }
+  #proOut .kpi b { display:block; color:#d8e0ee; font-size:14px; }
+  #proOut .kpi span { color:#8a97ad; font-size:10px; }
+  #proOut .tip { color:#ffb84d; font-size:11px; }
+  #proOut .eqbox { background:#0a0e17; border:1px solid #1c2740; border-radius:4px;
+    padding:6px 8px 4px; margin-bottom:6px; }
+  #proOut .eqbox .eqhd { color:#8a97ad; font-size:11px; margin-bottom:3px; }
+  #proOut canvas.eqcv { display:block; width:100%; height:110px; }
+  #proOut .eqlg { font-size:10px; margin-top:2px; }
   .lg1 { color: #e8ecf5; } .lg2 { color: #35c2ff; } .lg3 { color: #ff5bd0; }
   /* ===== 移动端适配（≤820px）：侧栏变抽屉，浮动按钮呼出 ===== */
   .mBtn { display: none; }
@@ -134,6 +168,7 @@
   <span>分型N <select id="nSel"><option>2</option><option>3</option><option>4</option></select></span>
   <button class="btn" id="loadBtn">加载</button>
   <button class="btn" id="statBtn">📊 信号统计</button>
+  <button class="btn" id="proBtn" style="background:linear-gradient(180deg,#6d3fa8,#452675);border-color:#a06ae0">🔬 专业回测</button>
   <span id="stockName"></span>
   <span id="status"></span>
 </div>
@@ -227,6 +262,15 @@
             <span class="dot" style="background:#00e08a"></span>盘整背驰卖点</label>
         </div>
       </div>
+      <div class="grp closed" id="gcls">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>经典箱体突破（N日高低点）</span><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckClsUp" checked>
+            <span class="dot" style="background:#ff3b3b"></span>升破上沿（买入信号）</label>
+          <label class="optRow"><input type="checkbox" id="ckClsDn" checked>
+            <span class="dot" style="background:#00e08a"></span>跌破下沿（卖出信号）</label>
+        </div>
+      </div>
       <div class="grp closed" id="gaux">
         <div class="grpHead"><input type="checkbox" class="gck" checked><span>量能信号（独立提示）</span><span class="arrow">▼</span></div>
         <div class="grpBody">
@@ -267,6 +311,34 @@
       <b>+8% / -5%</b> 止盈止损，扣 <b>0.22%</b> 往返成本；数据为前复权。买入=上涨为盈，卖出=下跌为盈。
       样本 &lt;20 只作参考，不足以定论。</div>
     <div id="statBody"></div>
+  </div>
+  <div id="proPanel">
+    <div class="ph"><b>🔬 专业回测工作台 · DEMO</b><button class="btn" id="proClose">关闭</button></div>
+    <div class="pnote">四层架构压缩演示：① 数据地基（前复权+PIT+流动性） ② 形态过滤（幅度缓冲/量能/时间确认→强中弱）
+      ③ 真实摩擦（次日开盘+动态滑点+A股税费+ATR止损/移动止损+一字板拒单） ④ 归因风控（MAR/回撤持续期/环境拆分/平顶检测/WFE前进分析/蒙卡/筹码结构）。
+      <b>DEMO 口径已简化，仅用于验证设计方向，不构成投资建议。</b>回测范围选「仅经典箱体」即可单独跑不带123法则的纯箱体策略；改箱体周期 N 后点运行即时重算。</div>
+    <div id="proWrap">
+      <div id="proCfgBox">
+        <div class="ct">参数（可改后重跑）</div>
+        <label>持有根数</label><input id="proHold" type="number" value="10" min="1" max="60">
+        <label>突破缓冲 %（箱高占比）</label><input id="proBuffer" type="number" value="3" min="0" max="20" step="0.5">
+        <label>量能倍数（/20日均量）</label><input id="proVol" type="number" value="1.5" min="0" max="10" step="0.1">
+        <label>时间确认根数</label><input id="proConfirm" type="number" value="1" min="0" max="5">
+        <label>ATR 初始止损倍数</label><input id="proAtr" type="number" value="1.5" min="0.5" max="5" step="0.1">
+        <label>移动止损倍数（0=关闭）</label><input id="proTrail" type="number" value="2" min="0" max="6" step="0.5">
+        <label>单笔风险 %（10万本金）</label><input id="proRisk" type="number" value="1" min="0.1" max="5" step="0.1">
+        <label>滑点档位</label><select id="proSlip"><option value="auto">按流动性自动</option><option value="low">大盘 0.05%</option><option value="mid">中盘 0.10%</option><option value="high">小盘 0.20%</option></select>
+        <label>流动性下限（亿元成交额）</label><input id="proMinAmt" type="number" value="0.5" min="0" max="100" step="0.1">
+        <label>经典箱体周期 N（根）</label><input id="proBoxN" type="number" value="20" min="5" max="120" step="1">
+        <label>回测范围</label><select id="proScope">
+          <option value="classic">仅经典箱体（纯箱体·单策略）</option>
+          <option value="all">全部策略叠加</option>
+          <option value="cur">仅左侧当前策略</option></select>
+        <button class="btn" id="proRun">▶ 运行专业回测</button>
+        <button class="btn" id="proExport" style="margin-top:6px;width:100%">⬇ 导出信号明细 CSV</button>
+      </div>
+      <div id="proOut">点击「运行专业回测」生成归因报告。</div>
+    </div>
   </div>
 </div>
 <script>
@@ -505,6 +577,32 @@ function detectBox(k) {
   build(runsOf(v => v < 0), "bot");
   out.sort((a, b) => a.boxIdx - b.boxIdx);
   return { setups: out, macd };
+}
+/* ================= 策略六：经典箱体突破（N日高低点 · PIT） ================= */
+// 箱体上沿 = 过去 N 根（不含信号根）最高价；下沿 = 过去 N 根最低价。
+// 收盘升破上沿 → 买入(dir=bot)；收盘跌破下沿 → 卖出(dir=top)。
+// PIT：箱体上下沿只用信号根之前的数据计算，收盘确认后才生成信号，杜绝未来函数。
+function detectClassicBox(k, period) {
+  const N = Math.max(5, Math.min(120, period || 20));
+  const out = [];
+  let last = -999;
+  for (let i = N; i < k.length; i++) {
+    if (i - last < N) continue;                       // 同一箱体不重复触发
+    let hi = -Infinity, lo = Infinity;
+    for (let j = i - N; j < i; j++) {                  // 严格只用信号前 N 根
+      if (k[j].h > hi) hi = k[j].h;
+      if (k[j].l < lo) lo = k[j].l;
+    }
+    const c = k[i].c;
+    let dir = null;
+    if (c > hi) dir = "bot";                          // 升破上沿 → 买
+    else if (c < lo) dir = "top";                     // 跌破下沿 → 卖
+    if (!dir) continue;
+    last = i;
+    out.push({ kind: "box", flavor: "classic", period: N, dir, boxIdx: i - N,
+      top: hi, bot: lo, end: i, status: "signal", sigPrice: c });
+  }
+  return { setups: out };
 }
 // MACD标注：金叉/死叉顺序编号(区分水上/水下) + 顶/底背离（价格新高/新低 vs DIF 反向）
 function detectMACDAnnot(k) {
@@ -856,7 +954,10 @@ const STRATS = [
     filter: st => document.getElementById(st.type === "bull" ? "ckChanBull" : "ckChanBear").checked },
   { id: "s5bdiv", name: "背驰式回调", tag: "盘整背驰·A/B段力度对比",
     run: (k, n) => detectBDiv(k, n),
-    filter: st => document.getElementById(st.type === "bull" ? "ckBdivBull" : "ckBdivBear").checked }
+    filter: st => document.getElementById(st.type === "bull" ? "ckBdivBull" : "ckBdivBear").checked },
+  { id: "s6cbox", name: "经典箱体突破", tag: "N日高低点 · PIT · 参数可调",
+    run: k => detectClassicBox(k, +(document.getElementById("proBoxN") || {}).value || 20),
+    filter: st => document.getElementById(st.dir === "bot" ? "ckClsUp" : "ckClsDn").checked }
 ];
 // 形态起点索引（用于定位与排序）
 function anchorOf(st) {
@@ -1106,7 +1207,7 @@ function draw() {
         ctx.fillStyle = col; ctx.font = "bold 10px Microsoft YaHei";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.shadowColor = col; ctx.shadowBlur = 4;
-        ctx.fillText(st.dir === "top" ? "顶" : "底", xOf(st.boxIdx), Math.min(yT, yB) - 10);
+        ctx.fillText(st.flavor === "classic" ? "箱" : (st.dir === "top" ? "顶" : "底"), xOf(st.boxIdx), Math.min(yT, yB) - 10);
         ctx.shadowBlur = 0; ctx.textBaseline = "alphabetic";
         // 突破信号点
         if (st.status === "signal") {
@@ -1676,7 +1777,7 @@ function renderStratList() {
       curStrat = el.dataset.id;
       selSetup = null;
       // 自动展开当前策略的开关分组
-      const gmap = { s123: "g123", s2box: "gbox", s3tri: "gtri", s4chan: "gchan", s5bdiv: "gbdiv" };
+      const gmap = { s123: "g123", s2box: "gbox", s3tri: "gtri", s4chan: "gchan", s5bdiv: "gbdiv", s6cbox: "gcls" };
       const g = document.getElementById(gmap[curStrat]);
       if (g) g.classList.remove("closed");
       renderStratList(); renderSigList(); renderDetail(); draw();
@@ -1707,6 +1808,11 @@ function renderSigList() {
       return "<span class='tag-inv'>" + KINDNAME[s.kind] + " · 失效（" + why + "）</span>";
     }
     if (s.kind === "box") {
+      if (s.flavor === "classic") {
+        return s.dir === "top"
+          ? "<span style='color:#00e08a'>经典箱体·跌破卖</span>"
+          : "<span style='color:#ff3b3b'>经典箱体·升破买</span>";
+      }
       return s.dir === "top"
         ? "<span style='color:#00e08a'>顶箱跌破·卖</span>"
         : "<span style='color:#ff3b3b'>底箱升破·买</span>";
@@ -1778,7 +1884,7 @@ function renderDetail() {
       : "… 未突破，箱体监控中";
     const stCol = s.status === "signal" ? (top ? "#00e08a" : "#ff3b3b") : "#ffd75f";
     box.innerHTML = "<div class='h'>信号详情（二级）</div>" +
-      "策略：<b>MACD衰竭箱体</b><br>" +
+      "策略：<b>" + (s.flavor === "classic" ? "经典箱体突破（" + (s.period || "N") + "日高低点·PIT）" : "MACD衰竭箱体") + "</b><br>" +
       "方向：<b style='color:" + (top ? "#ff9552" : "#2fd69a") + "'>" + (top ? "顶部衰竭箱体（红柱三字形）" : "底部承接箱体（绿柱三字形）") + "</b><br>" +
       "箱体K线：<b>" + K[s.boxIdx].d + "</b><br>" +
       "上沿：<b style='color:#3fc6ff'>" + s.top.toFixed(2) + "</b>　下沿：<b style='color:#ff6ae2'>" + s.bot.toFixed(2) + "</b><br>" +
@@ -1935,6 +2041,463 @@ document.getElementById("statBtn").addEventListener("click", () => {
 document.getElementById("statClose").addEventListener("click", () =>
   document.getElementById("statPanel").classList.remove("open"));
 
+
+/* ================= 专业回测工作台 DEMO（四层架构压缩实现） ================= */
+const PRO_KEYS = ["proHold","proBuffer","proVol","proConfirm","proAtr","proTrail","proRisk","proSlip","proMinAmt"];
+function proCfg() {
+  const v = id => document.getElementById(id).value;
+  return {
+    hold: Math.max(1, +v("proHold") || 10),
+    buffer: Math.max(0, (+v("proBuffer") || 0) / 100),
+    volMul: Math.max(0, +v("proVol") || 0),
+    confirm: Math.max(0, +v("proConfirm") || 0),
+    atrMul: Math.max(0.5, +v("proAtr") || 1.5),
+    trailMul: Math.max(0, +v("proTrail") || 0),
+    risk: Math.max(0.001, (+v("proRisk") || 1) / 100),
+    slip: v("proSlip"),
+    minAmount: Math.max(0, (+v("proMinAmt") || 0) * 1e8),
+    scope: v("proScope") || "classic",
+    limitPct: proLimitPct(),
+    equity: 100000
+  };
+}
+function proATR(k, n) {
+  const tr = [];
+  for (let i = 0; i < k.length; i++) tr.push(i === 0 ? k[i].h - k[i].l :
+    Math.max(k[i].h - k[i].l, Math.abs(k[i].h - k[i-1].c), Math.abs(k[i].l - k[i-1].c)));
+  const out = []; let s = 0;
+  for (let i = 0; i < tr.length; i++) { s += tr[i]; if (i >= n) s -= tr[i-n]; out.push(i >= n-1 ? s/n : s/(i+1)); }
+  return out;
+}
+function proMA(k, i, n) { if (i < n-1) return null; let s = 0; for (let j = i-n+1; j <= i; j++) s += k[j].c; return s/n; }
+function proRegime(k, i) {
+  const a = proMA(k, i, 20), b = proMA(k, i, 60);
+  if (a === null || b === null) return "未知";
+  return k[i].c > a && a > b ? "牛" : (k[i].c < a && a < b ? "熊" : "震荡");
+}
+function proSlip(amt, mode) {
+  if (mode === "low") return 0.0005;
+  if (mode === "mid") return 0.001;
+  if (mode === "high") return 0.002;
+  return amt > 1e9 ? 0.0005 : (amt > 1e8 ? 0.001 : 0.002);
+}
+function proFee(amount, isSell) {
+  return Math.max(5, amount * 0.00025) + (isSell ? amount * 0.001 : 0) + amount * 0.00001;
+}
+// 第二层：形态过滤与分级。只用信号前数据算箱体代理，确认根用后移收盘价
+function proGrade(s, k, cfg) {
+  const i = s.end;
+  if (i < 21 || i >= k.length) return null;
+  const dir = btDir(s);
+  let hi = -Infinity, lo = Infinity;
+  for (let j = i-20; j < i; j++) { hi = Math.max(hi, k[j].h); lo = Math.min(lo, k[j].l); }
+  const H = s.kind === "box" ? Math.abs(s.top - s.bot) : hi - lo;
+  const base = s.kind === "box" ? (dir > 0 ? s.top : s.bot) : (dir > 0 ? hi : lo);
+  if (!(H > 0) || !(base > 0)) return null;
+  let cn = i, timeOK = true;
+  for (let t = 1; t <= cfg.confirm && i+t < k.length; t++) {
+    cn = i + t;
+    if (dir > 0 ? k[cn].c <= base : k[cn].c >= base) timeOK = false;
+  }
+  const price = k[cn].c;
+  const bufferPct = dir > 0 ? (price - base) / H : (base - price) / H;
+  let vSum = 0; for (let j = i-20; j < i; j++) vSum += k[j].v;
+  const vAvg = vSum / 20;
+  const volMul = vAvg > 0 ? k[i].v / vAvg : 0;
+  let pass = (bufferPct >= cfg.buffer ? 1 : 0) + (volMul >= cfg.volMul ? 1 : 0) + (timeOK ? 1 : 0);
+  return { dir, H, base, price, bufferPct, volMul, timeOK, pass,
+    grade: pass >= 3 ? "强" : (pass === 2 ? "中" : "弱"), confirmIdx: cn };
+}
+// 网上方法论补强：A股涨跌停幅度（科创/创业20%、北交所30%，其余10%，简化不含ST5%）
+function proLimitPct() {
+  const s = (document.getElementById("codeInput").value || "").trim().toLowerCase();
+  if (/^(sh688|sz30)/.test(s)) return 0.195;
+  if (/^(bj8|bj4)/.test(s)) return 0.295;
+  return 0.095;
+}
+// 区间交易：只保留信号确认根落在 [s,e) 内的信号，供 walk-forward 切窗
+function proTradesRange(k, results, cfg, s, e) {
+  const sub = {};
+  for (const def of STRATS) {
+    const r = results[def.id];
+    sub[def.id] = { setups: ((r && r.setups) || []).filter(x => x.end >= s && x.end < e) };
+  }
+  return proTrades(k, sub, cfg);
+}
+// 前进分析：训练窗内选参 → 冻结 → 未见过的测试窗验证，输出 WFE 与参数稳定性
+function proWalkForward(k, results, cfg) {
+  const TRAIN = 120, TEST = 40, STEP = 40;
+  const grid = [];
+  for (const b of [0.02, 0.03, 0.04]) for (const h of [5, 10]) grid.push({ buffer: b, hold: h });
+  const folds = [];
+  let isSum = 0, isN = 0, oosSum = 0, oosN = 0;
+  for (let s = 0; s + TRAIN + TEST <= k.length; s += STEP) {
+    const isEnd = s + TRAIN, osEnd = Math.min(k.length, isEnd + TEST);
+    if (osEnd - isEnd < TEST) break;
+    let best = null;
+    for (const g of grid) {
+      const c = Object.assign({}, cfg, g);
+      const t = proTradesRange(k, results, c, s, isEnd).filter(x => !x.blocked);
+      const exp = t.length ? t.reduce((a, x) => a + x.pnl, 0) / t.length : -Infinity;
+      if (!best || exp > best.exp) best = { buffer: g.buffer, hold: g.hold, exp, n: t.length };
+    }
+    if (!best || !isFinite(best.exp)) continue;
+    const c = Object.assign({}, cfg, { buffer: best.buffer, hold: best.hold });
+    const oos = proTradesRange(k, results, c, isEnd, osEnd).filter(x => !x.blocked);
+    const oosExp = oos.length ? oos.reduce((a, x) => a + x.pnl, 0) / oos.length : 0;
+    folds.push({ isRange: [k[s].d, k[isEnd-1].d], oosRange: [k[isEnd].d, k[osEnd-1].d],
+      buf: best.buffer, hold: best.hold, isN: best.n, isExp: best.exp, oosN: oos.length, oosExp });
+    isSum += best.exp * best.n; isN += best.n;
+    oosSum += oosExp * oos.length; oosN += oos.length;
+  }
+  const isExp = isN ? isSum / isN : 0, oosExp = oosN ? oosSum / oosN : 0;
+  const wfe = isExp > 0 ? oosExp / isExp : null;
+  const pick = {};
+  folds.forEach(f => { const key = f.buf + "/" + f.hold; pick[key] = (pick[key] || 0) + 1; });
+  const stable = folds.length ? Math.max.apply(null, Object.keys(pick).map(x => pick[x])) / folds.length : 0;
+  return { folds, wfe, isExp, oosExp, stable, pick };
+}
+// 筹码分布（PIT：只用到截至第 i 根K线的数据；换手代理 + 三角投影）
+function proChips(k, i, bins) {
+  bins = bins || 48;
+  const upto = Math.max(0, i);
+  let lo = Infinity, hi = -Infinity;
+  for (let t = 0; t <= upto; t++) { lo = Math.min(lo, k[t].l); hi = Math.max(hi, k[t].h); }
+  if (!(hi > lo)) return null;
+  const chips = new Array(bins).fill(0), w = (hi - lo) / bins;
+  let sumV = 0; for (let t = 0; t <= upto; t++) sumV += k[t].v;
+  const avgV = sumV / Math.max(1, upto + 1);
+  for (let t = 0; t <= upto; t++) {
+    const b = k[t];
+    const turn = Math.min(0.5, avgV > 0 ? b.v / (avgV * 8) : 0.05);
+    for (let j = 0; j < bins; j++) chips[j] *= (1 - turn);
+    const mid = (b.h + b.l) / 2, half = (b.h - b.l) / 2 || w;
+    const tmp = new Array(bins).fill(0);
+    let wsum = 0;
+    for (let j = 0; j < bins; j++) {
+      const p = lo + (j + 0.5) * w;
+      if (p < b.l || p > b.h) continue;
+      const wt = 1 - Math.abs(p - mid) / half;
+      tmp[j] = wt; wsum += wt;
+    }
+    if (wsum > 0) for (let j = 0; j < bins; j++) if (tmp[j] > 0) chips[j] += turn * tmp[j] / wsum;
+  }
+  const tot = chips.reduce((a, b) => a + b, 0) || 1;
+  let pocI = 0; for (let j = 1; j < bins; j++) if (chips[j] > chips[pocI]) pocI = j;
+  const price = k[upto].c;
+  let profit = 0, spW = 0, spS = 0, rsW = 0, rsS = 0;
+  for (let j = 0; j < bins; j++) {
+    const p = lo + (j + 0.5) * w;
+    if (p < price) { profit += chips[j]; spW += chips[j]; spS += chips[j] * p; }
+    else { rsW += chips[j]; rsS += chips[j] * p; }
+  }
+  let c = 0, p5 = lo, p95 = hi;
+  for (let j = 0; j < bins; j++) { c += chips[j] / tot; if (c >= 0.05) { p5 = lo + (j + 0.5) * w; break; } }
+  c = 0;
+  for (let j = 0; j < bins; j++) { c += chips[j] / tot; if (c >= 0.95) { p95 = lo + (j + 0.5) * w; break; } }
+  return { poc: lo + (pocI + 0.5) * w, profitRatio: profit / tot * 100,
+    conc: (p95 + p5) > 0 ? (p95 - p5) / (p95 + p5) * 100 : 0,
+    support: spW > 0 ? spS / spW : price, resist: rsW > 0 ? rsS / rsW : price, lo, hi };
+}
+// 第三层：真实成交仿真
+function proTrades(k, results, cfg) {
+  const atr = proATR(k, 14), out = [];
+  for (const def of STRATS) {
+    if (cfg.scope === "classic" && def.id !== "s6cbox") continue;
+    if (cfg.scope === "cur" && def.id !== curStrat) continue;
+    for (const s of ((results[def.id] && results[def.id].setups) || [])) {
+      if (s.status !== "signal") continue;
+      const g = proGrade(s, k, cfg);
+      if (!g) continue;
+      const i = s.end;
+      const amount = k[i].v * 100 * k[i].c;        // 手→股，估算成交额
+      if (amount < cfg.minAmount) continue;         // 流动性过滤
+      const eIdx = g.confirmIdx + 1;                // 确认后下一根开盘，杜绝偷跑
+      if (eIdx >= k.length) continue;
+      // A股撮合约束：一字涨停买不到、一字跌停卖不出（开=高=低且触及涨跌停）
+      const prevC = eIdx > 0 ? k[eIdx-1].c : k[eIdx].o;
+      const lu = k[eIdx].o >= prevC*(1+cfg.limitPct) && k[eIdx].h===k[eIdx].o && k[eIdx].l===k[eIdx].o;
+      const ld = k[eIdx].o <= prevC*(1-cfg.limitPct) && k[eIdx].h===k[eIdx].o && k[eIdx].l===k[eIdx].o;
+      const blocked = (g.dir > 0 && lu) || (g.dir < 0 && ld);
+      const slip = proSlip(amount, cfg.slip);
+      const rawEntry = k[eIdx].o, entry = rawEntry * (1 + slip);
+      const stopDist = Math.max(atr[eIdx] * cfg.atrMul, rawEntry * 0.01);
+      let stop = g.dir > 0 ? entry - stopDist : entry + stopDist;
+      let shares = Math.floor(cfg.equity * cfg.risk / stopDist / 100) * 100;
+      if (shares < 100) shares = 100;
+      const cap = Math.floor(amount * 0.01 / entry / 100) * 100;  // 单笔≤当日成交额1%
+      if (cap >= 100) shares = Math.min(shares, cap);
+      let exit = null, reason = "持有到期限", hitIdx = eIdx, peak = rawEntry;
+      const lim = Math.min(k.length, eIdx + cfg.hold);
+      for (let t = eIdx; t < lim; t++) {
+        peak = g.dir > 0 ? Math.max(peak, k[t].h) : Math.min(peak, k[t].l);
+        const prof = g.dir > 0 ? peak - entry : entry - peak;
+        if (prof > stopDist && cfg.trailMul > 0) {
+          const ns = g.dir > 0 ? peak - cfg.trailMul*atr[t] : peak + cfg.trailMul*atr[t];
+          if (g.dir > 0) stop = Math.max(stop, ns); else stop = Math.min(stop, ns);
+        }
+        if (g.dir > 0 ? k[t].l <= stop : k[t].h >= stop) {
+          exit = stop * (1 - slip); reason = g.dir > 0 ? "止损/移动止损" : "止盈/移动止损"; hitIdx = t; break;
+        }
+      }
+      if (exit === null) { hitIdx = lim - 1; exit = k[hitIdx].c * (1 - slip); }
+      let bs = false;
+      for (let t = eIdx; t <= hitIdx; t++) {
+        const prev = t > 0 ? k[t-1].c : k[t].c;
+        if (prev > 0 && k[t].c / prev - 1 < -0.07) { bs = true; break; }
+      }
+      const exitRaw = exit / (1 - slip);
+      const fee = proFee(entry*shares, false) + proFee(exit*shares, true);
+      const slipCost = (rawEntry*slip + exitRaw*slip) * shares;
+      const pnl = (exit - entry) * shares * g.dir - fee;
+      const nm = s.flavor === "classic" ? "经典箱体" : ({ "123":"123法则", box:"箱体", triple:"三推", chan:"通道", bdiv:"背驰" }[s.kind] || s.kind);
+      out.push({ name: nm + (g.dir > 0 ? "·买" : "·卖"), d: k[i].d, end: i, grade: g.grade,
+        dir: g.dir, eIdx, hitIdx, entry, exit, shares, fee, slipCost, pnl, ret: pnl / cfg.equity * 100,
+        regime: proRegime(k, i), amount, why: reason, blackSwan: bs,
+        buf: g.bufferPct*100, vol: g.volMul, blocked });
+    }
+  }
+  out.sort((a,b) => a.end - b.end);
+  return out;
+}
+// 第四层：归因指标
+function proMetrics(trades, cfg) {
+  const n = trades.length;
+  if (!n) return null;
+  let eq = cfg.equity, peak = cfg.equity, mdd = 0, mddDur = 0, curDur = 0;
+  for (const t of trades) {
+    eq += t.pnl;
+    if (eq >= peak) { peak = eq; curDur = 0; } else { curDur++; mddDur = Math.max(mddDur, curDur); }
+    mdd = Math.max(mdd, (peak - eq) / peak);
+  }
+  const w = trades.filter(t => t.pnl > 0), l = trades.filter(t => t.pnl <= 0);
+  const wr = w.length / n * 100;
+  const aw = w.length ? w.reduce((s,t)=>s+t.pnl,0)/w.length : 0;
+  const al = l.length ? Math.abs(l.reduce((s,t)=>s+t.pnl,0)/l.length) : 0;
+  const total = eq - cfg.equity, years = Math.max(0.25, n * cfg.hold / 250);
+  const annual = (Math.pow(Math.max(0.01, eq/cfg.equity), 1/years) - 1) * 100;
+  const fee = trades.reduce((s,t)=>s+t.fee,0), slip = trades.reduce((s,t)=>s+t.slipCost,0);
+  return { n, total, annual, mar: mdd > 0 ? annual/(mdd*100) : 0, wr,
+    pf: al > 0 ? aw/al : 0, exp: total/n, mdd: mdd*100, mddDur,
+    fee, slip, slipPct: Math.abs(total) > 0 ? slip/Math.abs(total)*100 : 0 };
+}
+function proGroup(trades, key) {
+  const g = {};
+  for (const t of trades) { const k = t[key]; (g[k] = g[k] || []).push(t); }
+  return Object.keys(g).map(k => {
+    const a = g[k], w = a.filter(x=>x.pnl>0).length;
+    return { k, n:a.length, wr:w/a.length*100, avg:a.reduce((s,x)=>s+x.pnl,0)/a.length };
+  }).sort((x,y)=>y.avg-x.avg);
+}
+function proSens(k, results, cfg) {
+  const bufs = [0.02,0.025,0.03,0.035,0.04], holds = [5,10,15], rows = [];
+  for (const h of holds) {
+    const row = [];
+    for (const b of bufs) {
+      const c = Object.assign({}, cfg, {hold:h, buffer:b});
+      const m = proMetrics(proTrades(k, results, c).filter(x => !x.blocked), c);
+      row.push(m ? m.exp : 0);
+    }
+    rows.push(row);
+  }
+  const flatVals = rows.flat().filter(x => isFinite(x));
+  const mx = Math.max(...flatVals), mn = Math.min(...flatVals);
+  const cv = mx > 0 ? (mx-mn)/mx : 0;
+  // 分维度：表格 rows = bufs(行) × holds(列)。
+  // 同一持有跨缓冲求均值 → 缓冲维度的波动；同一缓冲跨持有求均值 → 持有维度的波动。
+  const byBuf = bufs.map((_,ci) => rows.reduce((a,row)=>a+row[ci],0)/rows.length);
+  const byHold = rows.map(row => row.reduce((a,b)=>a+b,0)/row.length);
+  const spread = a => { const hi=Math.max(...a), lo=Math.min(...a); return hi>0?(hi-lo)/hi:0; };
+  return { bufs, holds, rows, cv, bufCv: spread(byBuf), holdCv: spread(byHold),
+    flat: spread(byBuf) < 0.35 && spread(byHold) < 0.35 };
+}
+function proMC(trades, cfg, times) {
+  const arr = [];
+  for (let z = 0; z < (times||400); z++) {
+    const a = trades.slice();
+    for (let i = a.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); const tmp=a[i]; a[i]=a[j]; a[j]=tmp; }
+    let eq = cfg.equity, peak = eq, mdd = 0;
+    for (const x of a) { eq += x.pnl; if (eq > peak) peak = eq; mdd = Math.max(mdd, (peak-eq)/peak); }
+    arr.push(mdd*100);
+  }
+  arr.sort((a,b)=>a-b);
+  const q = p => arr[Math.floor((arr.length-1)*p)];
+  return { p5:q(0.05), p50:q(0.5), p95:q(0.95) };
+}
+function tbl(rows, cols) {
+  return "<table><tr>" + cols.map(c=>"<th>"+c+"</th>").join("") + "</tr>" +
+    rows.map(r=>"<tr>"+r.map((v,i)=>"<td"+(i>0?" class='"+((typeof v==="number" && v<0)?"dn":((typeof v==="number"&&v>0)?"up":""))+"'":"")+">"+v+"</td>").join("")+"</tr>").join("") + "</table>";
+}
+function proExportCSV() {
+  const cfg = proCfg();
+  const cboxDef2 = STRATS.find(s => s.id === "s6cbox");
+  if (cboxDef2) RESULTS.s6cbox = cboxDef2.run(K);
+  const tr = proTrades(K, RESULTS, cfg);
+  if (!tr.length) { alert("当前参数下无可导出的信号"); return; }
+  const head = ["信号日期","信号类型","过滤等级","方向","缓冲%","量能倍数","入场价","出场价","股数","盈亏元","收益率%","手续费","滑点成本","市场环境","出场原因","跳空警示","撮合状态"];
+  const rows = tr.map(t => [t.d, t.name, t.grade, t.dir>0?"买":"卖", t.buf.toFixed(2), t.vol.toFixed(2),
+    t.entry.toFixed(2), t.exit.toFixed(2), t.shares, t.pnl.toFixed(2), t.ret.toFixed(2),
+    t.fee.toFixed(2), t.slipCost.toFixed(2), t.regime, t.why, t.blackSwan?"是":"否", t.blocked?"拒单(一字板)":"成交"]);
+  const csv = "\ufeff" + [head].concat(rows).map(r => r.map(x => "\"" + String(x).replace(/"/g, "\"\"") + "\"").join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+  a.download = "signals_" + (document.getElementById("codeInput").value||"stock") + "_" + document.getElementById("pSel").value + ".csv";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+// 净值曲线 + 回撤带：用交易明细按日重建权益（策略逐笔叠加 pnl，基准=同期买入持有）
+function drawEquityCharts(k, tr, cfg, idealTr) {
+  const eqC = document.getElementById("eqCv"), ddC = document.getElementById("ddCv");
+  if (!eqC || !ddC || !tr.length) return;
+  const dpr = window.devicePixelRatio || 1, H = 110;
+  const prep = c => { const W = c.clientWidth || 620; c.width = W*dpr; c.height = H*dpr;
+    c.style.height = H+"px"; const g = c.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); return {g,W}; };
+  const A = prep(eqC), B = prep(ddC);
+  const src = idealTr || tr;
+  let s = Infinity, e = -1;
+  for (const t of src) { s = Math.min(s, t.eIdx, t.end); e = Math.max(e, t.hitIdx); }
+  s = Math.max(0, s - 2); e = Math.min(k.length - 1, e + 2);
+  if (e <= s) return;
+  const N = e - s + 1, eq = new Array(N), bh = new Array(N), ideal = new Array(N);
+  const base = k[s].c;
+  eq[0] = cfg.equity; bh[0] = cfg.equity; ideal[0] = cfg.equity;
+  for (let x = 1; x < N; x++) {
+    const i = s + x;
+    bh[x] = cfg.equity * k[i].c / base;
+    let v = cfg.equity;
+    for (const t of tr) {
+      if (t.hitIdx < i) v += t.pnl;                              // 已平仓：累加已实现
+      else if (t.eIdx <= i && i <= t.hitIdx) {                   // 持仓中：按当日收盘估浮动
+        v += (k[i].c - t.entry) * t.shares * t.dir;
+      }
+    }
+    eq[x] = v;
+    let vi = cfg.equity;
+    if (idealTr) for (const t of idealTr) {
+      if (t.hitIdx < i) vi += t.pnl;
+      else if (t.eIdx <= i && i <= t.hitIdx) vi += (k[i].c - t.entry) * t.shares * t.dir;
+    }
+    ideal[x] = vi;
+  }
+  let peak = eq[0], dd = 0, mdd = 0;
+  const ddArr = new Array(N);
+  for (let x = 0; x < N; x++) { peak = Math.max(peak, eq[x]); ddArr[x] = (peak-eq[x])/peak*100; mdd = Math.max(mdd, ddArr[x]); }
+  const px = x => 2 + x/(N-1)*(A.W-4);
+  const all = eq.concat(bh, ideal), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  const rng = (hi-lo) || 1, pad = rng*0.06;
+  const py = v => H-6 - (v-(lo-pad))/((hi+pad)-(lo-pad))*(H-12);
+  // 净值图：策略=红，基准=青（A股习惯红涨）
+  A.g.strokeStyle = "#1c2740"; A.g.lineWidth = 1;
+  for (let j = 1; j <= 3; j++) { const y = H*j/4; A.g.beginPath(); A.g.moveTo(0,y); A.g.lineTo(A.W,y); A.g.stroke(); }
+  A.g.strokeStyle = "#35c2ff"; A.g.lineWidth = 1.2; A.g.beginPath();
+  bh.forEach((v,x)=> x ? A.g.lineTo(px(x),py(v)) : A.g.moveTo(px(x),py(v))); A.g.stroke();
+  if (idealTr) { A.g.strokeStyle = "#ffb84d"; A.g.lineWidth = 1.1; A.g.setLineDash([4,3]); A.g.beginPath();
+    ideal.forEach((v,x)=> x ? A.g.lineTo(px(x),py(v)) : A.g.moveTo(px(x),py(v))); A.g.stroke(); A.g.setLineDash([]); }
+  A.g.strokeStyle = "#ff5b5b"; A.g.lineWidth = 1.8; A.g.beginPath();
+  eq.forEach((v,x)=> x ? A.g.lineTo(px(x),py(v)) : A.g.moveTo(px(x),py(v))); A.g.stroke();
+  // 回撤带：绿=亏损（A股习惯）
+  const dmax = Math.max(mdd, 1), dy = v => H-6 - v/dmax*(H-12);
+  B.g.strokeStyle = "#1c2740"; B.g.lineWidth = 1;
+  for (let j = 1; j <= 3; j++) { const y = H*j/4; B.g.beginPath(); B.g.moveTo(0,y); B.g.lineTo(B.W,y); B.g.stroke(); }
+  B.g.beginPath(); B.g.moveTo(px(0), H-6);
+  ddArr.forEach((v,x)=> B.g.lineTo(px(x), dy(v)));
+  B.g.lineTo(px(N-1), H-6); B.g.closePath();
+  B.g.fillStyle = "rgba(39,201,147,.30)"; B.g.fill();
+  B.g.strokeStyle = "#27c993"; B.g.lineWidth = 1.3; B.g.beginPath();
+  ddArr.forEach((v,x)=> x ? B.g.lineTo(px(x),dy(v)) : B.g.moveTo(px(x),dy(v))); B.g.stroke();
+  document.getElementById("eqLegend").innerHTML =
+    "<span style='color:#ff5b5b'>━ 策略净值 " + eq[N-1].toFixed(0) + "</span>　" +
+    "<span style='color:#35c2ff'>━ 买入持有 " + bh[N-1].toFixed(0) + "</span>　" +
+    (idealTr ? "<span style='color:#ffb84d'>┄ 理想成交 " + ideal[N-1].toFixed(0) + "</span>　" : "") +
+    "<span style='color:#8a97ad'>区间 " + k[s].d + " → " + k[e].d + "</span>";
+  document.getElementById("ddLegend").innerHTML =
+    "<span style='color:#27c993'>最大回撤 " + mdd.toFixed(2) + "%　·　期末权益 " + eq[N-1].toFixed(0) + " 元</span>";
+}
+function proRender() {
+  const box = document.getElementById("proOut");
+  if (!K.length) { box.textContent = "请先加载数据"; return; }
+  const cfg = proCfg();
+  const cboxDef = STRATS.find(s => s.id === "s6cbox");
+  if (cboxDef) RESULTS.s6cbox = cboxDef.run(K);   // 箱体周期改后即时重算
+  const allTr = proTrades(K, RESULTS, cfg);
+  const tr = allTr.filter(t => !t.blocked);          // 严格口径：一字板拒单剔除
+  const rejectedN = allTr.length - tr.length;
+  const fillRate = allTr.length ? tr.length / allTr.length * 100 : 0;
+  const m = proMetrics(tr, cfg);
+  if (!m) { box.textContent = "当前参数下没有可交易信号，试着放宽缓冲/量能/流动性条件。"; return; }
+  const f = (x, d) => (x>=0?"+":"") + x.toFixed(d===undefined?2:d);
+  let h = "<h4>⓪ 净值走势与回撤（策略 vs 同期买入持有）</h4>";
+  h += "<div class='eqbox'><div class='eqhd'>权益曲线</div><canvas class='eqcv' id='eqCv'></canvas><div class='eqlg' id='eqLegend'></div></div>";
+  h += "<div class='eqbox'><div class='eqhd'>回撤带</div><canvas class='eqcv' id='ddCv'></canvas><div class='eqlg' id='ddLegend'></div></div>";
+  h += "<h4>① 核心归因（10万本金 · 单笔风险 " + (cfg.risk*100).toFixed(1) + "%）</h4>";
+  h += "<div class='kpi'>" + [
+    ["总收益", f(m.total)+" 元"], ["期望/笔", f(m.exp)+" 元"], ["胜率", m.wr.toFixed(1)+"%"],
+    ["盈亏比", m.pf.toFixed(2)], ["年化(粗)", f(m.annual,1)+"%"], ["MAR", m.mar.toFixed(2)],
+    ["最大回撤", m.mdd.toFixed(2)+"%"], ["回撤持续", m.mddDur+" 笔"],
+    ["成交率", fillRate.toFixed(0)+"%"], ["一字板拒单", rejectedN+" 笔"],
+    ["手续费", m.fee.toFixed(0)+" 元"], ["滑点损耗", m.slip.toFixed(0)+" 元（占毛利 "+m.slipPct.toFixed(0)+"%）"]
+  ].map(x=>"<div><b>"+x[1]+"</b><span>"+x[0]+"</span></div>").join("") + "</div>";
+  h += "<h4>② 按信号类型 / 等级 / 市场环境拆分</h4>";
+  h += tbl(proGroup(tr,"name").map(r=>[r.k, r.n, r.wr.toFixed(0)+"%", f(r.avg)]), ["信号","样本","胜率","均值/笔"]);
+  h += tbl(proGroup(tr,"grade").map(r=>[r.k+"级", r.n, r.wr.toFixed(0)+"%", f(r.avg)]), ["过滤等级","样本","胜率","均值/笔"]);
+  h += tbl(proGroup(tr,"regime").map(r=>[r.k+"市", r.n, r.wr.toFixed(0)+"%", f(r.avg)]), ["市场环境","样本","胜率","均值/笔"]);
+  h += "<h4>③ 参数敏感性（平顶检测：缓冲 × 持有 → 期望/笔）</h4>";
+  const s = proSens(K, RESULTS, cfg);
+  h += tbl(s.bufs.map((b,ci)=>["缓冲 "+(b*100).toFixed(1)+"%"].concat(s.rows.map(row=>f(row[ci])))), ["缓冲\\持有"].concat(s.holds.map(x=>x+"根")));
+  h += "<div class='"+(s.flat?"":"tip")+"'>" + (s.flat
+    ? "✔ 参数区间相对平坦：缓冲维度波动 "+(s.bufCv*100).toFixed(0)+"%，持有维度波动 "+(s.holdCv*100).toFixed(0)+"%。"
+    : "⚠ 参数敏感：缓冲维度波动 "+(s.bufCv*100).toFixed(0)+"%，持有维度波动 "+(s.holdCv*100).toFixed(0)+"%。收益可能来自特定参数，警惕尖峰过拟合。") + "</div>";
+  h += "<h4>④ 压力测试</h4>";
+  const mc = proMC(tr, cfg);
+  const bs = tr.filter(x=>x.blackSwan);
+  h += tbl([
+    ["蒙特卡洛回撤 P5", mc.p5.toFixed(2)+"%"], ["蒙特卡洛回撤 P50", mc.p50.toFixed(2)+"%"],
+    ["蒙特卡洛回撤 P95", mc.p95.toFixed(2)+"%"], ["黑天鹅暴露", bs.length+" 笔（持仓期单日跌>7%）"]
+  ], ["情景","结果"]);
+  h += "<div class='tip'>注：蒙特卡洛为打乱交易顺序的简化口径，评估顺序运气成分；黑天鹅为持仓期跳空检测；成交率已剔除一字板拒单（严格口径），理想成交对比线见上方净值图。</div>";
+  h += "<h4>⑤ Walk-Forward 前进分析（训练窗内选参 → 冻结 → 样本外检验）</h4>";
+  const wf = proWalkForward(K, RESULTS, cfg);
+  if (!wf.folds.length) {
+    h += "<div class='tip'>数据不足以切出训练窗+测试窗（需 ≥160 根K线），无法做前进分析。</div>";
+  } else {
+    h += tbl(wf.folds.map(x => [x.isRange.join("→"), x.oosRange.join("→"),
+      "缓冲"+(x.buf*100).toFixed(0)+"%/持有"+x.hold+"根", x.isN, f(x.isExp), x.oosN, f(x.oosExp)]),
+      ["训练区间","测试区间","冻结参数","IS笔数","IS期望/笔","OOS笔数","OOS期望/笔"]);
+    const wfeTxt = wf.wfe === null ? "N/A（样本内期望≤0）" : wf.wfe.toFixed(2);
+    const wfeJudge = wf.wfe === null ? "不可判" : (wf.wfe >= 0.5 ? "及格线0.5以上" : (wf.wfe >= 0.3 ? "打折/谨慎" : "疑似过拟合"));
+    const oosTotal = wf.folds.reduce((a, x) => a + x.oosN, 0);
+    h += tbl([
+      ["前进效率 WFE", wfeTxt + "（" + wfeJudge + "）"],
+      ["参数稳定性", (wf.stable*100).toFixed(0)+"% 的折选中同一组参数"],
+      ["样本外总笔数", oosTotal + " 笔"]
+    ], ["指标","结果"]);
+    h += "<div class='tip'>口径：训练窗120根、测试窗40根、步长40根；参数只在训练窗内按期望/笔选优，冻结后到未见过的测试窗验证。每折OOS笔数偏少（理想≥30笔），此处仅演示流程与诚实性检查，不构成显著性结论。</div>";
+  }
+  h += "<h4>⑥ 筹码结构（PIT：仅用信号前K线估算）</h4>";
+  const chip = proChips(K, K.length-1, 48);
+  if (!chip) h += "<div class='tip'>K线不足，无法估算筹码分布。</div>";
+  else {
+    h += tbl([
+      ["筹码峰 POC", chip.poc.toFixed(2)], ["获利比例", chip.profitRatio.toFixed(0)+"%"],
+      ["90%集中度", chip.conc.toFixed(1)+"%（越小越集中）"],
+      ["获利盘重心（支撑参考）", chip.support.toFixed(2)],
+      ["套牢盘重心（压力参考）", chip.resist.toFixed(2)]
+    ], ["指标","数值"]);
+    h += "<div class='tip'>算法：把每根K线成交量按其价格区间做三角投影，并用换手代理对老筹码衰减；POC=筹码最密集价位，获利比例=成本低于现价的筹码占比。不同软件模型不同，仅作辅助线参考。</div>";
+  }
+  h += "<div class='tip'>关于多重检验：敏感性表共扫描 15 组参数。按 Deflated Sharpe Ratio 的思想，搜索次数越多，最优组的表面收益越可能是运气；请结合 WFE 与参数稳定性判断，不要直接采用表内最优值。</div>";
+  box.innerHTML = h;
+  drawEquityCharts(K, tr, cfg, rejectedN ? allTr : null);
+}
+document.getElementById("proBtn").addEventListener("click", () => {
+  const p = document.getElementById("proPanel");
+  p.classList.toggle("open");
+  if (p.classList.contains("open")) proRender();
+});
+document.getElementById("proClose").addEventListener("click", () => document.getElementById("proPanel").classList.remove("open"));
+document.getElementById("proRun").addEventListener("click", proRender);
+document.getElementById("proExport").addEventListener("click", proExportCSV);
+
 /* ================= 加载流程 ================= */
 async function doLoad() {
   const st = document.getElementById("status");
@@ -1964,6 +2527,7 @@ async function doLoad() {
     resize();  // 数据就绪后强制按当前布局重绘一次
     draw();
     if (document.getElementById("statPanel").classList.contains("open")) renderBTStats();
+    if (document.getElementById("proPanel").classList.contains("open")) proRender();
   } catch (err) {
     st.textContent = "失败：" + err.message + "（可换数据源重试）";
     st.className = "err";
