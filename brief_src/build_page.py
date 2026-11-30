@@ -184,7 +184,7 @@ font-size:13px;color:var(--ink)}}
 <div class="wrap">
   <header>
     <h1>{B["title"]}</h1>
-    <div class="updated"><span class="dot"></span>本期更新于 {update_time()}（数据抓取时间）</div>
+    <div class="updated"><span class="dot"></span>本期更新于 {update_time()}（数据抓取时间） · （周一至五）北京时间 21:40 更新</div>
     <div class="meta">{B["date"]} · 全文 {T["total"]:.0f} 秒 · 点句子可跳转播放</div>
     <div class="src">打开页面后点底部播放键开始收听，文字随语音逐句高亮</div>
   </header>
