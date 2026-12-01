@@ -38,6 +38,51 @@ def fetch_text(path):
 HERE = Path(__file__).resolve().parent
 CST = timezone(timedelta(hours=8))
 
+# A 股休市日（仅列「工作日里的法定休市日」；周末由 weekday 判断，调休上班的周末 A 股仍不开市）
+# 来源：上交所《关于 2026 年部分节假日休市安排的通知》，2027 按国务院办公厅放假安排推算
+# （交易所细则以公告为准，每年 12 月更新次年日期）
+MARKET_CLOSED = {
+    # 2026：元旦 / 春节 / 清明 / 劳动节 / 端午 / 中秋 / 国庆
+    "2026-01-01", "2026-01-02",
+    "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-23",
+    "2026-04-06",
+    "2026-05-01", "2026-05-04", "2026-05-05",
+    "2026-06-19",
+    "2026-09-25",
+    "2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07",
+    # 2027：春节 2/5-2/13、国庆 10/1-10/7 等（长假DAY逐日列出）
+    "2027-01-01",
+    "2027-02-05", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12",
+    "2027-04-05",
+    "2027-05-03", "2027-05-04", "2027-05-05",
+    "2027-06-09",
+    "2027-09-15",
+    "2027-10-01", "2027-10-04", "2027-10-05", "2027-10-06", "2027-10-07",
+}
+
+
+def is_trading_day(d):
+    """A 股交易日：工作日且不在法定休市表（周末/调休周末都不开市）。"""
+    return d.weekday() < 5 and d.isoformat() not in MARKET_CLOSED
+
+
+def prev_trading_day(d):
+    """d 之前（不含 d）最近一个交易日；30 天上限足以跨任一长假。"""
+    x = d - timedelta(days=1)
+    for _ in range(30):
+        if is_trading_day(x):
+            return x
+        x -= timedelta(days=1)
+    return x
+
+
+def expected_trade_day(n):
+    """当前应得的最新交易日：交易日 15:00 收盘后=当天；收盘前/周末/节假日=最近交易日。"""
+    d = n.date()
+    if is_trading_day(d):
+        return d if n.hour >= 15 else prev_trading_day(d)
+    return prev_trading_day(d)
+
 
 def fetch(path):
     req = urllib.request.Request(BASE + path, headers={"User-Agent": "Mozilla/5.0"})
@@ -308,20 +353,9 @@ def build():
     reg_date = datetime.strptime(meta["latest"], "%Y-%m-%d").date()
 
     # 新鲜度：数据交易日必须 == 「当前应得的最新交易日」，落后即 stale（不拿旧数据出稿）。
-    # 期望交易日：交易日 15:00 收盘后 = 当天；收盘前 / 周末 = 最近一个已交易日。
-    # 这样晚间 21:40 定时跑要求当天数据；早上手动补跑则以上一交易日为准，不误伤。
-    def _expected_trade_day(n):
-        d = n.date()
-        if d.weekday() >= 5:                       # 周末 → 回退到周五
-            return d - timedelta(days=d.weekday() - 4)
-        if n.hour < 15:                            # 交易日未收盘 → 上一交易日
-            prev = d - timedelta(days=1)
-            while prev.weekday() >= 5:
-                prev -= timedelta(days=1)
-            return prev
-        return d
-
-    expected = _expected_trade_day(now_cst)
+    # 期望交易日走 A 股交易日历（含法定休市表）：交易日 15:00 后=当天，收盘前/周末/节假日=最近交易日。
+    # 长假里「最近交易日」会停在节前最后一个交易日，不会因长假工作日误判为交易日而误拦。
+    expected = expected_trade_day(now_cst)
 
     def _is_fresh(d):
         return d == expected
@@ -392,6 +426,23 @@ def build():
             {"name": x.get("name"), "flow_yi": yi(x.get("flow")), "pct": x.get("pct")}
             for x in sorted((snap.get("radar") or []), key=lambda x: -(x.get("flow") or 0))[:3]
         ],
+        # 当日 ETF 增减（独立于 20 日资金信号）：全池当日净申赎 + 价量背离 + 结构切换
+        "today": {
+            "net_flow_yi": yi(m.get("total_flow")),                   # 当日全池净申赎（亿元，负=净赎回）
+            "core_up": m.get("up_count"),                             # 核心池当日上涨家数
+            "core_total": snap.get("core_count"),
+            "all_up": sum(1 for x in (snap.get("funds_today") or []) if (x.get("pct") or 0) > 0),
+            "all_down": sum(1 for x in (snap.get("funds_today") or []) if (x.get("pct") or 0) < 0),
+            "all_total": snap.get("fund_count"),
+            "share_chg_yi": round(sum((x.get("share_chg") or 0)
+                                      for x in (snap.get("funds_today") or [])) / 1e8, 1),
+            "top_in": [{"name": x.get("name"), "flow_yi": yi(x.get("flow")), "pct": x.get("pct")}
+                       for x in sorted((snap.get("funds_today") or []),
+                                       key=lambda x: -(x.get("flow") or 0))[:3]],
+            "top_out": [{"name": x.get("name"), "flow_yi": yi(x.get("flow")), "pct": x.get("pct")}
+                        for x in sorted((snap.get("funds_today") or []),
+                                        key=lambda x: (x.get("flow") or 0))[:3]],
+        },
     }
     regime = {
         "latest": meta.get("latest"),
@@ -446,6 +497,9 @@ def build():
         "## ETF 资金观测台",
         f"- 交易日 {etf['trade_date']} | 核心池成交 {etf['core_amount_yi']} 亿 / 20日均量 {etf['ma20_yi']} 亿 = {etf['ratio20']}× / 60日 {etf['ratio60']}×",
         f"- 全池净申购 {etf['total_flow_yi']} 亿 | 核心池上涨 {etf['up_count']}/{etf['core_count']} | 流入类别 {etf['inflow_cats']}",
+        f"- 当日: 净申赎 {etf['today']['net_flow_yi']} 亿 | 全池涨/跌 {etf['today']['all_up']}/{etf['today']['all_down']} "
+        f"(共 {etf['today']['all_total']}) | 份额变化 {etf['today']['share_chg_yi']} 亿份 | "
+        f"流入前3 {[(x['name'], x['flow_yi']) for x in etf['today']['top_in']]}",
         f"- 信号 {sig_date}: state={etf['signal']['state']} light={etf['signal']['light']} | 流温度 {etf['signal']['ratio']}% (历史 {etf['signal']['pr']} 分位) | 指数120日 {etf['signal']['pidx']} 分位",
         f"- 20日累计净申赎 {etf['signal']['flow20_yi']} 亿 | 连续区段 {etf['signal']['zone']} | 失效锚 {etf['signal']['invalid']}",
         f"- 底部样本 {sb.get('n')} 段: 20日中位 {sb.get('t20m')}% 胜率 {sb.get('t20w')}% | 60日中位 {sb.get('t60m')}% | 120日中位 {sb.get('t120m')}%",

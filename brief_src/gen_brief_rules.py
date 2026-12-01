@@ -24,6 +24,53 @@ def sgn(v):
     return ("+" if v >= 0 else "−") + f"{abs(v):.1f}%"
 
 
+# ---------- 当日 ETF 增减评判（独立于 20 日资金信号） ----------
+def etf_today_lines():
+    """把「当日净申赎」与「当日涨跌家数」对账，识别价量背离。
+    口径：当日净申赎=真进钱；成交/涨跌=价格表现。两者背离才是题眼。"""
+    T = E.get("today") or {}
+    if T.get("net_flow_yi") is None:
+        return [], None
+    nf = T["net_flow_yi"]                       # 当日全池净申赎（亿元）
+    au, ad = T.get("all_up"), T.get("all_down")
+    cu, ct = T.get("core_up"), T.get("core_total")
+    sh = T.get("share_chg_yi")
+    up_strong = (au is not None and ad is not None and au + ad > 0
+                 and au / (au + ad) >= 0.7)     # 七成以上上涨
+    dn_strong = (au is not None and ad is not None and au + ad > 0
+                 and ad / (au + ad) >= 0.7)     # 七成以上下跌
+
+    flow_txt = f"全池净赎回{abs(nf)}亿" if nf < 0 else (f"全池净申购{nf}亿" if nf > 0 else "全池申赎基本持平")
+    lines = [f"再看当天这一笔,{flow_txt}。"]
+    if cu is not None and ct:
+        lines.append(f"核心池{cu}/{ct}只上涨。")
+    if au is not None and ad is not None:
+        lines.append(f"全池{au}只涨、{ad}只跌。")
+
+    verdict = None
+    if nf < 0 and up_strong:
+        lines.append("价在涨、钱在撤,这是价涨钱撤,逢涨兑现,不是增量进场。")
+        verdict = "价涨钱撤"
+    elif nf > 0 and dn_strong:
+        lines.append("价在跌、钱在进,这是跌里承接,和资金底的口径对上了。")
+        verdict = "跌里承接"
+    elif nf < 0 and dn_strong:
+        lines.append("价跌钱也撤,杀跌和赎回同向,弱势还在延续。")
+    elif nf > 0 and up_strong:
+        lines.append("价涨钱也进,量价同向,但单日不构成趋势,别急着下结论。")
+    else:
+        lines.append("涨跌和申赎方向不一致,单日信号弱,只做记录、不下判断。")
+
+    if sh is not None:
+        lines.append(f"份额上当天净{'减' if sh < 0 else '增'}{abs(sh)}亿份,和净申赎方向{'一致' if (sh < 0) == (nf < 0) else '背离'}。")
+    if T.get("top_out") and nf < 0:
+        o = T["top_out"][0]
+        if o.get("flow_yi") is not None:
+            lines.append(f"流出最多的是{o['name']},单日{o['flow_yi']}亿,是主要拖累。")
+    lines.append("当日增减只做状态识别,不是买卖信号,要和20日那段一起看。")
+    return lines, verdict
+
+
 # ---------- ETF 段 ----------
 def etf_section():
     state = S.get("state")
@@ -95,6 +142,16 @@ def etf_section():
             {"k": "历史分位", "v": f"{pr}%", "c": "flat"},
             {"k": "核心池量比", "v": f"{F(ratio20,2)}×", "c": "flat"},
         ]
+    # 当日增减评判：接在 20 日信号之后，两段口径分开讲
+    T = E.get("today") or {}
+    tl, verdict = etf_today_lines()
+    if tl:
+        lines.extend(tl)
+        if T.get("net_flow_yi") is not None:
+            nf = T["net_flow_yi"]
+            metrics.append({"k": "当日净申赎", "v": f"{nf} 亿", "c": "up" if nf > 0 else "down"})
+            if verdict:
+                headline += f"｜当日{verdict}"
     return {"id": "etf", "label": "ETF 资金观测台", "headline": headline,
             "metrics": metrics, "lines": lines}
 
