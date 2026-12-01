@@ -206,7 +206,7 @@
       <span style="color:#35e0ff">地→放=地量转放</span>
       <span style="color:#ff5b5b">爆量=爆量滞涨</span>
       <span style="color:#ffb84d">▲换启=换手启动</span>
-      <span style="color:#b48cff">吸/派=OBV吸筹/派发</span></div>
+      <span style="color:#b48cff">吸/派=OBV吸筹/派发</span><span style="color:#ffd75f">┄? 未来方向线(待确认)</span></div>
     </div>
     <div id="tooltip"></div>
     <button class="btn mBtn" id="mLeft">☰ 策略/信号</button>
@@ -215,6 +215,13 @@
   <div id="side">
     <div id="panel">
       <h3>当前策略叠加开关</h3>
+      <div class="grp" id="gfuture">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>未来方向线（进行中 · 方向示意）</span><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckFuture" checked>
+            <span class="dot" style="background:#ffd75f"></span>显示进行中形态的方向参考线（“?”= 待确认，不进回测）</label>
+        </div>
+      </div>
       <div class="grp" id="g123">
         <div class="grpHead"><input type="checkbox" class="gck" checked><span>123法则 · 趋势反转</span><span class="arrow">▼</span></div>
         <div class="grpBody">
@@ -1059,6 +1066,64 @@ function activeSetups() {
   if (!def) return [];
   return curRes().setups.filter(st => def.filter(st));
 }
+// ===== 未来方向线：进行中(active)形态的关键价位向右延伸到最新K线+留白 =====
+// 定位：方向示意 / 可能性，不是买卖信号，不进回测；随新K线重算，形态确认或失效即消失。
+function drawFutureGuides() {
+  if (!document.getElementById("ckFuture") || !ck("ckFuture")) return;
+  if (!K.length) return;
+  const r = chartRect();
+  const xR = Math.min(xOf(K.length - 1 + FUT), r.W - r.padR);
+  const recent = K.length - 1 - 45;   // 只画最近45根内仍进行中的形态，避免老线横穿全图
+  const bw2 = Math.max(1, (r.W - r.padL - r.padR) / visibleCount() * 0.72);
+  ctx.save();
+  ctx.lineWidth = 1.1; ctx.setLineDash([3, 5]);
+  ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  const hLine = (price, xs, col, lab) => {
+    if (price == null || !isFinite(price)) return;
+    const y = yOf(price);
+    if (y < r.padT || y > r.priceH) return;
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.42;
+    ctx.beginPath(); ctx.moveTo(xs, y); ctx.lineTo(xR, y); ctx.stroke();
+    ctx.globalAlpha = 0.85; ctx.fillStyle = col;
+    ctx.fillText(lab + "?", xR - 26, y - 7);
+    ctx.globalAlpha = 1;
+  };
+  const slopeLine = (p1, p2, col, lab) => {
+    if (!p1 || !p2) return;
+    const y1 = yOf(lineVal(p1.i, p1.p, p2.i, p2.p, K.length - 1 + FUT));
+    if (y1 < r.padT || y1 > r.priceH) return;
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.42;
+    ctx.beginPath(); ctx.moveTo(xOf(p1.i), yOf(p1.p)); ctx.lineTo(xOf(p2.i), yOf(p2.p)); ctx.lineTo(xR, y1); ctx.stroke();
+    ctx.globalAlpha = 0.85; ctx.fillStyle = col;
+    ctx.fillText(lab + "?", xR - 26, y1 - 7);
+    ctx.globalAlpha = 1;
+  };
+  for (const def of STRATS) {
+    const sets = (RESULTS[def.id] || { setups: [] }).setups;
+    for (const st of sets) {
+      if (st.status !== "active") continue;
+      if (st.end < recent) continue;      // 只看近期进行中形态
+      if (!def.filter(st)) continue;      // 尊重方向开关
+      const xs = Math.max(xOf(Math.max(anchorOf(st), recent)) - bw2, r.padL);
+      if (xs >= xR) continue;
+      if (st.kind === "box") {
+        hLine(st.top, xs, st.dir === "top" ? "#ff9552" : "#ffb08a", "箱顶");
+        hLine(st.bot, xs, st.dir === "bot" ? "#2fd69a" : "#7fe0c0", "箱底");
+      } else if (st.kind === "123") {
+        hLine(st.prevHi, xs, "#3fc6ff", "前高");
+        hLine(st.prevLo, xs, "#ff6ae2", "前低");
+      } else if (st.kind === "triple") {
+        hLine(st.stop, xs, st.type === "bull" ? "#ffd75f" : "#9fb4ff", "推损");
+      } else if (st.kind === "bdiv") {
+        hLine(st.stop, xs, "#c792ff", "背损");
+      } else if (st.kind === "chan") {
+        slopeLine(st.r1, st.r2, "#7ee3ff", "上轨");
+        slopeLine(st.s1, st.s2, "#ff6ae2", "下轨");
+      }
+    }
+  }
+  ctx.restore(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+}
 function draw() {
   const r = chartRect();
   ctx.clearRect(0, 0, r.W, r.H);
@@ -1334,6 +1399,7 @@ function draw() {
     }
     ctx.globalAlpha = 1;
   }
+  drawFutureGuides();   // 未来方向线（进行中形态，方向示意，不进回测）
   // ===== 副图栈：MACD / 量比 / 换手率 / CCI / OBV =====
   for (const p of r.panes) {
     if (p.id === "macd") { if (MACD_DATA) drawMACD(r, p, a0, b0, bw); continue; }
