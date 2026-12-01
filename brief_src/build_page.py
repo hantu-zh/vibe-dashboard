@@ -2,14 +2,13 @@
 # -*- coding: utf-8 -*-
 """读 brief.json + timeline.json，渲染单页网页 index.html
 
-v2 版式（2026-12-01 评审落地）：
-  1. 首屏「今日结论」卡 —— 各段 headline 汇总，一秒抓重点
-  2. 四证红绿灯矩阵表（confirm 段 evidence 字段，缺字段自动回退）
-  3. 顶部锚点导航 chips（sticky，点击直达对应卡）
-  4. 每段「▶ 播此段」按钮（跳到该段首句）
-  5. 情绪分 metric 卡加进度条
-  6. 正文关键数字加粗（仅显示层，不影响语音文本）
-  7. 免责声明加大、分句改要点式排版、卡片间距放宽
+v3 版式（2026-12-01 第二轮评审落地）：
+  1. 今日结论卡：分类彩色标签 + 关键判断词高亮（橙黄底）
+  2. 四证状态列升级：绿底 ✓ 支持 / 橙底 ⏳ 待补 徽章
+  3. 「外围速览」改名「市场速览」，沪深300（国内核心）排首位消歧
+  4. 数据卡层级：主数值加大、辅助说明做灰做小
+  5. 免责声明加背景框
+  （v2：结论卡/四证表/锚点/播此段/进度条/数字加粗/免责加大）
 """
 import json
 import re
@@ -55,6 +54,19 @@ def bold_nums(t):
     return NUM_RE.sub(r"<b>\1</b>", t)
 
 
+# 结论卡分类标签配色（与页面语义对应：资金=金、纪律=蓝、情绪=橙红、位置=紫、托底=青、共振=橙）
+TAG_COLOR = {"资金": "#b45309", "纪律": "#3b5bdb", "情绪": "#c2410c", "位置": "#7c3aed",
+             "托底": "#0f9d8a", "共振": "#ea580c", "综合": "#334155", "外围": "#6b7280"}
+
+# 结论卡判断词高亮：用户扫一眼能抓住"态度"（仅结论卡，正文不动）
+KW_RE = re.compile(r"(不是买点|还差三周|只讲位置不预测|别急着抄底|两码事|"
+                   r"按纪律处理|价涨钱撤|钱在跌里进场|逢涨兑现)")
+
+
+def hl_kw(t):
+    return KW_RE.sub(r'<em class="kw">\1</em>', t)
+
+
 def metrics_html(ms):
     if not ms:
         return ""
@@ -78,6 +90,8 @@ def macro_html():
     items = ((D.get("macro") or {}).get("items") or [])
     if not items:
         return ""
+    # 沪深300 是国内核心宽基，排首位；其余外围品种跟后（消歧：这里不是纯"外围"）
+    items = sorted(items, key=lambda x: 0 if "沪深300" in x["k"] else 1)
     cells = "".join(
         f'<div class="macro-item"><div class="mk">{x["k"]}</div>'
         f'<div class="mv {x["c"]}">{x["v"]}</div>'
@@ -86,7 +100,7 @@ def macro_html():
     )
     return (
         '<section class="card macro-card"><div class="sec-head">'
-        '<span class="tag">外围速览</span>'
+        '<span class="tag">市场速览</span>'
         '<span class="data-date">截稿时 · 仅作背景，不预测涨跌</span></div>'
         f'<div class="macro-grid">{cells}</div></section>'
     )
@@ -124,11 +138,11 @@ def ev_table_html(sec):
     for e in ev:
         ok = e.get("ok")
         if ok is True:
-            mark, cls = "● 支持", "ok"
+            mark, cls = "✓ 支持", "ok"
         elif ok is None:
-            mark, cls = "○ 待观察", "warn"
+            mark, cls = "⏳ 待观察", "warn"
         else:
-            mark, cls = "○ 待补", "warn"
+            mark, cls = "⏳ 待补", "warn"
         rows.append(
             f'<tr><td class="ev-name">{e["name"]}</td>'
             f'<td class="ev-mark {cls}">{mark}</td>'
@@ -181,9 +195,14 @@ if nav_items:
 
 concl_html = ""
 if concl_items:
-    items = "".join(
-        f'<div class="concl-item"><b>{tag}</b>{hl}</div>' for tag, hl in concl_items
-    )
+    cells = []
+    for tag, hl in concl_items:
+        color = TAG_COLOR.get(tag, "#3b5bdb")
+        cells.append(
+            '<div class="concl-item"><span class="ctag" style="background:'
+            + color + '">' + tag + '</span>' + hl_kw(hl) + '</div>'
+        )
+    items = "".join(cells)
     concl_html = (
         '<section class="card concl-card">'
         '<div class="sec-head"><span class="tag tag-hl">今日结论</span>'
@@ -227,8 +246,11 @@ padding:20px 22px;margin-bottom:20px;transition:border-color .2s,box-shadow .2s}
 .concl-card{{border-color:#c9d4f5;background:linear-gradient(180deg,#fbfcff,#fff 120px)}}
 .tag-hl{{background:var(--accent);color:#fff;font-weight:600}}
 .concl{{display:flex;flex-direction:column;gap:8px;margin-top:8px}}
-.concl-item{{font-size:15px;line-height:1.65;color:#1f2937}}
-.concl-item b{{color:var(--accent);margin-right:8px;font-weight:600}}
+.concl-item{{font-size:15px;line-height:1.75;color:#1f2937}}
+.ctag{{display:inline-block;font-size:11px;font-weight:600;color:#fff;
+border-radius:6px;padding:1px 8px;margin-right:9px;transform:translateY(-1.5px);letter-spacing:1px}}
+.kw{{font-style:normal;font-weight:700;color:#b45309;background:var(--hl);
+padding:0 4px;border-radius:4px;box-decoration-break:clone;-webkit-box-decoration-break:clone}}
 .sec-head{{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px}}
 .head-r{{display:flex;align-items:center;gap:10px}}
 .tag{{font-size:12px;color:var(--accent);background:#eef2ff;border-radius:6px;padding:2px 10px}}
@@ -238,14 +260,17 @@ padding:3px 10px;font-size:12px;color:var(--accent);white-space:nowrap}}
 .segplay:hover{{border-color:var(--accent)}}
 h2{{font-size:18px;font-weight:600;margin:4px 0 14px}}
 .metrics{{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}}
-.metric{{flex:1;min-width:120px;background:#f9fafb;border-radius:10px;padding:10px 14px}}
-.mk{{font-size:12px;color:var(--sub)}}
+.metric{{flex:1;min-width:120px;background:#f9fafb;border-radius:10px;padding:12px 16px}}
+.mk{{font-size:11px;color:#9ca3af;letter-spacing:.5px}}
 .mv{{font-size:20px;font-weight:600;margin-top:2px}}
+.metric .mv{{font-size:24px;line-height:1.3}}
 .mv.up{{color:var(--up)}}.mv.down{{color:var(--down)}}.mv.flat{{color:var(--ink)}}
 .scorebar{{height:6px;background:#e5e7eb;border-radius:3px;margin-top:8px;overflow:hidden}}
 .scorefill{{height:100%;background:var(--up);border-radius:3px}}
 .macro-grid{{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}}
 .macro-item{{background:#f9fafb;border-radius:10px;padding:10px 12px}}
+.macro-item .mk{{font-size:11px;color:#9ca3af}}
+.macro-item .mv{{font-size:19px}}
 .mc{{font-size:13px;font-weight:600;margin-top:2px}}
 .mc.up{{color:var(--up)}}.mc.down{{color:var(--down)}}
 .shot{{margin:14px 0 0;text-align:center}}
@@ -254,9 +279,9 @@ h2{{font-size:18px;font-weight:600;margin:4px 0 14px}}
 .ev-table{{width:100%;border-collapse:collapse;margin:12px 0 4px;font-size:14px}}
 .ev-table td{{padding:8px 10px;border-top:1px solid var(--line)}}
 .ev-name{{font-weight:600;white-space:nowrap}}
-.ev-mark{{font-weight:600;white-space:nowrap}}
-.ev-mark.ok{{color:var(--down)}}
-.ev-mark.warn{{color:#b45309}}
+.ev-mark{{font-weight:600;white-space:nowrap;border-radius:999px;padding:2px 11px;font-size:13px}}
+.ev-mark.ok{{color:#17714a;background:#e7f6ef}}
+.ev-mark.warn{{color:#b45309;background:#fef3e2}}
 .ev-desc{{color:var(--sub);font-size:13px}}
 .ev-note{{font-size:12px;color:#9ca3af;margin:2px 0 10px}}
 .transcript{{font-size:15px;color:#374151;margin-top:6px}}
@@ -267,8 +292,8 @@ border-radius:50%;background:#d1d5db}}
 .line:hover{{background:#f3f4f6}}
 .line.active{{background:var(--hl);box-shadow:inset 3px 0 0 var(--hlbar);color:#111827}}
 .line.active::before{{background:var(--hlbar)}}
-.foot{{font-size:14px;color:var(--sub);border-top:1px solid var(--line);
-padding-top:16px;margin-top:20px;text-align:center;line-height:1.7}}
+.foot{{font-size:14px;color:var(--sub);margin-top:20px;text-align:center;line-height:1.75;
+background:#f9fafb;border:1px dashed #d1d5db;border-radius:12px;padding:14px 18px}}
 .foot b{{color:var(--ink);font-weight:600}}
 .hist{{margin-top:22px;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}}
 .hist-h{{font-size:13px;font-weight:600;padding:12px 16px;background:#f3f4f6;color:#374151}}
@@ -291,7 +316,7 @@ background:var(--accent);color:#fff;font-size:17px;display:flex;align-items:cent
 .rate{{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 9px;
 font-size:13px;color:var(--ink)}}
 @media(max-width:520px){{.wrap{{padding:18px 14px}}h1{{font-size:20px}}.metric{{min-width:100px}}
-.concl-item{{font-size:14px}}}}
+.metric .mv{{font-size:20px}}.concl-item{{font-size:14px}}}}
 </style>
 </head>
 <body>
