@@ -31,6 +31,7 @@ BRK_VR = 2.0
 PREMIUM_WIN = 95.0   # 获利比例 >= 95% 为精品
 WINDOW_DAYS = 5      # 保留最近 5 个交易日
 MCAP_MAX = 150e8     # 流通市值上限（回测验证：排除大盘蓝筹的慢牛假信号）
+WORKERS = 5          # 并发降到 5：12 并发批量拉东财会被 WAF 限流（实测 3738/4057 失败）
 
 KLINE_BEG = '20221101'
 REQ_HEADERS = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://quote.eastmoney.com/'}
@@ -85,11 +86,12 @@ def fetch_stock_list():
     return stocks
 
 
-def fetch_kline(mkt, code):
+def fetch_kline_em(mkt, code, tries=2, timeout=8):
+    """东财前复权日线，含换手率(f61)。只给命中的少数信号股补拉，不做全市场请求。"""
     url = ('https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=%s.%s'
            '&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61'
            '&klt=101&fqt=1&beg=%s&end=20500101' % (mkt, code, KLINE_BEG))
-    j = http_json(url, tries=3)
+    j = http_json(url, tries=tries, timeout=timeout)
     kl = (j.get('data') or {}).get('klines') or []
     rows = []
     for line in kl:
@@ -101,6 +103,38 @@ def fetch_kline(mkt, code):
         except (ValueError, IndexError):
             continue
     return rows
+
+
+def fetch_kline(mkt, code):
+    """全市场筛选走腾讯前复权日线（双域名 + 退避），返回 (rows, need_turnover)。
+
+    腾讯 qfqday 无换手率字段，用 None 占位；真正的换手率只对少数信号股
+    在 main() 里回东财补拉，避免 4000+ 次请求触发东财 WAF。
+    """
+    sym = ('sh' if mkt == '1' else 'sz') + code
+    last = None
+    for i in range(4):
+        host = 'ifzq.gtimg.cn' if i % 2 == 0 else 'web.ifzq.gtimg.cn'
+        url = ('https://%s/appstock/app/fqkline/get?param=%s,day,,,600,qfq'
+               % (host, sym))
+        try:
+            j = http_json(url, tries=1, timeout=10)
+            d = (j.get('data') or {}).get(sym) or {}
+            kl = d.get('qfqday') or d.get('day') or []
+            rows = []
+            for x in kl:
+                try:
+                    rows.append((x[0], float(x[1]), float(x[2]), float(x[3]),
+                                 float(x[4]), float(x[5]), None))
+                except (ValueError, IndexError, TypeError):
+                    continue
+            if len(rows) >= 300:
+                return rows
+            last = 'bars=%d' % len(rows)
+        except Exception as e:
+            last = e
+        time.sleep(0.8 * (i + 1) + random.random())
+    raise RuntimeError('腾讯K线失败 %s: %s' % (sym, last))
 
 
 # ── 因果引擎（与回测 platform_engine.py 逐算法一致）────────────────────
@@ -143,6 +177,8 @@ def cyq_winner(rows, t, lookback=250, bins=150):
     """因果CYQ获利比例（当前价以下筹码占比）。"""
     start = max(0, t - lookback + 1)
     seg = rows[start:t + 1]
+    if any(r[6] is None for r in seg):
+        return None   # 换手率缺失，CYQ 不可判定，不猜测数据
     lo = min(r[4] for r in seg)
     hi = max(r[3] for r in seg)
     if hi <= lo:
@@ -211,7 +247,7 @@ def scan_breakouts(rows):
 
 
 def scan_one(stock):
-    """返回 (res, rows)。res 为突破日候选列表；rows 可用于末交易日与筹码计算。"""
+    """返回 (res, rows, need_turnover)。res 为突破日候选列表。"""
     rows = fetch_kline(stock['mkt'], stock['code'])
     res = scan_breakouts(rows)
     out = []
@@ -221,10 +257,10 @@ def scan_one(stock):
         out.append({'t': t, 'nh': s['nh'], 'cu': s['cu'], 'date': r[0],
                     'price': r[2],
                     'pct': (r[2] / rows[t - 1][2] - 1) * 100.0})
-    return out, rows
+    return out, rows, any(r[6] is None for r in rows)
 
 
-def main():
+def main(workers=WORKERS):
     t0 = time.time()
     stocks = fetch_stock_list()
     print('[jinlin] 候选池 %d 只（剔除ST/北交所/市值>150亿）' % len(stocks), flush=True)
@@ -239,18 +275,31 @@ def main():
     def work(st):
         return st, scan_one(st)
 
-    with ThreadPoolExecutor(max_workers=12) as ex:
+    with ThreadPoolExecutor(max_workers=workers) as ex:
         futs = {ex.submit(work, st): st for st in stocks}
         for fut in as_completed(futs):
             done += 1
+            if done % 400 == 0:
+                print('[jinlin] 已扫 %d/%d 失败%d' % (done, len(stocks), fail), flush=True)
             try:
                 st, r = fut.result()
-                res, rows = r
+                res, rows, need_turnover = r
                 all_last_dates.append(rows[-1][0])
             except Exception:
                 fail += 1
                 continue
             if res:
+                if need_turnover:
+                    # 腾讯 K 线无换手率：只给命中的信号股回东财补拉（每日个位数），
+                    # 失败则保留 None，CYQ 按不可判定处理，绝不编造换手率。
+                    try:
+                        em_rows = fetch_kline_em(st['mkt'], st['code'], tries=3, timeout=10)
+                        em_map = {x[0]: x[6] for x in em_rows}
+                        rows = [x[:6] + (em_map.get(x[0]),) for x in rows]
+                        need_turnover = any(x[6] is None for x in rows)
+                    except Exception as e:
+                        print('[jinlin] 换手率补拉失败 %s: %s' % (st['code'], str(e)[:80]),
+                              flush=True)
                 vma5 = sma([x[5] for x in rows], 5)
                 for x in res:
                     t = x['t']
@@ -269,8 +318,6 @@ def main():
                         'mcap_yi': round(st['mcap'] / 1e8, 1),
                     }
                     signals.append((x['date'], rec, t, rows))
-            if done % 400 == 0:
-                print('[jinlin] 已扫 %d/%d 失败%d' % (done, len(stocks), fail), flush=True)
 
     if done == 0 or fail > done * 0.4:
         raise RuntimeError('K线拉取失败率过高 (done=%d fail=%d)，拒绝产出' % (done, fail))
@@ -314,4 +361,10 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--workers', type=int, default=WORKERS,
+                    help='并发数（默认5；东财/腾讯批量抓取过高并发会被 WAF 限流）')
+    args = ap.parse_args()
+    main(workers=max(1, min(args.workers, 8)))
+

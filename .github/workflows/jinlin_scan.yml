@@ -35,7 +35,8 @@ jobs:
         run: python trading_day.py || { echo "非交易日，跳过"; exit 0; }
 
       - name: 全A平台突破扫描
-        run: python jinlin_dragon_scan.py
+        # 并发固定 5：K线走腾讯双域名；12 并发曾导致 3738/4057 拉取失败被 guard 拒绝产出
+        run: python jinlin_dragon_scan.py --workers 5
 
       - name: 提交并推送（fetch + reset --mixed，避免覆盖并发改动）
         if: always()
