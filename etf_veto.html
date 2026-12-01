@@ -1051,6 +1051,9 @@ function dcUpdateFoot(){
   var nm=DC_TAB==='hs300'?'沪深300':'创业板指';
   var asof=(CHAN_DATA&&CHAN_DATA[DC_TAB]&&CHAN_DATA[DC_TAB].asof)||'加载中';
   foot.innerHTML=LINE_FOOT_TPL.replace('{name}',nm).replace('{asof}',asof||'—');
+  // chart_badge 跟随真实图表数据 asof，与图底脚注同源，避免快照旧日期
+  var cb=document.querySelector('[data-kv="chart_badge"]');
+  if(cb && asof && asof!='加载中') cb.textContent='数据截至 '+asof;
 }
 function renderCurrent(){
   dcRender(DC_RANGE);                       // 上图：双确认柱状（始终渲染）
@@ -1203,6 +1206,7 @@ document.getElementById('ccToggle').addEventListener('click',function(){
       // 客观数字/日期/状态按 key 覆盖 DOM；未标注节点保留人工文案（历史复盘/策展段落）
       if(d.kv){
         Object.keys(d.kv).forEach(function(k){
+          if(k==='chart_badge')return;  // 徽章由 chan_overlay.json 动态 asof 驱动，不覆盖快照旧值
           var ns=document.querySelectorAll('[data-kv="'+k+'"]');
           for(var i=0;i<ns.length;i++)ns[i].innerHTML=d.kv[k];
         });
