@@ -59,8 +59,15 @@ def etf_today_lines():
     else:
         second = "涨跌和申赎方向不一致,单日信号弱,只做记录不下判断。"
 
-    # 只留状态提示；主要拖累 ETF 见页面指标卡，不进语音（300s 上限紧张）
-    return [head, second, "当日增减只做状态识别,不是买卖信号。"], verdict
+    # 补回被压时长砍掉的结构分化：宽基在撤、成长在进，这是「价涨钱撤」的题眼
+    outs = T.get("top_out") or []
+    ins = T.get("top_in") or []
+    if outs and ins and nf < 0:
+        o, i = outs[0], ins[0]
+        second += (f"拆开看,{o['name']}单日撤了{abs(o['flow_yi'])}亿是主要拖累,"
+                   f"但{i['name']}反倒进了{i['flow_yi']}亿——撤的是宽基,进的是成长。")
+    # 评判已由 second 给出；免责套话只在结尾统一说一次，中间不重复
+    return [head, second], verdict
 
 
 # ---------- ETF 段 ----------
@@ -164,12 +171,11 @@ def regime_section():
         cstr = f"{int(cd[5:7])}月{int(cd[8:10])}号" if cd else ""
         lines.append(f"海外{up}升{down}降,共振{rg}档" + (f",{cstr}上穿、连续{cont}天" if cstr else "") +
                      (f",沪深300{F(close,0)}点" if close else "") + f";状态是{lvl}。")
-        lines.append("只做识别,不预测涨跌,也不是减仓指令。")
+        lines.append("这是风险释放的观察窗,不是减仓指令。")
         headline = "海外波动齐升，先别急着抄底"
     elif rg >= 1.5:
         lines.append(f"共振处在{rg}档,方向有分歧,还没到齐升的风险确认。")
-        lines.append(f"面板状态是{lvl}。仍以状态识别为主,不预测涨跌。")
-        lines.append("关注档位会不会继续抬升,再决定要不要更谨慎。")
+        lines.append(f"面板状态是{lvl}。盯住档位会不会继续抬升,再决定要不要更谨慎。")
         headline = "海外波动分歧，关注档位变化"
     else:
         lines.append(f"共振强度只有{rg}档,海外波动整体平缓。")
@@ -210,7 +216,6 @@ def veto_section():
     if streak is not None:
         lines.append(f"可连降才{streak}周，离{n}周还差{n - streak}周，否决{'触发' if V.get('veto_triggered') else '没触发'}，防御档不动。"
                      + ("末周融资T+1未出，尾部不完整，等补齐再看。" if V.get("t1_missing") else ""))
-    lines.append("只做纪律检查，不是买卖信号。")
     headline = "两柱一起朝下，但还差三周" if streak is not None and streak < n else "双确认达标，按纪律处理"
     metrics = [
         {"k": "融资周环比", "v": f"{fin}%" if fin is not None else "—", "c": "down" if (fin or 0) < 0 else "up"},
@@ -239,7 +244,7 @@ def breadth_section():
     if weak:
         w = weak[0]
         lines.append(f"唯一没拿满的是{w['label']}，{w['score']}比{w['max']}，热度还差点意思。")
-    lines.append("分数只做状态识别，不是买卖信号，别拿它当买入指令。")
+    lines.append("分数只是当下的温度计,不代表明天还能接着涨。")
     headline = "赚钱效应铺开，但情绪分不是买点"
     metrics = [
         {"k": "情绪总分", "v": f"{B['score']:.0f} 分 · {B['level_txt']}", "c": "up" if B["level"] == "green" else "flat"},
@@ -265,7 +270,7 @@ def chan_section():
     if p:
         p = p.replace("当前状态：", "").strip()
         lines.append(f"今日预案的状态是，{p}。")
-    lines.append("If-Then 是条件式预案：到了触发条件再按纪律对照，不是提前预判涨跌。")
+    lines.append("If-Then 是条件式预案：到了触发条件再按纪律对照。")
     headline = "指数在中枢下沿，只讲位置不预测"
     metrics = []
     return {"id": "chan", "label": "大盘技术结构", "headline": headline,
@@ -277,13 +282,13 @@ def gjd_section():
     G = D.get("gjd")
     if not G:
         return None
-    lines = ["最后一块，国家队的存量托底，这和前面 ETF 的资金流向是两回事。"]
+    lines = ["最后一块，国家队的存量托底。"]
     lines.append(f"四只头部沪深300ETF，占沪深300流通市值的{G['ratio_pct']}%，处在近252个交易日的{G['ratio_pct252']}分位。")
     if G.get("net20_bp"):
         lines.append(f"近20日净申购强度{G['net20_bp']}，同期指数{G['px20'] or '持平'}，增量资金和价格同向。")
-    lines.append("这里看的是存量托底有多厚，前面看的是钱往哪流，两者都是辅助判断，不是买卖信号。")
-    lines.append("而且这类交叉信号历史上没到统计显著，只标状态切换，不预测见顶见底。")
-    headline = "存量托底处中枢分位，非买卖信号"
+    lines.append("这里看的是存量托底有多厚，和前面那份 ETF 资金流不是一回事。")
+    lines.append("这类交叉信号历史上没到统计显著，只标状态切换。")
+    headline = "存量托底处中枢分位，和 ETF 资金流是两码事"
     metrics = [
         {"k": "占流通市值", "v": f"{G['ratio_pct']}%", "c": "flat"},
         {"k": "252日分位", "v": G["ratio_pct252"] or "—", "c": "flat"},
@@ -321,7 +326,7 @@ def confirm_section():
         lines.append("催化上，" + "；".join(e["short"] for e in inj[:2]) + "——这属于突发，不在事前预判里。")
     else:
         lines.append("这类底部区的持续增持，历史上常伴着稳市政策、汇金进场这类突发催化，没法提前算到。")
-    lines.append("所以只做状态识别，不是买卖信号；真要确认，还得盯资金能不能接力、纪律能不能补齐。")
+    lines.append(f"真要确认，还得盯两件事：资金能不能接力、纪律能不能补齐——眼下有{total - yes}条没补上。")
 
     headline = f"四证对照：{yes}条支持、{total - yes}条待补"
     metrics = [
