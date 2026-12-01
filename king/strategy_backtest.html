@@ -86,6 +86,24 @@
   #legend .lgHead:hover { color: #dceaff; }
   #legend .lgBody { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 2px; }
   #legend.closed .lgBody { display: none; }
+  /* ===== 标记说明浮层 ===== */
+  #markPanel { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:min(920px,92vw); max-height:86vh; overflow:auto; z-index:16;
+    background:#0b1020; border:1px solid #5a8de0; border-radius:9px;
+    box-shadow:0 16px 64px rgba(0,0,0,.86); padding:14px 18px; }
+  #markPanel.open { display:block; }
+  #markPanel .mkHead { display:flex; justify-content:space-between; align-items:center;
+    color:#9fd0ff; font-size:13px; letter-spacing:1px; margin-bottom:6px; }
+  #markPanel .mkNote { color:#8a97ad; font-size:11px; line-height:1.6; margin-bottom:12px; }
+  #markPanel .mkSec { margin-bottom:14px; }
+  #markPanel .mkTit { color:#ffd75f; font-size:12px; font-weight:bold; letter-spacing:.5px;
+    border-left:3px solid #ffd75f; padding-left:8px; margin-bottom:6px; }
+  #markPanel table { width:100%; border-collapse:collapse; font-size:12px; }
+  #markPanel th, #markPanel td { padding:4px 8px; border-bottom:1px solid #1c2740; text-align:left; vertical-align:top; }
+  #markPanel th { color:#7fd6ff; font-weight:normal; background:#101a30; }
+  #markPanel td.mkSym { width:130px; white-space:nowrap; font-family:"Microsoft YaHei",sans-serif; }
+  #markPanel td.mkTrg { color:#9fb0cc; }
+  #markPanel .mkCircle { color:#ffd75f; font-weight:bold; }
   /* ===== 历史信号回测统计浮层（辅助参考） ===== */
   #statPanel { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
     width:min(760px,86vw); max-height:80vh; overflow:auto; z-index:12;
@@ -169,6 +187,7 @@
   <button class="btn" id="loadBtn">加载</button>
   <button class="btn" id="statBtn">📊 信号统计</button>
   <button class="btn" id="proBtn" style="background:linear-gradient(180deg,#6d3fa8,#452675);border-color:#a06ae0">🔬 专业回测</button>
+  <button class="btn" id="markBtn" style="background:linear-gradient(180deg,#2b5f9e,#1b3d6b);border-color:#5a8de0">📖 标记说明</button>
   <span id="stockName"></span>
   <span id="status"></span>
 </div>
@@ -359,6 +378,60 @@
       </div>
       <div id="proOut">点击「运行专业回测」生成归因报告。</div>
     </div>
+  </div>
+  <div id="markPanel">
+    <div class="mkHead"><b>📖 图表标记说明 · 分类速查</b><button class="btn" id="markClose">关闭</button></div>
+    <div class="mkNote">图上所有标记按用途分 6 类。<b style="color:#ff5b5b">红=多/买/强</b>、<b style="color:#00e08a">绿=空/卖/弱</b>（A股习惯）。
+      标记只是<b>辅助判断的线索</b>，不是买卖建议；"?" 与虚线代表<b>未确认/方向示意</b>，可随新K线纠错。下图例符号为示意，颜色与画布一致。</div>
+
+    <div class="mkSec"><div class="mkTit">一、买卖信号点（主图圆点 / 编号）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#ff3b3b;font-size:15px">●</span> 白色描边</td><td>买入信号</td><td class="mkTrg">形态确认的做多点，画在确认K线下方；上涨为盈。</td></tr>
+      <tr><td class="mkSym"><span style="color:#00e08a;font-size:15px">●</span> 白色描边</td><td>卖出信号</td><td class="mkTrg">形态确认的做空点，画在确认K线上方；下跌为盈。</td></tr>
+      <tr><td class="mkSym"><span style="color:#6b7688">×</span> 灰叉</td><td>信号失效</td><td class="mkTrg">形态后续被破坏（如重创新高/新低），不再成立。</td></tr>
+      <tr><td class="mkSym"><span style="color:#ffd75f;font-weight:bold">1 / 2 / 3</span> 编号圆</td><td>形态步骤徽标</td><td class="mkTrg">123法则：①破趋势线 ②不创新高/低 ③破前低/高确认；三推的 1/2/3 同理。</td></tr>
+      </table></div>
+
+    <div class="mkSec"><div class="mkTit">二、形态结构线（主图）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#dceaff">—</span> 实线</td><td>趋势线（破线）</td><td class="mkTrg">连接两个枢轴高点/低点并延长；价格跌破=①号卖点信号。</td></tr>
+      <tr><td class="mkSym"><span style="color:#ff8f8f">- -</span> 虚线</td><td>前高（压力）</td><td class="mkTrg">前期高点水平线；突破且站稳常视为上方压力被打开。</td></tr>
+      <tr><td class="mkSym"><span style="color:#7fd9b8">- -</span> 虚线</td><td>前低（支撑）</td><td class="mkTrg">前期低点水平线；跌破常视为支撑失守。</td></tr>
+      <tr><td class="mkSym"><span style="color:#ff9552">▭</span> 橙框</td><td>顶部衰竭箱</td><td class="mkTrg">MACD柱同色段取最高柱那根构成的震荡箱体；<b>跌破箱底=卖点</b>。</td></tr>
+      <tr><td class="mkSym"><span style="color:#2fd69a">▭</span> 绿框</td><td>底部承接箱</td><td class="mkTrg">底部震荡箱体；<b>升破箱顶=买点</b>。</td></tr>
+      <tr><td class="mkSym"><span style="color:#9fb4ff">▭</span> 框 +「箱」</td><td>经典箱体突破</td><td class="mkTrg">过去 N 根最高/最低价作上下沿（可设周期 N），升破买/跌破卖，可单独回测。</td></tr>
+      <tr><td class="mkSym"><span style="color:#ffd75f">━</span> 折线+编号</td><td>三推衰竭</td><td class="mkTrg">三次依次推进的折线（1/2/3），末端虚线为止损参考位。</td></tr>
+      <tr><td class="mkSym"><span style="color:#7ee3ff">┄</span> 青虚线 / <span style="color:#ff6ae2">┄</span> 粉虚线</td><td>通道上轨 / 下轨</td><td class="mkTrg">对高低点做线性回归画的通道；回调到轨附近配合「左/右」入场标记。</td></tr>
+      <tr><td class="mkSym"><span style="color:#8a6fc8">━</span>A / <span style="color:#c792ff">━</span>B</td><td>背驰式 A段/B段</td><td class="mkTrg">两段力度线，B 段力度弱于 A 段=背驰；虚线为止损参考位。</td></tr>
+      </table></div>
+
+    <div class="mkSec"><div class="mkTit">三、MACD / 量能辅助信号（主图下方文字）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#ff9552">顶背离</span> / <span style="color:#2fd69a">底背离</span></td><td>MACD 背离</td><td class="mkTrg">价创新高但 DIF 未创新高=顶背离（警惕）；价创新低 DIF 未新低=底背离。</td></tr>
+      <tr><td class="mkSym"><span style="color:#35e0ff">地→放</span></td><td>地量转放</td><td class="mkTrg">连续≥3 日量比&lt;0.5（地量）后首日量比≥1.5，缩量后启动。</td></tr>
+      <tr><td class="mkSym"><span style="color:#ff5b5b">爆量</span></td><td>爆量滞涨</td><td class="mkTrg">量比&gt;5 且处 60 日高位区（距高点≤8%）但当日涨幅&lt;2%——警惕出货。</td></tr>
+      <tr><td class="mkSym"><span style="color:#ffb84d">▲换启</span></td><td>换手启动</td><td class="mkTrg">换手率由低转高的启动信号。</td></tr>
+      <tr><td class="mkSym"><span style="color:#b48cff">吸 / 派</span></td><td>OBV 吸筹 / 派发</td><td class="mkTrg">相邻枢轴对：价未新高但 OBV 先行=隐性吸筹；价新高 OBV 走低=顶背离派发。</td></tr>
+      </table></div>
+
+    <div class="mkSec"><div class="mkTit">四、成交量均线交叉（成交量副图）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#ff5b5b">▲</span> 红（细 / 粗）</td><td>量金叉</td><td class="mkTrg">短均量上穿长均量。<b>细=MA5上穿MA10</b>（灵敏、噪音多）；<b>粗=MA5上穿MA60</b>（格局转势）。</td></tr>
+      <tr><td class="mkSym"><span style="color:#00e08a">▼</span> 绿（细 / 粗）</td><td>量死叉</td><td class="mkTrg">短均量下穿长均量，缩量转势；震荡区的死叉常是洗盘。</td></tr>
+      <tr><td class="mkSym"><font color="#ff9a9a">上</font> / <font color="#7fd9b8">下</font>（粗标记旁）</td><td>MACD 水上 / 水下</td><td class="mkTrg">仅粗标记（5/60）带：<b>上=DIF&gt;0 水上</b>、<b>下=DIF&lt;0 水下</b>。水上金叉才算顺势确认，水下金叉多是反弹。</td></tr>
+      <tr><td class="mkSym"><span class="mkCircle">◯ 黄圈</span></td><td><b>地量后首金叉</b></td><td class="mkTrg"><b>金叉前 5 日均量 &lt; 前 60 均量 × 0.7</b>（长期缩量）后的第一次金叉——经典「地量见地价/缩量后启动」；加黄圈区别于震荡区反复出现的普通金叉噪音。当前 300 根里识别出 3 个。</td></tr>
+      <tr><td class="mkSym"><span style="color:#ffd75f">━</span> 黄连续线</td><td>量比带宽（MA5/MA60）</td><td class="mkTrg">5 日均量÷60 日均量的连续线，虚线=1.0 基准；看得出是「刚过线一点」还是「巨量碾压」，比二元金叉信息量大。</td></tr>
+      <tr><td class="mkSym"><span style="color:#ff9552">背?</span> 橙 / <span style="color:#2fd69a">背?</span> 绿</td><td>量价背离预警</td><td class="mkTrg">价创新高但量能峰走低（橙=顶背离）；价创新低量峰走高（绿=底背离）。只标记、不进分级，方向示意可纠错。</td></tr>
+      </table></div>
+
+    <div class="mkSec"><div class="mkTit">五、未来方向线（主图右侧淡虚线）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#ffd75f">┄?</span> 半透明虚线</td><td>未来方向线（待确认）</td><td class="mkTrg">对<b>还在进行中（未确认）</b>的形态，把关键价位（箱顶/箱底、前高/前低、推损、背损、通道轨）用淡虚线向右延伸到最新K线，末端标「?」。像未来信号——<b>方向可能、随时纠错、不要求准</b>；新K线进来自动重算，形态确认成买卖点或失效即消失；<b>不进回测统计</b>。</td></tr>
+      </table></div>
+
+    <div class="mkNote" style="margin-top:4px;border-top:1px solid #1c2740;padding-top:8px">
+      💡 提示：成交量相关的 4 个开关在右侧「成交量金叉/死叉（5/10 · 5/60）」分组；未来方向线开关在「未来方向线」分组；
+      量能辅助信号在「辅助信号」分组——都可单独开关。本说明只是看图速查，不构成投资建议。</div>
   </div>
 </div>
 <script>
@@ -2267,6 +2340,13 @@ document.getElementById("statBtn").addEventListener("click", () => {
 });
 document.getElementById("statClose").addEventListener("click", () =>
   document.getElementById("statPanel").classList.remove("open"));
+document.getElementById("markBtn").addEventListener("click", () => {
+  const p = document.getElementById("markPanel");
+  p.classList.toggle("open");
+  if (p.classList.contains("open")) { document.getElementById("statPanel").classList.remove("open"); document.getElementById("proPanel").classList.remove("open"); }
+});
+document.getElementById("markClose").addEventListener("click", () =>
+  document.getElementById("markPanel").classList.remove("open"));
 
 
 /* ================= 专业回测工作台 DEMO（四层架构压缩实现） ================= */
