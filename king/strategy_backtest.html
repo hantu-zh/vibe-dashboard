@@ -1289,53 +1289,81 @@ function drawFutureGuides() {
   if (!K.length) return;
   const r = chartRect();
   const xR = Math.min(xOf(K.length - 1 + FUT), r.W - r.padR);
-  const recent = K.length - 1 - 45;   // 只画最近45根内仍进行中的形态，避免老线横穿全图
+  const loY = r.padT + 2, hiY = r.priceH - 2;   // 可视化价格区上下边界（裁剪用）
   const bw2 = Math.max(1, (r.W - r.padL - r.padR) / visibleCount() * 0.72);
   ctx.save();
   ctx.lineWidth = 1.1; ctx.setLineDash([3, 5]);
   ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  // 把超出可视价格区的 y 裁剪到边界，返回 {y, clipped}
+  const clipY = y => {
+    if (y < loY) return { y: loY, clipped: true };
+    if (y > hiY) return { y: hiY, clipped: true };
+    return { y, clipped: false };
+  };
+  // 水平参考线：从 xs 延到右边缘；越界则贴边界并标方向箭头
   const hLine = (price, xs, col, lab) => {
     if (price == null || !isFinite(price)) return;
-    const y = yOf(price);
-    if (y < r.padT || y > r.priceH) return;
+    const c = clipY(yOf(price));
     ctx.strokeStyle = col; ctx.globalAlpha = 0.42;
-    ctx.beginPath(); ctx.moveTo(xs, y); ctx.lineTo(xR, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(xs, c.y); ctx.lineTo(xR, c.y); ctx.stroke();
     ctx.globalAlpha = 0.85; ctx.fillStyle = col;
-    ctx.fillText(lab + "?", xR - 26, y - 7);
+    ctx.fillText(lab + (c.clipped ? "↗?" : "?"), xR - 26, c.y - 7);
     ctx.globalAlpha = 1;
   };
+  // 斜线（通道轨）：从 p1 经 p2 延伸到最新K线+FUT；越界则按线段裁剪到边界
   const slopeLine = (p1, p2, col, lab) => {
     if (!p1 || !p2) return;
-    const y1 = yOf(lineVal(p1.i, p1.p, p2.i, p2.p, K.length - 1 + FUT));
-    if (y1 < r.padT || y1 > r.priceH) return;
+    const x0 = xOf(p1.i), y0 = yOf(p1.p), x1 = xOf(p2.i), y1 = yOf(p2.p);
+    const xe = xR, yeRaw = yOf(lineVal(p1.i, p1.p, p2.i, p2.p, K.length - 1 + FUT));
+    let ex = xe, ey = yeRaw;
+    if (yeRaw < loY || yeRaw > hiY) {
+      // 在 (x1,y1)->(xe,yeRaw) 段上求与边界的交点
+      const bound = yeRaw < loY ? loY : hiY;
+      const t = (bound - y1) / (yeRaw - y1);
+      ex = x1 + (xe - x1) * Math.max(0, Math.min(1, t));
+      ey = bound;
+    }
+    if (ex <= x0) return;
     ctx.strokeStyle = col; ctx.globalAlpha = 0.42;
-    ctx.beginPath(); ctx.moveTo(xOf(p1.i), yOf(p1.p)); ctx.lineTo(xOf(p2.i), yOf(p2.p)); ctx.lineTo(xR, y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(ex, ey); ctx.stroke();
     ctx.globalAlpha = 0.85; ctx.fillStyle = col;
-    ctx.fillText(lab + "?", xR - 26, y1 - 7);
+    ctx.fillText(lab + (ey <= loY + 1 || ey >= hiY - 1 ? "↗?" : "?"), Math.min(ex, xR - 34), ey - 7);
     ctx.globalAlpha = 1;
   };
+
   for (const def of STRATS) {
     const sets = (RESULTS[def.id] || { setups: [] }).setups;
-    for (const st of sets) {
-      if (st.status !== "active") continue;
-      if (st.end < recent) continue;      // 只看近期进行中形态
-      if (!def.filter(st)) continue;      // 尊重方向开关
-      const xs = Math.max(xOf(Math.max(anchorOf(st), recent)) - bw2, r.padL);
-      if (xs >= xR) continue;
-      if (st.kind === "box") {
-        hLine(st.top, xs, st.dir === "top" ? "#ff9552" : "#ffb08a", "箱顶");
-        hLine(st.bot, xs, st.dir === "bot" ? "#2fd69a" : "#7fe0c0", "箱底");
-      } else if (st.kind === "123") {
-        hLine(st.prevHi, xs, "#3fc6ff", "前高");
-        hLine(st.prevLo, xs, "#ff6ae2", "前低");
-      } else if (st.kind === "triple") {
-        hLine(st.stop, xs, st.type === "bull" ? "#ffd75f" : "#9fb4ff", "推损");
-      } else if (st.kind === "bdiv") {
-        hLine(st.stop, xs, "#c792ff", "背损");
-      } else if (st.kind === "chan") {
-        slopeLine(st.r1, st.r2, "#7ee3ff", "上轨");
-        slopeLine(st.s1, st.s2, "#ff6ae2", "下轨");
-      }
+    // active：全部画（数量少，且不因年龄丢弃；越界自动裁剪）
+    const actives = sets.filter(st => st.status === "active" && def.filter(st));
+    // signal 参考线只对用户点名的两类补：三推衰竭、经典箱体突破（其余策略仅画进行中形态，避免右侧标注堆积）
+    let lastSig = null;
+    if (def.id === "s3tri" || def.id === "s6cbox") {
+      const sigSets = sets.filter(st => st.status === "signal" && def.filter(st));
+      if (sigSets.length) lastSig = sigSets.reduce((a, b) => (b.end > a.end ? b : a));
+    }
+
+    for (const st of actives) drawOne(st);
+    if (lastSig && !actives.some(a => a.kind === lastSig.kind)) drawOne(lastSig);
+  }
+
+  function drawOne(st) {
+    const xs = Math.max(xOf(Math.max(anchorOf(st), 0)), r.padL);
+    if (xs >= xR) return;
+    if (st.kind === "box") {
+      // 经典箱体(flavor=classic)与MACD箱体都画箱顶/箱底延伸
+      hLine(st.top, xs, st.dir === "top" ? "#ff9552" : "#ffb08a", "箱顶");
+      hLine(st.bot, xs, st.dir === "bot" ? "#2fd69a" : "#7fe0c0", "箱底");
+    } else if (st.kind === "123") {
+      hLine(st.prevHi, xs, "#3fc6ff", "前高");
+      hLine(st.prevLo, xs, "#ff6ae2", "前低");
+    } else if (st.kind === "triple") {
+      hLine(st.stop, xs, st.type === "bull" ? "#ffd75f" : "#9fb4ff", "推损");
+      if (st.refP && st.refP.p != null) hLine(st.refP.p, xs, st.type === "bull" ? "#ff9a72" : "#8fe0c0", "推高");
+    } else if (st.kind === "bdiv") {
+      hLine(st.stop, xs, "#c792ff", "背损");
+    } else if (st.kind === "chan") {
+      slopeLine(st.r1, st.r2, "#7ee3ff", "上轨");
+      slopeLine(st.s1, st.s2, "#ff6ae2", "下轨");
     }
   }
   ctx.restore(); ctx.setLineDash([]); ctx.globalAlpha = 1;
