@@ -34,10 +34,9 @@ MCAP_MAX = 150e8     # 流通市值上限（回测验证：排除大盘蓝筹的
 WORKERS = 5          # 并发降到 5：12 并发批量拉东财会被 WAF 限流（实测 3738/4057 失败）
 
 KLINE_BEG = '20221101'
-# 东财 clist 候选池多域名：push2 主域名间歇性 502（两路并行时命中率翻倍），
-# 按序轮换 + 失败切换，避免整批候选池因单点故障崩溃。
-CLIST_HOSTS = ['push2.eastmoney.com', '48.push2.eastmoney.com',
-               '92.push2.eastmoney.com', 'push2delay.eastmoney.com']
+# 候选池数据源：仓库内 all_a.json（稳定代码清单）+ 腾讯 qt.gtimg.cn 批量报价（流通市值）。
+# 东财 clist(push2) 在 CI 出口 IP 上频繁 502/整体不可达，已弃用；腾讯批量报价全A约23秒。
+UNIVERSE_JSON = os.path.join(HERE, 'abc_pool_engine', 'data', 'all_a.json')
 REQ_HEADERS = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://quote.eastmoney.com/'}
 CTX = ssl.create_default_context()
 CTX.check_hostname = False
@@ -57,54 +56,81 @@ def http_json(url, tries=4, timeout=15):
     raise RuntimeError('http fail %s: %s' % (url[:80], last))
 
 
+def http_text(url, tries=3, timeout=20, decode='gbk'):
+    """拉取文本（腾讯报价为 GBK 编码），失败重试 + 退避。"""
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers=REQ_HEADERS)
+            with urllib.request.urlopen(req, timeout=timeout, context=CTX) as r:
+                return r.read().decode(decode, 'replace')
+        except Exception as e:
+            last = e
+            time.sleep(0.5 * (i + 1) + random.random())
+    raise RuntimeError('http_text fail %s: %s' % (url[:80], last))
+
+
 def fetch_stock_list(market='all'):
-    """全A列表（沪深主板/创业板/科创板，已排除北交所），剔除ST/退市、市值过滤。
+    """全A候选池（沪深主板/创业板/科创板，已排除北交所），剔除ST/退市、市值过滤。
+
+    数据源：仓库内 all_a.json（离线代码清单，稳定）+ 腾讯 qt.gtimg.cn 批量报价
+    （f44=流通市值/亿元，f1=名称）。东财 push2 clist 在 CI 出口 IP 上整体 502，弃用。
 
     market: all=全A / sh=沪市(6开头,含科创板) / sz=深市(0/3开头,含创业板)。
-    分片扫描时按 mkt 过滤，两个 job 各扫一半，避开单次全市场扫描超时。
     """
+    if not os.path.exists(UNIVERSE_JSON):
+        raise RuntimeError('缺少全A代码清单 %s' % UNIVERSE_JSON)
+    with open(UNIVERSE_JSON, encoding='utf-8') as f:
+        universe = json.load(f)
+    # 只保留沪深（排除北交所 bj），代码必须为 6 位
+    entries = []
+    for x in universe:
+        if not isinstance(x, dict):
+            continue
+        sym = str(x.get('symbol', ''))
+        code = str(x.get('code', ''))
+        if sym[:2] not in ('sh', 'sz') or len(code) != 6:
+            continue
+        mkt = '1' if sym[:2] == 'sh' else '0'
+        if market == 'sh' and mkt != '1':
+            continue
+        if market == 'sz' and mkt != '0':
+            continue
+        entries.append({'sym': sym, 'code': code, 'mkt': mkt})
+
+    # 腾讯批量报价（每批 80 只），f1=名称 f44=流通市值(亿元)
+    quotes = {}
+    for i in range(0, len(entries), 80):
+        chunk = entries[i:i + 80]
+        url = 'https://qt.gtimg.cn/q=' + ','.join(e['sym'] for e in chunk)
+        try:
+            txt = http_text(url)
+        except Exception:
+            continue
+        for line in txt.splitlines():
+            if '="' not in line:
+                continue
+            sym = line.split('=')[0].replace('v_', '').strip()
+            f = line.split('="', 1)[1].rstrip('";').split('~')
+            if len(f) > 44:
+                quotes[sym] = f
+
     stocks = []
-    pn = 1
-    while True:
-        path = ('/api/qt/clist/get?pn=%d&pz=100&po=1&np=1'
-                '&fltt=2&invt=2&fid=f3&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23'
-                '&fields=f12,f14,f21' % pn)
-        j = None
-        # 主域名 502 时轮换到数字子域；每个域名只试 1 次，快速失败切换
-        for k in range(len(CLIST_HOSTS)):
-            host = CLIST_HOSTS[(pn + k - 1) % len(CLIST_HOSTS)]
-            try:
-                j = http_json('https://' + host + path, tries=1, timeout=12)
-                break
-            except Exception:
-                continue
-        if j is None:
-            raise RuntimeError('候选池第 %d 页所有域名均失败，拒绝产出不完整候选池' % pn)
-        d = j.get('data') or {}
-        diff = d.get('diff') or []
-        if not diff:
-            break
-        for it in diff:
-            code = str(it.get('f12', ''))
-            name = str(it.get('f14', ''))
-            mcap = it.get('f21', '-')
-            if not code or len(code) != 6:
-                continue
-            if 'ST' in name.upper() or '退' in name:
-                continue
-            if mcap in ('-', None) or not isinstance(mcap, (int, float)):
-                continue
-            if mcap > MCAP_MAX:
-                continue
-            mkt = '1' if code.startswith('6') else '0'
-            if market == 'sh' and mkt != '1':
-                continue
-            if market == 'sz' and mkt != '0':
-                continue
-            stocks.append({'code': code, 'name': name, 'mcap': mcap, 'mkt': mkt})
-        if len(diff) < 100 or pn * 100 >= (d.get('total') or 0):
-            break
-        pn += 1
+    for e in entries:
+        f = quotes.get(e['sym'])
+        if not f:
+            continue
+        name = f[1]
+        if 'ST' in name.upper() or '退' in name:
+            continue
+        try:
+            mcap_yi = float(f[44])   # 流通市值（亿元）
+        except (ValueError, TypeError):
+            continue
+        if mcap_yi <= 0 or mcap_yi * 1e8 > MCAP_MAX:
+            continue
+        stocks.append({'code': e['code'], 'name': name,
+                       'mcap': mcap_yi * 1e8, 'mkt': e['mkt']})
     return stocks
 
 
