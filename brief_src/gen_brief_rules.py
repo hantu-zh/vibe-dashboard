@@ -47,7 +47,7 @@ def etf_today_lines():
 
     verdict = None
     if nf < 0 and up_strong:
-        second = "价在涨、钱在撤,这是价涨钱撤,逢涨兑现,不是增量进场。"
+        second = "价涨钱撤,逢涨兑现,不是增量进场。"
         verdict = "价涨钱撤"
     elif nf > 0 and dn_strong:
         second = "价在跌、钱在进,这是跌里承接,和资金底口径对上了。"
@@ -59,12 +59,8 @@ def etf_today_lines():
     else:
         second = "涨跌和申赎方向不一致,单日信号弱,只做记录不下判断。"
 
-    tail = "当日增减只做状态识别,不是买卖信号。"
-    if T.get("top_out") and nf < 0:
-        o = T["top_out"][0]
-        if o.get("flow_yi") is not None:
-            tail = f"{o['name']}单日流出{abs(o['flow_yi'])}亿是主要拖累," + tail
-    return [head, second, tail], verdict
+    # 只留状态提示；主要拖累 ETF 见页面指标卡，不进语音（300s 上限紧张）
+    return [head, second, "当日增减只做状态识别,不是买卖信号。"], verdict
 
 
 # ---------- ETF 段 ----------
