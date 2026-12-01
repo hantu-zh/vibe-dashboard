@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>回测平台 · 策略用法说明</title>
+<style>
+  :root{
+    --bg:#0d1220; --bg2:#131b2c; --panel:#161f33; --line:#26334d;
+    --txt:#dce6f5; --dim:#8a97ad; --red:#ff5b5b; --green:#00e08a;
+    --amber:#ffd75f; --cyan:#7ee3ff; --pink:#ff6ae2; --purple:#b48cff;
+    --blue:#5a8de0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font:14px/1.75 "Microsoft YaHei","PingFang SC",-apple-system,sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 22px 80px}
+  header{background:linear-gradient(135deg,#1a2740,#121a2b);border:1px solid var(--line);
+    border-radius:14px;padding:22px 26px;margin-bottom:22px}
+  h1{margin:0 0 6px;font-size:25px;letter-spacing:.5px}
+  .sub{color:var(--dim);font-size:13px}
+  .badge{display:inline-block;background:#1f2c47;border:1px solid var(--line);
+    border-radius:20px;padding:2px 11px;margin:8px 6px 0 0;font-size:12px;color:var(--cyan)}
+  h2{font-size:19px;margin:34px 0 12px;padding-left:12px;border-left:4px solid var(--blue)}
+  h3{font-size:15px;margin:20px 0 8px;color:var(--amber)}
+  p{margin:8px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:16px 20px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#1b2740;color:var(--cyan);font-weight:600;white-space:nowrap}
+  td.k{white-space:nowrap;color:var(--amber);font-weight:600;width:150px}
+  code{background:#0a0f1c;border:1px solid var(--line);border-radius:5px;
+    padding:1px 6px;color:var(--cyan);font-size:12px}
+  .red{color:var(--red)} .green{color:var(--green)} .amber{color:var(--amber)}
+  .cyan{color:var(--cyan)} .pink{color:var(--pink)} .purple{color:var(--purple)} .dim{color:var(--dim)}
+  .note{background:#141d30;border-left:3px solid var(--amber);border-radius:0 8px 8px 0;
+    padding:10px 14px;margin:10px 0;font-size:13px;color:#c7d3e6}
+  .warn{border-left-color:var(--red)}
+  ol,ul{margin:8px 0 8px 20px;padding:0} li{margin:4px 0}
+  .toc a{color:var(--cyan);text-decoration:none;margin-right:16px;font-size:13px}
+  .toc a:hover{text-decoration:underline}
+  .foot{margin-top:40px;color:var(--dim);font-size:12px;text-align:center;border-top:1px solid var(--line);padding-top:16px}
+  @media print{body{background:#fff;color:#111}.card,header{background:#fff;border-color:#ccc}
+    th{background:#eef2f8;color:#222}td.k{color:#8a5a00}.wrap{max-width:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>回测平台 · 策略用法说明</h1>
+  <div class="sub">线上地址：hantu-zh.github.io/vibe-dashboard/king/strategy_backtest.html　·　纯前端自包含页面，运行时联网拉行情　·　整理于 2026-12-01</div>
+  <div>
+    <span class="badge">6 大策略</span><span class="badge">📊 信号统计</span>
+    <span class="badge">🔬 专业回测工作台</span><span class="badge">📖 标记说明</span>
+    <span class="badge">未来方向线（每策略独立按钮）</span><span class="badge">量能信号</span>
+  </div>
+</header>
+
+<div class="toc card">
+  <b>目录：</b>
+  <a href="#s0">0. 这页是干什么的</a><a href="#s1">1. 顶栏操作</a><a href="#s2">2. 六大策略</a>
+  <a href="#s3">3. 信号状态与详情</a><a href="#s4">4. 三大浮层</a><a href="#s5">5. 开关分组</a>
+  <a href="#s6">6. 标记速查</a><a href="#s7">7. 数据源与周期</a><a href="#s8">8. 回测口径</a>
+</div>
+
+<h2 id="s0">0. 这页是干什么的</h2>
+<div class="card">
+  <p>它把 <b>6 类形态识别策略</b>画在 K 线上，并对识别出的信号做<b>两层统计</b>：轻量的「📊 信号统计」（快速看胜率/盈亏）和较重的「🔬 专业回测」（PIT 防未来函数、真实成交摩擦、归因风控）。</p>
+  <p>核心定位（也是反复强调的）：<b class="amber">回测不是找圣杯，而是验证认知边界、剥离运气</b>。所有标记只是辅助线索，虚线和「?」代表未确认/方向示意，可随新 K 线纠错，<b>不构成投资建议</b>。</p>
+  <p>颜色沿用 A 股习惯：<span class="red">红=多/买/强</span>，<span class="green">绿=空/卖/弱</span>。</p>
+</div>
+
+<h2 id="s1">1. 顶栏操作（从上到下）</h2>
+<div class="grid">
+  <div class="card">
+    <h3>输入区</h3>
+    <table>
+      <tr><td class="k">代码</td><td>6 位数字或带 sh/sz/bj 前缀，如 <code>600519</code> / <code>000001</code>。默认茅台。</td></tr>
+      <tr><td class="k">根数</td><td>加载多少根 K 线，60~800，默认 300。</td></tr>
+      <tr><td class="k">数据源</td><td>腾讯 / 新浪 / 东财。<b>会自动 failover</b>：选中源失败后依次试腾讯→新浪→东财，状态栏显示实际使用的源。</td></tr>
+      <tr><td class="k">周期</td><td>日线、5/15/30/60/120 分钟、周线、月线、季线（季线由月线合成）。</td></tr>
+      <tr><td class="k">分型 N</td><td>识别枢轴点的左右邻根数，2/3/4。越大越钝化、信号越少。</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h3>按钮区</h3>
+    <table>
+      <tr><td class="k">加载</td><td>按当前输入重新拉数据并重算全部策略。</td></tr>
+      <tr><td class="k">📊 信号统计</td><td>打开轻量统计浮层：各策略胜率/盈亏比/期望。</td></tr>
+      <tr><td class="k">🔬 专业回测</td><td>打开四层回测工作台，可改参数重跑 + 导出 CSV。</td></tr>
+      <tr><td class="k">📖 标记说明</td><td>打开图上所有标记的分类速查（忘了符号含义就看这个）。</td></tr>
+      <tr><td class="k">图例（左下折叠）</td><td>点「图例 ▸」展开，颜色/符号对照表。</td></tr>
+    </table>
+  </div>
+</div>
+<div class="note">手机上图表下方有「☰ 策略/信号」「☰ 开关设置」两个按钮，用来切换左右侧栏。</div>
+
+<h2 id="s2">2. 六大策略（点左侧策略名即切换主图叠加）</h2>
+<div class="card">
+  <table>
+    <tr><th>策略</th><th>识别逻辑</th><th>确认信号</th><th>失效 / 止损参考</th></tr>
+    <tr>
+      <td class="k">① 123法则<br><span class="dim">趋势反转</span></td>
+      <td>分型找枢轴：①跌破趋势线 → ②反弹不创新高（或回落不创新低）→ ③跌破前低（或升破前高）确认。</td>
+      <td><span class="red">由空转多买</span> / <span class="green">由多转空卖</span>，编号 ① ② ③ 标步骤。</td>
+      <td>前高/前低虚线；跌破前低/升破前高失效。</td>
+    </tr>
+    <tr>
+      <td class="k">② MACD衰竭箱体<br><span class="dim">顶/底震荡</span></td>
+      <td>MACD(12,26,9)，连续≥3 根同色柱为一段，取该段最高/最低柱那根 K 的高低价作箱体上下沿。</td>
+      <td><span class="green">顶部衰竭箱</span>跌破箱底=卖；<span class="red">底部承接箱</span>升破箱顶=买（橙框/绿框）。</td>
+      <td>未突破的箱体只向后跟踪 40 根。</td>
+    </tr>
+    <tr>
+      <td class="k">③ 三推衰竭<br><span class="dim">力度递减</span></td>
+      <td>三次依次推进的摆动，力度 d1&gt;d2&gt;d3 递减；含「2B」（第三推不创新低/高）。</td>
+      <td>三推折线标 <span class="amber">1/2/3</span>；末端反转 K 线确认买/卖。</td>
+      <td>末端虚线 = 止损参考位（推损）。</td>
+    </tr>
+    <tr>
+      <td class="k">④ 通道式回调<br><span class="dim">旗形/楔形</span></td>
+      <td>主升/主跌后，回调段低点递降+高点递降，对高低点做通道（青=上轨、粉=下轨）。</td>
+      <td>触轨+反转K线=左侧入场；收盘突破通道另一侧=右侧入场。</td>
+      <td>下破下轨（多）/ 上破上轨（空）失效；轨道线延伸即未来方向。</td>
+    </tr>
+    <tr>
+      <td class="k">⑤ 背驰式回调<br><span class="dim">盘整背驰</span></td>
+      <td>A 段大幅推动、中枢整理、B 段力度明显弱（dB&lt;0.7·dA），且 MACD DIF 反向抬高/走低。</td>
+      <td>A/B 段力度线（紫），反转 K 线确认买/卖。</td>
+      <td>虚线为止损参考（背损）。</td>
+    </tr>
+    <tr>
+      <td class="k">⑥ 经典箱体突破<br><span class="dim">N日高低点 · PIT</span></td>
+      <td>过去 N 根（<b>不含信号根</b>）最高/最低价作上下沿，N 可调（默认 20）。</td>
+      <td>收盘升破上沿=<span class="red">买</span>；跌破下沿=<span class="green">卖</span>（灰蓝框+「箱」）。</td>
+      <td>上下沿只用信号前数据算，杜绝未来函数；可单独回测。</td>
+    </tr>
+  </table>
+  <div class="note">「分型 N」只影响基于分型的策略（①②③④⑤）；经典箱体⑥用自己的周期 N（在专业回测面板里设）。</div>
+</div>
+
+<h2 id="s3">3. 信号状态与详情</h2>
+<div class="grid">
+  <div class="card">
+    <h3>三种状态</h3>
+    <ul>
+      <li><b>进行中 active</b>：形态还在演化，未确认也未失效。左侧显示「· 1进行中」，图上可能有未来方向线。</li>
+      <li><b>信号 signal</b>：形态已确认，图上画买/卖圆点（买入画确认K下方，卖出画上方）。</li>
+      <li><b>失效 invalid</b>：形态被破坏（如重创新高/新低），灰叉标记；默认不显示，勾选「显示失效路径」才画。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>信号列表 / 详情</h3>
+    <p>左侧「信号列表」按时间倒序列出每个信号（日期、策略、方向、信号后 N 日涨跌）。<b>点某条信号</b>：图表定位到该处并高亮，右侧「信号详情」显示口径说明；再点一次或点空白取消。</p>
+    <p class="dim">「量能信号」区列出独立的量价/换手/OBV/CCI 辅助提示，不属于买卖点，不进回测。</p>
+  </div>
+</div>
+
+<h2 id="s4">4. 三大浮层怎么用</h2>
+<div class="grid">
+  <div class="card">
+    <h3>📊 信号统计</h3>
+    <p>快速口径：形态只用<b>确认前</b>K线识别 → 确认后<b>下一根开盘</b>成交 → 持有 <b>10 根</b>收盘平仓，<b>+8%/-5%</b> 止盈止损，扣 <b>0.22%</b> 往返成本。买入=涨为盈、卖出=跌为盈。</p>
+    <p class="amber">样本 &lt;20 只作参考，不足以定论。</p>
+  </div>
+  <div class="card">
+    <h3>🔬 专业回测工作台</h3>
+    <p>四层架构演示：① 数据地基（前复权+PIT+流动性）② 形态过滤（幅度缓冲/量能/时间→强中弱）③ 真实摩擦（次日开盘+动态滑点+A股税费+ATR止损/移动止损+一字板拒单）④ 归因风控（MAR/回撤/环境拆分/平顶检测/WFE/蒙卡/筹码）。</p>
+    <p>改参数后点「▶ 运行专业回测」即时重算；「⬇ 导出信号明细 CSV」含 18 列（含量交叉/MACD、撮合状态等）。</p>
+  </div>
+</div>
+<div class="card">
+  <h3>专业回测报告七节（⓪~⑥）</h3>
+  <table>
+    <tr><td class="k">⓪ 净值走势</td><td>策略 vs 同期买入持有，带回撤带。</td></tr>
+    <tr><td class="k">① 核心归因</td><td>10万本金、单笔风险 N%：胜负/盈亏比/期望/MAR 等。</td></tr>
+    <tr><td class="k">② 分组拆分</td><td>按信号类型 / 过滤等级（强中弱）/ 市场环境（趋势或震荡）拆分。</td></tr>
+    <tr><td class="k">③ 参数敏感性</td><td>缓冲 × 持有 → 期望/笔的平顶检测（看是否只是参数过拟合）。</td></tr>
+    <tr><td class="k">④ 压力测试</td><td>蒙特卡洛打乱顺序，看收益分布。</td></tr>
+    <tr><td class="k">⑤ Walk-Forward</td><td>训练窗选参→冻结→样本外检验，防未来函数与过拟合。</td></tr>
+    <tr><td class="k">⑥ 筹码结构</td><td>PIT 估算 POC/获利比例/90%集中度/支撑压力重心。</td></tr>
+  </table>
+  <div class="note warn">回测范围选「仅经典箱体」= 不带123法则的纯箱体策略；「全部策略叠加」= 所有信号合并；「仅左侧当前策略」= 只看当前选中的那个。</div>
+</div>
+<div class="card">
+  <h3>📖 标记说明（忘了符号含义就开它）</h3>
+  <p>把图上所有标记按用途分 <b>6 类</b>，每类给符号、含义、触发条件/举例：①买卖信号点 ②形态结构线 ③MACD/量能辅助 ④成交量均线交叉 ⑤未来方向线（页面里还含一个总述）。<b>黄圈</b>含义在这里查：地量后首金叉（金叉前 5 日均量 &lt; 前 60 均量×0.7）。</p>
+</div>
+
+<h2 id="s5">5. 右侧开关分组（都可单独开关）</h2>
+<div class="card">
+  <table>
+    <tr><th>分组</th><th>开关</th></tr>
+    <tr><td class="k">未来方向线</td><td>显示进行中形态的方向参考线（「?」= 待确认，不进回测）。<span class="dim">老形态的斜线会延伸到右侧边缘，越界裁到边界并标 ↗?</span><br><b class="amber">每个策略标题行后都有一个「未来?」独立按钮</b>：<span class="amber">黄底亮=开</span> / <span class="dim">灰底暗=关</span>，点一下切换<b>该策略</b>的方向线、互不影响，且不触发分组折叠。上方「未来方向线」总开关仍是总闸——关掉它，6 个策略按钮即使都亮也不画。</td></tr>
+    <tr><td class="k">成交量金叉/死叉</td><td>▲金叉/▼死叉（细=5/10 · 粗=5/60）；量比带宽（MA5/MA60）；地量后首金叉黄圈；量价背离预警（只标记不分级）。</td></tr>
+    <tr><td class="k">六大策略组</td><td>每组有做多/做空两个开关；123 另有「显示失效路径」。取消勾选即不在主图画该类信号，也不参与叠加统计。</td></tr>
+    <tr><td class="k">量能信号</td><td>量价背离/缩量止跌、地量转放/爆量滞涨、换手启动（需东财源）、OBV吸筹/派发、CCI趋势箭头。</td></tr>
+    <tr><td class="k">副图显示</td><td>成交量、MACD、量比、换手率（需东财源）、CCI、OBV 副图；MACD 金叉/死叉编号、顶底背离、0上柱缩短；信号量能评分 n/4 角标。</td></tr>
+  </table>
+</div>
+
+<h2 id="s6">6. 标记速查表（常用）</h2>
+<div class="card">
+  <table>
+    <tr><th>符号</th><th>含义</th><th>关键触发</th></tr>
+    <tr><td class="k"><span class="red">●</span> / <span class="green">●</span></td><td>买 / 卖信号点（白描边）</td><td>形态确认 K 线；红=买（涨为盈）、绿=卖（跌为盈）</td></tr>
+    <tr><td class="k"><span class="dim">×</span> 灰叉</td><td>信号失效</td><td>形态被破坏，不再成立</td></tr>
+    <tr><td class="k"><span class="amber">1/2/3</span></td><td>形态步骤</td><td>123法则三步骤 / 三推的三次推进</td></tr>
+    <tr><td class="k">实线 / 前高/前低虚线</td><td>趋势线 / 压力 / 支撑</td><td>破线=①号信号；突破前高/跌破前低</td></tr>
+    <tr><td class="k"><span style="color:#ff9552">▭</span>/<span class="green">▭</span>/灰蓝▭</td><td>顶部衰竭箱 / 底部承接箱 / 经典箱体</td><td>跌破箱底卖；升破箱顶买；N日高低点突破</td></tr>
+    <tr><td class="k"><span class="cyan">┄</span>/<span class="pink">┄</span></td><td>通道上轨 / 下轨</td><td>回调触轨配合左/右侧入场</td></tr>
+    <tr><td class="k"><span class="red">▲</span>/<span class="green">▼</span> 量</td><td>量金叉 / 死叉</td><td>细=5上穿10（灵敏）；粗=5上穿60（转势）；粗标记旁带「上/下」=MACD水上/水下</td></tr>
+    <tr><td class="k">◯ 黄圈</td><td>地量后首金叉</td><td>金叉前5均量 &lt; 前60均量×0.7 后的第一次金叉</td></tr>
+    <tr><td class="k"><span class="amber">━</span> 黄连续线</td><td>量比带 MA5/MA60</td><td>虚线=1.0 基准，看刚过线还是巨量碾压</td></tr>
+    <tr><td class="k"><span style="color:#ff9552">背?</span>/<span class="green">背?</span></td><td>量价背离预警</td><td>价新高量峰走低（橙）/ 价新低量峰走高（绿），只标记不分级</td></tr>
+    <tr><td class="k"><span class="amber">┄?</span> / <span class="amber">↗?</span></td><td>未来方向线</td><td>进行中形态的关键价位延伸到右边缘；「?」待确认、越界标 ↗；不进回测。每个策略后的「未来?」按钮（黄亮/灰暗）单独开/关该策略方向线</td></tr>
+    <tr><td class="k"><span style="color:#35e0ff">地→放</span>/<span class="red">爆量</span>/<span style="color:#ffb84d">▲换启</span>/<span class="purple">吸·派</span></td><td>量能辅助文字</td><td>地量转放 / 爆量滞涨 / 换手启动 / OBV吸筹派发</td></tr>
+  </table>
+</div>
+
+<h2 id="s7">7. 数据源与周期（踩过的坑）</h2>
+<div class="card">
+  <ul>
+    <li><b>自动 failover</b>：选中源失败后依次试「腾讯→新浪→东财」，全失败才报错并列出各源原因；状态栏显示实际用的源。</li>
+    <li><b>腾讯</b>：日/周/月走 fqkline 前复权；分钟线走 mkline。曾出现 WAF 拦截（HTTP 501），此时会自动切走。</li>
+    <li><b>新浪</b>：日/周/月 + 5/15/30/60 分钟可用；<b>120 分钟不支持</b>（返回空会自动落到别的源）；季线由月线合成；<b>不复权</b>，股票名标注「（新浪·不复权）」，跨除权日看价格连续性要留意。</li>
+    <li><b>东财</b>：push2his 偶发连接被掐断；<b>换手率/换手率副图需东财源</b>，用腾讯/新浪时该项无数据。</li>
+    <li><b>周期切换</b>（含分型 N）会自动重新加载并重算；改 N 后信号数量会明显变化属正常。</li>
+  </ul>
+</div>
+
+<h2 id="s8">8. 回测口径与免责</h2>
+<div class="card">
+  <p><b>防未来函数（PIT）</b>：形态只用信号确认前的 K 线识别；经典箱体上下沿、筹码分布都严格只用信号前数据。确认后按下一根开盘成交，避免「当天信号当天收盘价」的偷看。</p>
+  <p><b>真实摩擦</b>：动态滑点（按流动性档位）、A股税费（佣金+印花税+过户费）、ATR 初始止损/移动止损、一字板拒单、跳空警示、撮合状态标记。</p>
+  <p><b>诚实性检查</b>：参数敏感性平顶检测、蒙特卡洛、Walk-Forward 样本外检验、Deflated Sharpe 提醒（扫描 15 组参数，最优组可能是运气）。</p>
+  <div class="note warn"><b>免责</b>：这是方法验证与认知边界的演示工具，DEMO 口径已简化。样本不足、参数过拟合、单一标的都可能导致结论失真。<b>所有内容不构成投资建议，据此操作风险自担。</b></div>
+</div>
+
+<div class="foot">回测平台 · 策略用法说明　|　与线上正式版同步整理　|　有改动请以页面内「📖 标记说明」和源码为准</div>
+</div>
+</body>
+</html>
