@@ -175,7 +175,7 @@
 <div id="topbar">
   <span>代码 <input id="codeInput" value="600519" placeholder="如 600519 / 000001"></span>
   <span>根数 <input id="barsInput" value="300"></span>
-  <span>数据源 <select id="srcSel"><option value="tx">腾讯</option><option value="em">东财</option></select></span>
+  <span>数据源 <select id="srcSel"><option value="tx">腾讯</option><option value="sina">新浪</option><option value="em">东财</option></select></span>
   <span>周期 <select id="pSel">
     <option value="day" selected>日线</option>
     <option value="m5">5分钟</option><option value="m15">15分钟</option>
@@ -466,15 +466,15 @@ async function tryFetch(url) {
 /* ================= 周期定义与加载 ================= */
 // 分钟线走腾讯 mkline（m5~m120 全支持）；日/周/月走 fqkline 前复权；季线由月线合成（两家源均无原生季线）
 const PERIODS = {
-  day:     { name: "日线",    fq: "day",   emKlt: 101 },
-  week:    { name: "周线",    fq: "week",  emKlt: 102 },
-  month:   { name: "月线",    fq: "month", emKlt: 103 },
-  quarter: { name: "季线",    fq: null },   // 合成
-  m5:      { name: "5分钟",  mk: "m5",   emKlt: 5   },
-  m15:     { name: "15分钟", mk: "m15",  emKlt: 15  },
-  m30:     { name: "30分钟", mk: "m30",  emKlt: 30  },
-  m60:     { name: "60分钟", mk: "m60",  emKlt: 60  },
-  m120:    { name: "120分钟", mk: "m120", emKlt: 120 }
+  day:     { name: "日线",    fq: "day",   emKlt: 101, sinaScale: 240 },
+  week:    { name: "周线",    fq: "week",  emKlt: 102, sinaScale: 1200 },
+  month:   { name: "月线",    fq: "month", emKlt: 103, sinaScale: 7200 },
+  quarter: { name: "季线",    fq: null, sinaScale: null },   // 合成
+  m5:      { name: "5分钟",  mk: "m5",   emKlt: 5,   sinaScale: 5   },
+  m15:     { name: "15分钟", mk: "m15",  emKlt: 15,  sinaScale: 15  },
+  m30:     { name: "30分钟", mk: "m30",  emKlt: 30,  sinaScale: 30  },
+  m60:     { name: "60分钟", mk: "m60",  emKlt: 60,  sinaScale: 60  },
+  m120:    { name: "120分钟", mk: "m120", emKlt: 120, sinaScale: null }
 };
 function fmtMin(ts) {  // "202611301030" → "2026-11-30 10:30"
   return ts.slice(0, 4) + "-" + ts.slice(4, 6) + "-" + ts.slice(6, 8) + " " + ts.slice(8, 10) + ":" + ts.slice(10, 12);
@@ -537,6 +537,58 @@ async function loadEM(code, bars, period) {
   return { name: (d.data.name || code.full) + " · " + P.name,
     bars: d.data.klines.map(s => { const p = s.split(",");
       return { d: p[0], o: +p[1], c: +p[2], h: +p[3], l: +p[4], v: +p[5], tr: p[10] !== undefined && p[10] !== "" && p[10] !== "-" ? +p[10] : null }; }) };
+}
+
+/* ============ 新浪源（第三兜底）：jsonp_v2 变量赋值风格 ============ */
+// 新浪 jsonp_v2 返回 `var <name>=(...)`（全局变量赋值，不是函数回调），需轮询读取。
+// 坑：var 声明的全局属性不可 delete（会静默让 Promise 卡死），只能置 undefined，且读值要在清理之前。
+function jsonpVar(url, varName, timeoutMs) {
+  return new Promise((res, rej) => {
+    const s = document.createElement("script");
+    let done = false, poll = null;
+    const t = setTimeout(() => { finish(); rej(new Error("请求超时")); }, timeoutMs || 12000);
+    function finish() {
+      if (done) return; done = true;
+      clearTimeout(t); if (poll) clearInterval(poll);
+      window[varName] = undefined;            // 不能 delete
+      if (s.parentNode) s.parentNode.removeChild(s);
+    }
+    window[varName] = undefined;
+    poll = setInterval(() => {
+      const v = window[varName];
+      if (v !== undefined && v !== null) {
+        clearTimeout(t); if (poll) clearInterval(poll);
+        done = true;
+        window[varName] = undefined;          // 先读后清
+        if (s.parentNode) s.parentNode.removeChild(s);
+        res(v);
+      }
+    }, 25);
+    s.onerror = () => { finish(); rej(new Error("网络错误")); };
+    s.src = url;
+    document.head.appendChild(s);
+  });
+}
+async function loadSina(code, bars, period) {
+  const P = PERIODS[period];
+  if (period === "quarter") {                 // 季线：月线合成
+    const months = await loadSina(code, Math.ceil(bars / 3) + 8, "month");
+    const arr = aggQuarter(months.bars);
+    if (!arr.length) throw new Error("新浪季线合成为空");
+    return { name: months.name, bars: arr };
+  }
+  if (P.sinaScale == null) throw new Error("新浪无此周期");
+  const varName = "sinaq" + (Date.now() % 10000000) + Math.floor(Math.random() * 10000);
+  const url = "https://money.finance.sina.com.cn/quotes_service/api/jsonp_v2.php/var%20" + varName +
+    "=/CN_MarketData.getKLineData?symbol=" + code.full + "&scale=" + P.sinaScale +
+    "&ma=no&datalen=" + bars;
+  const d = await jsonpVar(url, varName, 12000);
+  if (!Array.isArray(d) || !d.length) throw new Error("新浪K线为空");
+  const arr = d.map(r => ({
+    d: (r.day && r.day.length > 10) ? r.day.slice(0, 16) : r.day,  // 分钟线 "YYYY-MM-DD HH:MM"
+    o: +r.open, c: +r.close, h: +r.high, l: +r.low, v: +r.volume, tr: null
+  }));
+  return { name: code.full + " · " + P.name + "（新浪·不复权）", bars: arr };
 }
 
 /* ================= 策略层：123法则 ================= */
@@ -2825,7 +2877,21 @@ async function doLoad() {
   try {
     const src = document.getElementById("srcSel").value;
     const period = document.getElementById("pSel").value;
-    const data = src === "em" ? await loadEM(code, bars, period) : await loadTX(code, bars, period);
+    const srcLabel = { tx: "腾讯", sina: "新浪", em: "东财" };
+    // 自动 failover：选中源优先，失败后依次尝试其它源，全失败才报错
+    const order = src === "em" ? ["em", "tx", "sina"] : (src === "sina" ? ["sina", "tx", "em"] : ["tx", "sina", "em"]);
+    let data = null, usedSrc = "", errs = [];
+    for (const s of order) {
+      try {
+        st.textContent = "加载中…（" + srcLabel[s] + "）";
+        data = s === "em" ? await loadEM(code, bars, period)
+             : s === "sina" ? await loadSina(code, bars, period)
+             : await loadTX(code, bars, period);
+        usedSrc = s;
+        break;
+      } catch (e) { errs.push(srcLabel[s] + ":" + e.message); }
+    }
+    if (!data) throw new Error("各数据源均失败(" + errs.join("；") + ")");
     K = data.bars;
     document.getElementById("stockName").textContent = data.name;
     const n = +document.getElementById("nSel").value;
@@ -2840,7 +2906,7 @@ async function doLoad() {
     view = { s: Math.max(0, K.length - 120), e: K.length + FUT };
     clampView();
     renderStratList(); renderSigList(); renderDetail(); renderAuxList();
-    st.textContent = "共 " + K.length + " 根K线 · 当前策略信号 " +
+    st.textContent = "共 " + K.length + " 根K线 · " + srcLabel[usedSrc] + "源 · 当前策略信号 " +
       curRes().setups.filter(s => s.status === "signal").length + " 个";
     resize();  // 数据就绪后强制按当前布局重绘一次
     draw();
