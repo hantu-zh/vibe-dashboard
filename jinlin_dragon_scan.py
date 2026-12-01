@@ -323,6 +323,9 @@ def main(workers=WORKERS, market='all'):
     fail = 0
     signals = []   # (date, rec_dict, need_profit bool)
     done = 0
+    # 换手率补拉熔断：东财 push2his 在 CI 出口 IP 上整体不可达，
+    # 首次失败后不再逐只重试（否则数百信号股 × 每次退避会拖垮 job）。
+    em_turnover_ok = [True]
 
     def work(st):
         return st, scan_one(st)
@@ -341,17 +344,19 @@ def main(workers=WORKERS, market='all'):
                 fail += 1
                 continue
             if res:
-                if need_turnover:
-                    # 腾讯 K 线无换手率：只给命中的信号股回东财补拉（每日个位数），
-                    # 失败则保留 None，CYQ 按不可判定处理，绝不编造换手率。
+                if need_turnover and em_turnover_ok[0]:
+                    # 腾讯 K 线无换手率：回东财补拉算 CYQ 精品分级。
+                    # 东财在 CI 整体不可达时首次即熔断，绝不编造换手率；
+                    # 熔断后全部信号归 watch（信号本身不丢，只是无 premium 分级）。
                     try:
-                        em_rows = fetch_kline_em(st['mkt'], st['code'], tries=3, timeout=10)
+                        em_rows = fetch_kline_em(st['mkt'], st['code'], tries=2, timeout=8)
                         em_map = {x[0]: x[6] for x in em_rows}
                         rows = [x[:6] + (em_map.get(x[0]),) for x in rows]
                         need_turnover = any(x[6] is None for x in rows)
                     except Exception as e:
-                        print('[jinlin] 换手率补拉失败 %s: %s' % (st['code'], str(e)[:80]),
-                              flush=True)
+                        em_turnover_ok[0] = False
+                        print('[jinlin] 换手率补拉失败 %s，已熔断后续补拉：%s'
+                              % (st['code'], str(e)[:80]), flush=True)
                 vma5 = sma([x[5] for x in rows], 5)
                 for x in res:
                     t = x['t']
