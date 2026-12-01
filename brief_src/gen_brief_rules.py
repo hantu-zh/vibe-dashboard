@@ -40,35 +40,31 @@ def etf_today_lines():
     dn_strong = (au is not None and ad is not None and au + ad > 0
                  and ad / (au + ad) >= 0.7)     # 七成以上下跌
 
-    flow_txt = f"全池净赎回{abs(nf)}亿" if nf < 0 else (f"全池净申购{nf}亿" if nf > 0 else "全池申赎基本持平")
-    lines = [f"再看当天这一笔,{flow_txt}。"]
-    if cu is not None and ct:
-        lines.append(f"核心池{cu}/{ct}只上涨。")
-    if au is not None and ad is not None:
-        lines.append(f"全池{au}只涨、{ad}只跌。")
+    # 精简版（语音 300s 硬上限）：3 句内讲清「当日增减 vs 涨跌」的背离，细节留在指标卡/页面
+    flow_txt = f"净赎回{abs(nf)}亿" if nf < 0 else (f"净申购{nf}亿" if nf > 0 else "申赎基本持平")
+    updown = f"{au}只涨、{ad}只跌" if (au is not None and ad is not None) else ""
+    head = f"再看当天这一笔,全池{flow_txt}" + (f",{updown}" if updown else "") + "。"
 
     verdict = None
     if nf < 0 and up_strong:
-        lines.append("价在涨、钱在撤,这是价涨钱撤,逢涨兑现,不是增量进场。")
+        second = "价在涨、钱在撤,这是价涨钱撤,逢涨兑现,不是增量进场。"
         verdict = "价涨钱撤"
     elif nf > 0 and dn_strong:
-        lines.append("价在跌、钱在进,这是跌里承接,和资金底的口径对上了。")
+        second = "价在跌、钱在进,这是跌里承接,和资金底口径对上了。"
         verdict = "跌里承接"
     elif nf < 0 and dn_strong:
-        lines.append("价跌钱也撤,杀跌和赎回同向,弱势还在延续。")
+        second = "价跌钱也撤,杀跌和赎回同向,弱势还在延续。"
     elif nf > 0 and up_strong:
-        lines.append("价涨钱也进,量价同向,但单日不构成趋势,别急着下结论。")
+        second = "价涨钱也进,量价同向,但单日不构成趋势。"
     else:
-        lines.append("涨跌和申赎方向不一致,单日信号弱,只做记录、不下判断。")
+        second = "涨跌和申赎方向不一致,单日信号弱,只做记录不下判断。"
 
-    if sh is not None:
-        lines.append(f"份额上当天净{'减' if sh < 0 else '增'}{abs(sh)}亿份,和净申赎方向{'一致' if (sh < 0) == (nf < 0) else '背离'}。")
+    tail = "当日增减只做状态识别,不是买卖信号。"
     if T.get("top_out") and nf < 0:
         o = T["top_out"][0]
         if o.get("flow_yi") is not None:
-            lines.append(f"流出最多的是{o['name']},单日{o['flow_yi']}亿,是主要拖累。")
-    lines.append("当日增减只做状态识别,不是买卖信号,要和20日那段一起看。")
-    return lines, verdict
+            tail = f"{o['name']}单日流出{abs(o['flow_yi'])}亿是主要拖累," + tail
+    return [head, second, tail], verdict
 
 
 # ---------- ETF 段 ----------
