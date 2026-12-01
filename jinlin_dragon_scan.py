@@ -53,8 +53,12 @@ def http_json(url, tries=4, timeout=15):
     raise RuntimeError('http fail %s: %s' % (url[:80], last))
 
 
-def fetch_stock_list():
-    """全A列表（沪深主板/创业板/科创板，已排除北交所），剔除ST/退市、市值过滤。"""
+def fetch_stock_list(market='all'):
+    """全A列表（沪深主板/创业板/科创板，已排除北交所），剔除ST/退市、市值过滤。
+
+    market: all=全A / sh=沪市(6开头,含科创板) / sz=深市(0/3开头,含创业板)。
+    分片扫描时按 mkt 过滤，两个 job 各扫一半，避开单次全市场扫描超时。
+    """
     stocks = []
     pn = 1
     while True:
@@ -79,6 +83,10 @@ def fetch_stock_list():
             if mcap > MCAP_MAX:
                 continue
             mkt = '1' if code.startswith('6') else '0'
+            if market == 'sh' and mkt != '1':
+                continue
+            if market == 'sz' and mkt != '0':
+                continue
             stocks.append({'code': code, 'name': name, 'mcap': mcap, 'mkt': mkt})
         if len(diff) < 100 or pn * 100 >= (d.get('total') or 0):
             break
@@ -260,12 +268,16 @@ def scan_one(stock):
     return out, rows, any(r[6] is None for r in rows)
 
 
-def main(workers=WORKERS):
+def main(workers=WORKERS, market='all'):
     t0 = time.time()
-    stocks = fetch_stock_list()
-    print('[jinlin] 候选池 %d 只（剔除ST/北交所/市值>150亿）' % len(stocks), flush=True)
-    if len(stocks) < 1000:
-        raise RuntimeError('候选池异常偏少，疑似数据源故障，拒绝产出')
+    stocks = fetch_stock_list(market)
+    print('[jinlin][%s] 候选池 %d 只（剔除ST/北交所/市值>150亿）'
+          % (market, len(stocks)), flush=True)
+    # 分片后单市场约 1700(沪)/2300(深) 只，阈值降到 800 仍能有效识别数据源故障
+    min_pool = 800 if market != 'all' else 1000
+    if len(stocks) < min_pool:
+        raise RuntimeError('候选池异常偏少(%d<%d)，疑似数据源故障，拒绝产出'
+                           % (len(stocks), min_pool))
 
     all_last_dates = []
     fail = 0
@@ -352,12 +364,59 @@ def main(workers=WORKERS):
                      'watch': [r for r in sigs if r['group'] == 'watch']})
 
     data = stamp({'days': days}, source='eastmoney', asof=asof)
+    out_path = OUT_JSON if market == 'all' else os.path.join(
+        HERE, 'jinlin_dragon_%s.json' % market)
+    with open(out_path, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    n_p = sum(len(d['premium']) for d in days)
+    n_w = sum(len(d['watch']) for d in days)
+    print('[jinlin][%s] 完成 asof=%s 精品%d 候选%d 用时%.0fs -> %s'
+          % (market, asof, n_p, n_w, time.time() - t0, out_path), flush=True)
+
+
+def merge_shards():
+    """合并沪/深两路分片为最终 jinlin_dragon.json。
+
+    两路各自算出 asof 与最近 WINDOW_DAYS 个交易日，这里按日期合并
+    premium/watch，再按 code 排序、取最近 WINDOW_DAYS 天，重新 stamp。
+    """
+    shards = []
+    for mk in ('sh', 'sz'):
+        p = os.path.join(HERE, 'jinlin_dragon_%s.json' % mk)
+        if not os.path.exists(p):
+            raise RuntimeError('缺少分片 %s，拒绝合并' % p)
+        with open(p, encoding='utf-8') as f:
+            shards.append(json.load(f))
+    asofs = [s.get('_meta', {}).get('asof') for s in shards]
+    valid_asofs = [a for a in asofs if a]
+    # 非交易日两路都是空分片(asof='')，此时取空串，不能让 max() 抛异常
+    asof = max(valid_asofs) if valid_asofs else ''
+    if len(set(a for a in asofs if a)) > 1:
+        print('[jinlin][merge] 警告：两路 asof 不一致 %s，取最新 %s'
+              % (asofs, asof), flush=True)
+
+    by_date = {}
+    for s in shards:
+        for day in s.get('days', []):
+            d = day['date']
+            bucket = by_date.setdefault(d, {'premium': [], 'watch': []})
+            bucket['premium'].extend(day.get('premium') or [])
+            bucket['watch'].extend(day.get('watch') or [])
+
+    days = []
+    for d in sorted(by_date, reverse=True)[:WINDOW_DAYS]:
+        b = by_date[d]
+        prem = sorted(b['premium'], key=lambda r: r.get('code', ''))
+        watch = sorted(b['watch'], key=lambda r: r.get('code', ''))
+        days.append({'date': d, 'premium': prem, 'watch': watch})
+
+    data = stamp({'days': days}, source='eastmoney', asof=asof)
     with open(OUT_JSON, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     n_p = sum(len(d['premium']) for d in days)
     n_w = sum(len(d['watch']) for d in days)
-    print('[jinlin] 完成 asof=%s 精品%d 候选%d 用时%.0fs -> %s'
-          % (asof, n_p, n_w, time.time() - t0, OUT_JSON), flush=True)
+    print('[jinlin][merge] 完成 asof=%s 天数%d 精品%d 候选%d -> %s'
+          % (asof, len(days), n_p, n_w, OUT_JSON), flush=True)
 
 
 if __name__ == '__main__':
@@ -365,6 +424,13 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--workers', type=int, default=WORKERS,
                     help='并发数（默认5；东财/腾讯批量抓取过高并发会被 WAF 限流）')
+    ap.add_argument('--market', choices=['all', 'sh', 'sz'], default='all',
+                    help='扫描市场：all=全A / sh=沪市 / sz=深市（分片并行用）')
+    ap.add_argument('--merge', action='store_true',
+                    help='合并 sh/sz 两路分片为 jinlin_dragon.json')
     args = ap.parse_args()
-    main(workers=max(1, min(args.workers, 8)))
+    if args.merge:
+        merge_shards()
+    else:
+        main(workers=max(1, min(args.workers, 8)), market=args.market)
 

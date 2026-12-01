@@ -3,6 +3,8 @@ name: 金鳞化龙 · 平台突破每日扫描
 # 每个 A股交易日收盘后全A扫描平台突破信号，保留最近 5 个交易日，写入 week 页。
 # 北京时间 17:35（UTC 09:35）：收盘后约 1.5 小时，东财日线已固化，避开结算延迟与队列高峰。
 # 非交易日（trading_day.py 返回 1）或数据无变化时跳过提交，不产生空提交。
+# 沪深两路 matrix 并行扫描（各约 2000 只），经 artifact 汇总后合并，避免单次全市场
+# 扫描逼近 job 的 40 分钟超时红线。
 on:
   schedule:
     - cron: '35 9 * * 1-5'
@@ -17,8 +19,13 @@ concurrency:
 
 jobs:
   scan:
+    name: 扫描-${{ matrix.market }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        market: [sh, sz]
     steps:
       - name: 检出仓库
         uses: actions/checkout@v4
@@ -32,14 +39,68 @@ jobs:
           python-version: '3.11'
 
       - name: 交易日闸门
-        run: python trading_day.py || { echo "非交易日，跳过"; exit 0; }
+        id: gate
+        run: |
+          if python trading_day.py; then
+            echo "trade=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "非交易日，跳过扫描"
+            echo "trade=0" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: 全A平台突破扫描
+      - name: 分片扫描 ${{ matrix.market }} 市场
+        if: steps.gate.outputs.trade == '1'
         # 并发固定 5：K线走腾讯双域名；12 并发曾导致 3738/4057 拉取失败被 guard 拒绝产出
-        run: python jinlin_dragon_scan.py --workers 5
+        run: python jinlin_dragon_scan.py --market ${{ matrix.market }} --workers 5
+
+      - name: 非交易日写入空分片
+        if: steps.gate.outputs.trade != '1'
+        run: |
+          python - ${{ matrix.market }} <<'PY'
+          import json, sys, datetime
+          mk = sys.argv[1]
+          data = {'days': [], '_meta': {
+              'generated_at': datetime.datetime.now(
+                  datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y-%m-%d %H:%M:%S'),
+              'source': 'eastmoney', 'asof': ''}}
+          with open('jinlin_dragon_%s.json' % mk, 'w', encoding='utf-8', newline='\n') as f:
+              json.dump(data, f, ensure_ascii=False, indent=1)
+          PY
+
+      - name: 上传分片
+        uses: actions/upload-artifact@v4
+        with:
+          name: jinlin-${{ matrix.market }}
+          path: jinlin_dragon_${{ matrix.market }}.json
+          if-no-files-found: error
+
+  merge:
+    name: 合并并推送
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 下载沪深分片
+        uses: actions/download-artifact@v4
+        with:
+          pattern: jinlin-*
+          merge-multiple: true
+
+      - name: 合并分片
+        run: python jinlin_dragon_scan.py --merge
 
       - name: 提交并推送（fetch + reset --mixed，避免覆盖并发改动）
-        if: always()
         run: |
           git config user.email "bot@workbuddy.local"
           git config user.name "workbuddy-bot"
