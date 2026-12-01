@@ -61,6 +61,11 @@
   .grpHead:hover { background: #141d31; }
   .grpHead .gck { flex: none; }
   .grpHead .arrow { margin-left: auto; color: #5b6880; font-size: 10px; transition: transform .15s; }
+  .grpHead .fbtn { flex: none; margin-left: 4px; padding: 0 7px; border-radius: 9px; font-size: 10px;
+    font-weight: bold; line-height: 17px; cursor: pointer; border: 1px solid #39445c;
+    background: #1a2338; color: #6b7890; }
+  .grpHead .fbtn.on { border-color: #ffd75f; background: rgba(255,215,95,.16); color: #ffd75f; }
+  .grpHead .fbtn:hover { filter: brightness(1.25); }
   .grp.closed .arrow { transform: rotate(-90deg); }
   .grp.closed .grpBody { display: none; }
   .grpBody { padding: 2px 0 6px; }
@@ -255,7 +260,7 @@
         </div>
       </div>
       <div class="grp" id="g123">
-        <div class="grpHead"><input type="checkbox" class="gck" checked><span>123法则 · 趋势反转</span><span class="arrow">▼</span></div>
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>123法则 · 趋势反转</span><button type="button" class="fbtn on" data-sid="s123" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
         <div class="grpBody">
           <label class="optRow"><input type="checkbox" id="ckBull" checked>
             <span class="dot" style="background:#ff3b3b"></span>由空转多（做多信号）</label>
@@ -266,7 +271,7 @@
         </div>
       </div>
       <div class="grp closed" id="gbox">
-        <div class="grpHead"><input type="checkbox" class="gck" checked><span>MACD衰竭箱体</span><span class="arrow">▼</span></div>
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>MACD衰竭箱体</span><button type="button" class="fbtn on" data-sid="s2box" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
         <div class="grpBody">
           <label class="optRow"><input type="checkbox" id="ckTopBox" checked>
             <span class="dot" style="background:#ff9552"></span>顶部衰竭箱体（卖出信号）</label>
@@ -275,7 +280,7 @@
         </div>
       </div>
       <div class="grp closed" id="gtri">
-        <div class="grpHead"><input type="checkbox" class="gck" checked><span>三推衰竭</span><span class="arrow">▼</span></div>
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>三推衰竭</span><button type="button" class="fbtn on" data-sid="s3tri" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
         <div class="grpBody">
           <label class="optRow"><input type="checkbox" id="ckTripleBull" checked>
             <span class="dot" style="background:#ff3b3b"></span>三推下推衰竭买点</label>
@@ -284,7 +289,7 @@
         </div>
       </div>
       <div class="grp closed" id="gchan">
-        <div class="grpHead"><input type="checkbox" class="gck" checked><span>通道式回调</span><span class="arrow">▼</span></div>
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>通道式回调</span><button type="button" class="fbtn on" data-sid="s4chan" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
         <div class="grpBody">
           <label class="optRow"><input type="checkbox" id="ckChanBull" checked>
             <span class="dot" style="background:#ff3b3b"></span>回调买点（左/右侧）</label>
@@ -293,7 +298,7 @@
         </div>
       </div>
       <div class="grp closed" id="gbdiv">
-        <div class="grpHead"><input type="checkbox" class="gck" checked><span>背驰式回调</span><span class="arrow">▼</span></div>
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>背驰式回调</span><button type="button" class="fbtn on" data-sid="s5bdiv" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
         <div class="grpBody">
           <label class="optRow"><input type="checkbox" id="ckBdivBull" checked>
             <span class="dot" style="background:#ff3b3b"></span>盘整背驰买点</label>
@@ -302,7 +307,7 @@
         </div>
       </div>
       <div class="grp closed" id="gcls">
-        <div class="grpHead"><input type="checkbox" class="gck" checked><span>经典箱体突破（N日高低点）</span><span class="arrow">▼</span></div>
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>经典箱体突破（N日高低点）</span><button type="button" class="fbtn on" data-sid="s6cbox" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
         <div class="grpBody">
           <label class="optRow"><input type="checkbox" id="ckClsUp" checked>
             <span class="dot" style="background:#ff3b3b"></span>升破上沿（买入信号）</label>
@@ -426,7 +431,7 @@
 
     <div class="mkSec"><div class="mkTit">五、未来方向线（主图右侧淡虚线）</div>
       <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
-      <tr><td class="mkSym"><span style="color:#ffd75f">┄?</span> 半透明虚线</td><td>未来方向线（待确认）</td><td class="mkTrg">对<b>还在进行中（未确认）</b>的形态，把关键价位（箱顶/箱底、前高/前低、推损、背损、通道轨）用淡虚线向右延伸到最新K线，末端标「?」。像未来信号——<b>方向可能、随时纠错、不要求准</b>；新K线进来自动重算，形态确认成买卖点或失效即消失；<b>不进回测统计</b>。</td></tr>
+      <tr><td class="mkSym"><span style="color:#ffd75f">┄?</span> 半透明虚线</td><td>未来方向线（待确认）</td><td class="mkTrg">对<b>还在进行中（未确认）</b>的形态，把关键价位（箱顶/箱底、前高/前低、推损、背损、通道轨）用淡虚线向右延伸到最新K线，末端标「?」。像未来信号——<b>方向可能、随时纠错、不要求准</b>；新K线进来自动重算，形态确认成买卖点或失效即消失；<b>不进回测统计</b>。每个策略开关行右侧的「未来?」按钮可单独开/关该策略方向线。</td></tr>
       </table></div>
 
     <div class="mkNote" style="margin-top:4px;border-top:1px solid #1c2740;padding-top:8px">
@@ -1332,6 +1337,8 @@ function drawFutureGuides() {
   };
 
   for (const def of STRATS) {
+    const fb = document.querySelector('.fbtn[data-sid="' + def.id + '"]');
+    if (fb && !fb.classList.contains("on")) continue;   // 该策略未来方向按钮关闭
     const sets = (RESULTS[def.id] || { setups: [] }).setups;
     // active：全部画（数量少，且不因年龄丢弃；越界自动裁剪）
     const actives = sets.filter(st => st.status === "active" && def.filter(st));
@@ -2134,6 +2141,14 @@ document.querySelectorAll(".grp").forEach(grp => {
     grp.classList.toggle("closed");
   });
   sync();
+});
+// 每个策略的「未来?」独立按钮：toggle 该策略未来方向线，不触发分组折叠
+document.querySelectorAll(".grpHead .fbtn").forEach(b => {
+  b.addEventListener("click", e => {
+    e.stopPropagation(); e.preventDefault();
+    b.classList.toggle("on");
+    draw();
+  });
 });
 
 /* ================= 列表：策略(1级) + 信号(2级) + 详情 ================= */
