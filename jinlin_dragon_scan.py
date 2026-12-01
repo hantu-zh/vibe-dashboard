@@ -34,6 +34,10 @@ MCAP_MAX = 150e8     # 流通市值上限（回测验证：排除大盘蓝筹的
 WORKERS = 5          # 并发降到 5：12 并发批量拉东财会被 WAF 限流（实测 3738/4057 失败）
 
 KLINE_BEG = '20221101'
+# 东财 clist 候选池多域名：push2 主域名间歇性 502（两路并行时命中率翻倍），
+# 按序轮换 + 失败切换，避免整批候选池因单点故障崩溃。
+CLIST_HOSTS = ['push2.eastmoney.com', '48.push2.eastmoney.com',
+               '92.push2.eastmoney.com', 'push2delay.eastmoney.com']
 REQ_HEADERS = {'User-Agent': 'Mozilla/5.0', 'Referer': 'https://quote.eastmoney.com/'}
 CTX = ssl.create_default_context()
 CTX.check_hostname = False
@@ -62,10 +66,20 @@ def fetch_stock_list(market='all'):
     stocks = []
     pn = 1
     while True:
-        url = ('https://push2.eastmoney.com/api/qt/clist/get?pn=%d&pz=100&po=1&np=1'
-               '&fltt=2&invt=2&fid=f3&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23'
-               '&fields=f12,f14,f21' % pn)
-        j = http_json(url)
+        path = ('/api/qt/clist/get?pn=%d&pz=100&po=1&np=1'
+                '&fltt=2&invt=2&fid=f3&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23'
+                '&fields=f12,f14,f21' % pn)
+        j = None
+        # 主域名 502 时轮换到数字子域；每个域名只试 1 次，快速失败切换
+        for k in range(len(CLIST_HOSTS)):
+            host = CLIST_HOSTS[(pn + k - 1) % len(CLIST_HOSTS)]
+            try:
+                j = http_json('https://' + host + path, tries=1, timeout=12)
+                break
+            except Exception:
+                continue
+        if j is None:
+            raise RuntimeError('候选池第 %d 页所有域名均失败，拒绝产出不完整候选池' % pn)
         d = j.get('data') or {}
         diff = d.get('diff') or []
         if not diff:
