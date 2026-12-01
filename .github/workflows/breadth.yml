@@ -100,6 +100,8 @@ jobs:
       - name: 目标交易日决策（显式回填 / 凌晨自动回填 / 常规闸门）
         id: gate
         shell: bash
+        env:
+          BREADTH_EVENT: ${{ github.event_name }}
         run: |
           python - <<'PY'
           import os, subprocess, sys
@@ -145,17 +147,29 @@ jobs:
               print('mode=predawn：写入时刻 %02d:%02d 在竞价前，自动回填上一交易日 %s'
                     % (now.hour, now.minute, pt.isoformat()))
           else:
-              r = subprocess.run([sys.executable, 'trading_day.py'])
-              if r.returncode == 0:
-                  with open(envf, 'a') as f:
-                      f.write('BREADTH_MODE=normal\n')
-                  with open(out, 'a') as f:
-                      f.write('run=true\nmode=normal\n')
-                  print('mode=normal：交易日，按上海今日继续生成')
-              else:
+              # 2026-12-01 补强：schedule 延迟落在 9:15–15:00 盘中窗口时（实测
+              # 兜底 run 曾延迟 14.5h 拖到次日 12:13），数据必为盘中状态
+              # （status=intraday），注定被收盘守卫拒绝 → 提前绿叉跳过，
+              # 不再浪费 job、不再出"守卫正确但红叉"的噪音。
+              # 收盘守卫原样保留为兜底（15:00 边界竞态仍由守卫拦截）。
+              if os.environ.get('BREADTH_EVENT', '') == 'schedule' and hm < 15 * 60:
                   with open(out, 'a') as f:
                       f.write('run=false\nmode=skip\n')
-                  print('⏭ 非交易日（周末/节假日）跳过：不写空快照、不覆盖上一交易日')
+                  print('⏭ 盘中触发（schedule 延迟落地，写入时刻 %02d:%02d 在 9:15–15:00 窗口）：'
+                        '盘中数据注定被收盘守卫拒绝，本轮绿叉跳过；16:25 主跑 / 21:40 兜底正常入库'
+                        % (now.hour, now.minute))
+              else:
+                  r = subprocess.run([sys.executable, 'trading_day.py'])
+                  if r.returncode == 0:
+                      with open(envf, 'a') as f:
+                          f.write('BREADTH_MODE=normal\n')
+                      with open(out, 'a') as f:
+                          f.write('run=true\nmode=normal\n')
+                      print('mode=normal：交易日，按上海今日继续生成')
+                  else:
+                      with open(out, 'a') as f:
+                          f.write('run=false\nmode=skip\n')
+                      print('⏭ 非交易日（周末/节假日）跳过：不写空快照、不覆盖上一交易日')
           PY
 
       - name: 若目标交易日已有有效快照则跳过（避免同日重复覆盖 / 兜底 run 红叉）
