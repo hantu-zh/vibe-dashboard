@@ -206,7 +206,7 @@
       <span style="color:#35e0ff">地→放=地量转放</span>
       <span style="color:#ff5b5b">爆量=爆量滞涨</span>
       <span style="color:#ffb84d">▲换启=换手启动</span>
-      <span style="color:#b48cff">吸/派=OBV吸筹/派发</span><span style="color:#ffd75f">┄? 未来方向线(待确认)</span></div>
+      <span style="color:#b48cff">吸/派=OBV吸筹/派发</span><span style="color:#ffd75f">┄? 未来方向线(待确认)</span><span style="color:#ff5b5b">▲量金叉(细5/10·粗5/60)</span><span style="color:#00e08a">▼量死叉</span><span style="color:#ffd75f">━量比带(MA5/MA60)</span><span style="color:#ff9552">背?=量价背离</span></div>
     </div>
     <div id="tooltip"></div>
     <button class="btn mBtn" id="mLeft">☰ 策略/信号</button>
@@ -220,6 +220,19 @@
         <div class="grpBody">
           <label class="optRow"><input type="checkbox" id="ckFuture" checked>
             <span class="dot" style="background:#ffd75f"></span>显示进行中形态的方向参考线（“?”= 待确认，不进回测）</label>
+        </div>
+      </div>
+      <div class="grp" id="gvolx">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>成交量金叉/死叉（5/10 · 5/60）</span><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckVolCross" checked>
+            <span class="dot" style="background:#ff5b5b"></span>▲金叉 / ▼死叉标记（细=5/10 · 粗=5/60）</label>
+          <label class="optRow"><input type="checkbox" id="ckVolBand" checked>
+            <span class="dot" style="background:#ffd75f"></span>量比带宽（MA5/MA60 连续线）</label>
+          <label class="optRow"><input type="checkbox" id="ckVolDry" checked>
+            <span class="dot" style="background:#ffd75f"></span>地量后首金叉加粗（前5均量 &lt; 前60均量×0.7）</label>
+          <label class="optRow"><input type="checkbox" id="ckVolDivX" checked>
+            <span class="dot" style="background:#ff9552"></span>量价背离预警（只标记，不进分级）</label>
         </div>
       </div>
       <div class="grp" id="g123">
@@ -939,6 +952,83 @@ function volumeScore(i, bull) {
   return { score: d.filter(x => x.ok).length, total: 4, d };
 }
 
+/* ================= 成交量均线交叉层：金叉/死叉 + 量比带宽 + 地量首金叉 + 量价背离 ================= */
+function calcVolX(k, macd) {
+  const n = k.length;
+  const ma = p => {
+    const a = new Array(n).fill(null);
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      s += k[i].v;
+      if (i >= p) s -= k[i - p].v;
+      a[i] = i >= p - 1 ? s / p : null;
+    }
+    return a;
+  };
+  const ma5 = ma(5), ma10 = ma(10), ma60 = ma(60);
+  const crosses = [];
+  for (const [pair, short, long] of [["5/10", ma5, ma10], ["5/60", ma5, ma60]]) {
+    for (let i = 1; i < n; i++) {
+      if (short[i] == null || long[i] == null || short[i-1] == null || long[i-1] == null) continue;
+      let type = null;
+      if (short[i-1] <= long[i-1] && short[i] > long[i]) type = "gold";
+      else if (short[i-1] >= long[i-1] && short[i] < long[i]) type = "dead";
+      if (!type) continue;
+      const dup = crosses.some(c => c.pair === pair && c.type === type && i - c.i <= 10);
+      if (dup) continue;                       // 同类10根内去重
+      let dry = false;
+      if (type === "gold" && i >= 60) {
+        let s5 = 0, s60 = 0;
+        for (let j = i - 5; j < i; j++) s5 += k[j].v;
+        for (let j = i - 60; j < i; j++) s60 += k[j].v;
+        dry = (s5 / 5) < (s60 / 60) * 0.7;     // 用户确认默认：地量阈值0.7
+      }
+      crosses.push({ i, pair, type, dry, above: macd ? macd.dif[i] > 0 : false });
+    }
+  }
+  crosses.sort((a, b) => a.i - b.i);
+  // 量价背离预警：相邻价格枢轴，价创新高但MA5量峰走低 / 价创新低但MA5量峰走高（只标记，不进分级）
+  const divs = [];
+  const pv = findPivots(k, 2);
+  const hp = pv.filter(p => p.t === "H"), lp = pv.filter(p => p.t === "L");
+  const lastD = {};
+  const okD = (kind, i) => { const l = lastD[kind]; return l === undefined || i - l >= 15; };
+  for (let x = 1; x < hp.length; x++) {
+    const a = hp[x-1], b = hp[x];
+    if (b.i - a.i > 80 || b.p / a.p < 1.03 || !okD("top", b.i)) continue;
+    if (ma5[b.i] != null && ma5[a.i] != null && ma5[b.i] < ma5[a.i] * 0.9) {
+      divs.push({ i: b.i, type: "top" }); lastD.top = b.i;
+    }
+  }
+  for (let x = 1; x < lp.length; x++) {
+    const a = lp[x-1], b = lp[x];
+    if (b.i - a.i > 80 || a.p / b.p < 1.03 || !okD("bot", b.i)) continue;
+    if (ma5[b.i] != null && ma5[a.i] != null && ma5[b.i] > ma5[a.i] * 1.1) {
+      divs.push({ i: b.i, type: "bot" }); lastD.bot = b.i;
+    }
+  }
+  return { ma5, ma10, ma60, crosses, divs };
+}
+// 信号根 i 之前（含 i）最近20根内的量交叉，严格 PIT；dir>0 买、<0 卖
+function volCrossState(i, dir) {
+  if (!VOLX) return null;
+  let c = null;
+  for (const x of VOLX.crosses) {
+    if (x.i > i) break;
+    if (i - x.i <= 20) c = x;
+  }
+  if (!c) return null;
+  const tailwind = dir > 0 ? c.above : !c.above;
+  const zone = c.above ? "水上" : "水下";
+  let note;
+  if (c.type === "gold" && tailwind) note = zone + "量金叉·确认";
+  else if (c.type === "gold") note = zone + "量金叉·逆势不升级";
+  else if (tailwind) note = zone + "量死叉·不降级";
+  else note = zone + "量死叉·降级";
+  if (c.dry && c.type === "gold") note += "·地量首金";
+  return { type: c.type, pair: c.pair, dry: c.dry, above: c.above, tailwind, note };
+}
+
 /* ================= 策略注册表（未来N个策略往这里加） ================= */
 const STRATS = [
   { id: "s123", name: "123法则 · 趋势反转", tag: "多空双向",
@@ -986,6 +1076,7 @@ let MACD_DATA = null; // MACD指标缓存
 let MACD_AN = null;   // MACD标注（金叉死叉/背离）缓存
 let AUX = null;       // 量能辅助指标（vr/cci/obv/obvMa/hasTR）
 let AUX_SIG = [];     // 独立量能信号
+let VOLX = null;      // 成交量均线交叉层（ma5/10/60 · 金叉死叉 · 量比带宽 · 量价背离）
 let view = { s: 0, e: 0 };   // 可见区间 [start, end)，浮点
 let drag = null;
 let mouse = { x: -1, y: -1, in: false };
@@ -1124,6 +1215,66 @@ function drawFutureGuides() {
   }
   ctx.restore(); ctx.setLineDash([]); ctx.globalAlpha = 1;
 }
+// ===== 成交量交叉标记：金叉/死叉 + 量比带宽 + 地量首金叉 + 量价背离 =====
+function drawVolX(r, a0, b0, vmax) {
+  if (!VOLX || !vmax) return;
+  const vp = r.panes.find(p => p.id === "vol");
+  if (!vp) return;
+  const H = vp.h - 6;
+  const yBar = i => vp.top + vp.h - (K[i].v / vmax * H);
+  ctx.save();
+  // 量比带宽 MA5/MA60 连续线（0.5~2.5 映射到副图高度，虚线=1.0基准）
+  if (ck("ckVolBand")) {
+    const yOf = ratio => vp.top + vp.h - Math.max(0, Math.min(1, (ratio - 0.5) / 2)) * H;
+    ctx.strokeStyle = "#39445c"; ctx.lineWidth = 0.5; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(r.padL, yOf(1)); ctx.lineTo(r.W - r.padR, yOf(1)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "#ffd75f"; ctx.lineWidth = 1; ctx.globalAlpha = 0.8;
+    ctx.beginPath();
+    let started = false;
+    for (let i = a0; i <= b0; i++) {
+      if (!VOLX.ma60[i]) { started = false; continue; }
+      const X = xOf(i), Y = yOf(VOLX.ma5[i] / VOLX.ma60[i]);
+      if (!started) { ctx.moveTo(X, Y); started = true; } else ctx.lineTo(X, Y);
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // 金叉/死叉标记
+  if (ck("ckVolCross")) {
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    for (const c of VOLX.crosses) {
+      if (c.i < a0 || c.i > b0) continue;
+      const X = xOf(c.i);
+      const Y = Math.max(vp.top + 9, yBar(c.i) - 1);
+      const strong = c.pair === "5/60";
+      const col = c.type === "gold" ? "#ff5b5b" : "#00e08a";
+      ctx.fillStyle = col; ctx.globalAlpha = strong ? 0.95 : 0.6;
+      ctx.font = (strong ? "bold 11px " : "9px ") + "Consolas";
+      ctx.fillText(c.type === "gold" ? "▲" : "▼", X, Y);
+      ctx.globalAlpha = 1;
+      if (strong) {                            // MACD 水上/水下标签，仅粗标记带
+        ctx.fillStyle = c.above ? "#ff9a9a" : "#7fd9b8";
+        ctx.font = "9px Microsoft YaHei";
+        ctx.fillText(c.above ? "上" : "下", X + 8, Y);
+      }
+      if (c.dry && c.type === "gold" && ck("ckVolDry")) {
+        ctx.strokeStyle = "#ffd75f"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(X, Y - 4, strong ? 7 : 5, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  }
+  // 量价背离预警（只标记）
+  if (ck("ckVolDivX")) {
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.font = "bold 9px Microsoft YaHei";
+    for (const d of VOLX.divs) {
+      if (d.i < a0 || d.i > b0) continue;
+      const Y = Math.max(vp.top + 10, yBar(d.i) - 15);
+      ctx.fillStyle = d.type === "top" ? "#ff9552" : "#2fd69a";
+      ctx.fillText("背?", xOf(d.i), Y);
+    }
+  }
+  ctx.restore();
+}
 function draw() {
   const r = chartRect();
   ctx.clearRect(0, 0, r.W, r.H);
@@ -1182,6 +1333,7 @@ function draw() {
       ctx.textAlign = "left";
     }
   }
+  drawVolX(r, a0, b0, vmax);   // 成交量交叉/带宽/背离标记
   // ===== 策略叠加 =====
   for (const st of activeSetups()) {
     const bull = st.type === "bull";
@@ -1709,6 +1861,13 @@ function showTip(i, x, y) {
       "<br><span style='color:#7ee3ff'>CCI " + (c === null ? "—" : c.toFixed(0)) +
       "</span> · <span style='color:" + (o3 > 0 ? "#ff5b5b" : "#27c993") + "'>OBV " + (o3 > 0 ? "↑流入" : "↓流出") + "</span>";
   }
+  if (VOLX) {
+    const r560 = VOLX.ma60[i] > 0 ? VOLX.ma5[i] / VOLX.ma60[i] : null;
+    const vc = VOLX.crosses.filter(x => x.i === i).slice(-1)[0];
+    extra += "<br><span style='color:#ffd75f'>量比带(5/60) " + (r560 === null ? "—" : r560.toFixed(2)) + "</span>" +
+      (vc ? " · <span style='color:" + (vc.type === "gold" ? "#ff5b5b" : "#00e08a") + "'>" +
+        vc.pair + (vc.type === "gold" ? "金叉" : "死叉") + "</span>" : "");
+  }
   tip.innerHTML = "<b style='color:#ffd75f'>" + b.d + "</b><br>" +
     "开 " + b.o.toFixed(2) + "&nbsp; 高 " + b.h.toFixed(2) + "<br>" +
     "低 " + b.l.toFixed(2) + "&nbsp; 收 <span style='color:" + (pct >= 0 ? "#ff5b5b" : "#27c993") + "'>" +
@@ -1933,8 +2092,10 @@ function scoreBlock(s) {
   const bull = s.kind === "box" ? s.dir === "bot" : s.type === "bull";
   const sc = volumeScore(s.end, bull);
   if (!sc) return "";
+  const vxs = volCrossState(s.end, bull ? 1 : -1);
   return "<br><span style='color:#ffd75f'>量能四维 " + sc.score + "/" + sc.total + "</span>：" +
-    sc.d.map(x => "<span style='color:" + (x.ok ? "#7fe0a0" : "#6b7688") + "'>" + (x.ok ? "✓" : "✗") + x.n + "(" + x.val + ")</span>").join(" ");
+    sc.d.map(x => "<span style='color:" + (x.ok ? "#7fe0a0" : "#6b7688") + "'>" + (x.ok ? "✓" : "✗") + x.n + "(" + x.val + ")</span>").join(" ") +
+    (vxs ? "<br><span style='color:#ff9552'>量交叉</span>：" + vxs.note : "");
 }
 function renderDetail() {
   const box = document.getElementById("detail");
@@ -2170,8 +2331,18 @@ function proGrade(s, k, cfg) {
   let vSum = 0; for (let j = i-20; j < i; j++) vSum += k[j].v;
   const vAvg = vSum / 20;
   const volMul = vAvg > 0 ? k[i].v / vAvg : 0;
-  let pass = (bufferPct >= cfg.buffer ? 1 : 0) + (volMul >= cfg.volMul ? 1 : 0) + (timeOK ? 1 : 0);
-  return { dir, H, base, price, bufferPct, volMul, timeOK, pass,
+  // 量能确认项：成交量交叉 + MACD水上水下（替换原1.5倍均量项，不叠加；PIT只用到信号根）
+  const vx = volCrossState(i, dir);
+  let volTerm = 0, volXNote = "无交叉·量比" + volMul.toFixed(1);
+  if (vx) {
+    volTerm = (vx.type === "gold" && vx.tailwind) || (vx.type === "dead" && vx.tailwind) ? 1 : 0;
+    volXNote = vx.note;
+    if (vx.dry && vx.type === "gold") volTerm = 1;   // 地量后首金叉强化
+  } else if (volMul >= cfg.volMul) {
+    volTerm = 1; volXNote = "无交叉·量比" + volMul.toFixed(1) + "达标";
+  }
+  let pass = (bufferPct >= cfg.buffer ? 1 : 0) + volTerm + (timeOK ? 1 : 0);
+  return { dir, H, base, price, bufferPct, volMul, timeOK, pass, volXNote,
     grade: pass >= 3 ? "强" : (pass === 2 ? "中" : "弱"), confirmIdx: cn };
 }
 // 网上方法论补强：A股涨跌停幅度（科创/创业20%、北交所30%，其余10%，简化不含ST5%）
@@ -2320,7 +2491,7 @@ function proTrades(k, results, cfg) {
       out.push({ name: nm + (g.dir > 0 ? "·买" : "·卖"), d: k[i].d, end: i, grade: g.grade,
         dir: g.dir, eIdx, hitIdx, entry, exit, shares, fee, slipCost, pnl, ret: pnl / cfg.equity * 100,
         regime: proRegime(k, i), amount, why: reason, blackSwan: bs,
-        buf: g.bufferPct*100, vol: g.volMul, blocked });
+        buf: g.bufferPct*100, vol: g.volMul, vx: g.volXNote || "", blocked });
     }
   }
   out.sort((a,b) => a.end - b.end);
@@ -2400,8 +2571,8 @@ function proExportCSV() {
   if (cboxDef2) RESULTS.s6cbox = cboxDef2.run(K);
   const tr = proTrades(K, RESULTS, cfg);
   if (!tr.length) { alert("当前参数下无可导出的信号"); return; }
-  const head = ["信号日期","信号类型","过滤等级","方向","缓冲%","量能倍数","入场价","出场价","股数","盈亏元","收益率%","手续费","滑点成本","市场环境","出场原因","跳空警示","撮合状态"];
-  const rows = tr.map(t => [t.d, t.name, t.grade, t.dir>0?"买":"卖", t.buf.toFixed(2), t.vol.toFixed(2),
+  const head = ["信号日期","信号类型","过滤等级","方向","缓冲%","量能倍数","量交叉/MACD","入场价","出场价","股数","盈亏元","收益率%","手续费","滑点成本","市场环境","出场原因","跳空警示","撮合状态"];
+  const rows = tr.map(t => [t.d, t.name, t.grade, t.dir>0?"买":"卖", t.buf.toFixed(2), t.vol.toFixed(2), t.vx || "",
     t.entry.toFixed(2), t.exit.toFixed(2), t.shares, t.pnl.toFixed(2), t.ret.toFixed(2),
     t.fee.toFixed(2), t.slipCost.toFixed(2), t.regime, t.why, t.blackSwan?"是":"否", t.blocked?"拒单(一字板)":"成交"]);
   const csv = "\ufeff" + [head].concat(rows).map(r => r.map(x => "\"" + String(x).replace(/"/g, "\"\"") + "\"").join(",")).join("\r\n");
@@ -2580,6 +2751,7 @@ async function doLoad() {
     const n = +document.getElementById("nSel").value;
     MACD_DATA = calcMACD(K);
     MACD_AN = detectMACDAnnot(K);
+    VOLX = calcVolX(K, MACD_DATA);
     AUX = calcAux(K);
     AUX_SIG = detectAuxSignals(K, AUX);
     RESULTS = {};
