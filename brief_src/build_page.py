@@ -2,12 +2,11 @@
 # -*- coding: utf-8 -*-
 """读 brief.json + timeline.json，渲染单页网页 index.html
 
-v3 版式（2026-12-01 第二轮评审落地）：
-  1. 今日结论卡：分类彩色标签 + 关键判断词高亮（橙黄底）
-  2. 四证状态列升级：绿底 ✓ 支持 / 橙底 ⏳ 待补 徽章
-  3. 「外围速览」改名「市场速览」，沪深300（国内核心）排首位消歧
-  4. 数据卡层级：主数值加大、辅助说明做灰做小
-  5. 免责声明加背景框
+v4 版式（2026-12-01 第三轮评审落地）：
+  1. 播放条升级：按句时长比例的"波形"进度条（点波形跳播、当前句高亮）
+  2. 播放器可收起：▾ 收成右下角悬浮球（播放不中断），▴ 展开
+  3. 名词解释：正文术语虚线下划线，悬停/点按弹出通俗解释（GLOSS 术语表，仅显示层）
+  （v3：结论卡彩色标签/判断词高亮、四证徽章、市场速览消歧、数据卡层级、免责背景框）
   （v2：结论卡/四证表/锚点/播此段/进度条/数字加粗/免责加大）
 """
 import json
@@ -65,6 +64,43 @@ KW_RE = re.compile(r"(不是买点|还差三周|只讲位置不预测|别急着�
 
 def hl_kw(t):
     return KW_RE.sub(r'<em class="kw">\1</em>', t)
+
+
+# 名词解释术语表（仅显示层）：正文命中词加虚线下划线，悬停/点按弹出通俗解释。
+# 词条只收正文真实出现的词；"bp"刻意不收——它总在加粗数字里，包 span 会破坏数字加粗。
+GLOSS = [
+    ("资金底", "简报的资金信号灯：ETF 处在阶段低位、同时出现资金净流入迹象时点亮。只标状态，不是买点。"),
+    ("净申购", "申购金额减赎回金额。为正＝净流入（钱进来），为负＝净流出（钱离开）。"),
+    ("双确认", "融资余额周环比与指数周环比在同一周一起向下，记一次双确认；连续走满 4 周才触发否决纪律。"),
+    ("融资", "两融中的融资余额：借钱买股票的资金量，代表杠杆资金的风险偏好。"),
+    ("中枢", "缠论概念：股价反复成交形成的密集成本区间。价格在中枢上沿偏强、下沿偏弱。"),
+    ("存量托底", "国家队持有 ETF 的存量规模，衡量托底资金的厚度，逐日变化较慢。"),
+    ("国家队", "对中央汇金等官方资金的俗称，行情走弱时买入 ETF 托底。"),
+    ("否决", "双确认纪律走满后触发的风控状态：按规则切入防御档，不预测涨跌。"),
+    ("共振", "海外波动与国内趋势同向加强的状态，共振抬升时波动会互相放大。"),
+    ("连板", "个股连续涨停的天数，如 3 连板＝连收 3 个涨停。越多说明短线情绪越热。"),
+    ("防御档", "风控档位之一：触发否决纪律后，仓位策略切到防守（降仓、少动）。"),
+    ("分位", "当前数值在历史区间里的百分位置，「中枢高分位」即处于历史偏高位置。"),
+    ("宽基", "覆盖全行业的宽口径指数基金，如沪深300、科创50；与行业主题基金相对。"),
+]
+GLOSS_JSON = json.dumps([{"t": t, "d": d} for t, d in GLOSS], ensure_ascii=False)
+_GLOSS_ORDER = sorted(range(len(GLOSS)), key=lambda i: -len(GLOSS[i][0]))
+
+
+def wrap_terms(t):
+    """术语替换成占位符（长词优先，避免"存量托底"被"托底"类子串抢先）。"""
+    for i in _GLOSS_ORDER:
+        t = t.replace(GLOSS[i][0], "\x00%d\x00" % i)
+    return t
+
+
+def expand_terms(t):
+    """把占位符还原成术语 span（在 bold_nums 之后调用，属性不被正则污染）。"""
+    for i in range(len(GLOSS)):
+        t = t.replace(
+            "\x00%d\x00" % i,
+            '<span class="gterm" data-g="%d">%s</span>' % (i, GLOSS[i][0]))
+    return t
 
 
 def metrics_html(ms):
@@ -165,7 +201,8 @@ for s in B["sections"]:
         concl_items.append((tag, s["headline"]))
     spans = "".join(
         f'<span class="line" data-i="{l["i"]}" data-start="{l["start"]}" '
-        f'data-dur="{l["dur"]}">{bold_nums(l["text"])}</span>'
+        f'data-dur="{l["dur"]}">'
+        f'{expand_terms(bold_nums(wrap_terms(l["text"])))}</span>'
         for l in lns
     )
     sdate = s.get("data_date", B["data_date"])
@@ -209,6 +246,13 @@ if concl_items:
         f'<span class="data-date">数据截至 {B["data_date"]}</span></div>'
         f'<div class="concl">{items}</div></section>'
     )
+
+# 波形进度条：每句一根柱，宽度按句时长比例（flex-grow），高度随句长微调出"波形"感
+wave_bars = "".join(
+    '<div class="wb" data-i="%d" style="flex-grow:%.2f;height:%.0fpx"></div>'
+    % (l["i"], max(l["dur"], 0.4), max(9, min(32, l["dur"] * 1.7)))
+    for l in T["lines"]
+)
 
 html = f'''<!DOCTYPE html>
 <html lang="zh-CN">
@@ -284,6 +328,11 @@ h2{{font-size:18px;font-weight:600;margin:4px 0 14px}}
 .ev-mark.warn{{color:#b45309;background:#fef3e2}}
 .ev-desc{{color:var(--sub);font-size:13px}}
 .ev-note{{font-size:12px;color:#9ca3af;margin:2px 0 10px}}
+.gterm{{border-bottom:1px dashed var(--accent);cursor:help;color:var(--accent);font-weight:500}}
+#tip{{position:fixed;display:none;max-width:280px;background:#111827;color:#f9fafb;
+font-size:13px;line-height:1.65;padding:10px 13px;border-radius:10px;z-index:30;
+box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:auto}}
+#tip b{{color:#fbbf24;margin-right:6px;font-weight:600}}
 .transcript{{font-size:15px;color:#374151;margin-top:6px}}
 .line{{display:block;position:relative;padding:3px 4px 3px 18px;border-radius:6px;
 cursor:pointer;transition:background .15s}}
@@ -304,14 +353,28 @@ text-decoration:none;color:var(--ink);font-size:14px}}
 .ht{{flex:1;color:#374151;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .hdur{{font-size:12px;color:var(--sub);white-space:nowrap}}
 .player{{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.97);
-border-top:1px solid var(--line);backdrop-filter:blur(8px);z-index:10}}
+border-top:1px solid var(--line);backdrop-filter:blur(8px);z-index:10;
+transition:all .2s ease}}
+.player.mini{{left:auto;right:14px;bottom:14px;background:var(--card);
+border:1px solid var(--line);border-radius:999px;backdrop-filter:none;
+box-shadow:0 6px 20px rgba(0,0,0,.16)}}
+.player.mini .pmid,.player.mini .rate,.player.mini .fold{{display:none}}
+.player.mini .pinner{{padding:5px;gap:6px}}
+.player.mini .exp{{display:flex}}
 .pinner{{max-width:760px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px}}
 button{{cursor:pointer;font-family:inherit}}
 .play{{width:44px;height:44px;flex:0 0 44px;border:none;border-radius:50%;
 background:var(--accent);color:#fff;font-size:17px;display:flex;align-items:center;justify-content:center}}
+.fold,.exp{{border:1px solid var(--line);background:#fff;border-radius:8px;
+width:34px;height:34px;flex:0 0 34px;font-size:14px;color:var(--sub)}}
+.fold:hover{{border-color:var(--accent);color:var(--accent)}}
+.exp{{display:none;border-radius:50%}}
+.exp:hover{{color:var(--accent)}}
 .pmid{{flex:1;min-width:0}}
-.bar{{height:5px;background:var(--line);border-radius:3px;overflow:hidden;cursor:pointer}}
-.fill{{height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .1s linear}}
+.wave{{display:flex;align-items:flex-end;gap:2px;height:36px;cursor:pointer;padding-top:2px}}
+.wb{{flex:1 1 0;background:#c7d2fe;border-radius:2px;min-width:2px;transition:background .15s}}
+.wb:hover{{background:#93a5f5}}
+.wb.active{{background:var(--accent)}}
 .tline{{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-top:5px}}
 .rate{{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 9px;
 font-size:13px;color:var(--ink)}}
@@ -325,7 +388,7 @@ font-size:13px;color:var(--ink)}}
     <h1>{B["title"]}</h1>
     <div class="updated"><span class="dot"></span>本期更新于 {update_time()}（数据抓取时间） · （周一至五）北京时间 21:40 更新</div>
     <div class="meta">{B["date"]} · 全文 {T["total"]:.0f} 秒 · 点句子可跳转播放</div>
-    <div class="src">打开页面后点底部播放键开始收听，文字随语音逐句高亮；每段卡右上角可单独播报该段</div>
+    <div class="src">点底部播放键收听，文字随语音逐句高亮；每段右上角可单独播报；正文里<span style="border-bottom:1px dashed var(--accent);color:var(--accent)">虚线词</span>点按可看名词解释；播放器可 ▾ 收成悬浮球</div>
   </header>
   {nav_html}
   {concl_html}
@@ -337,37 +400,40 @@ font-size:13px;color:var(--ink)}}
   <div class="pinner">
     <button class="play" id="play" aria-label="播放">▶</button>
     <div class="pmid">
-      <div class="bar" id="bar"><div class="fill" id="fill"></div></div>
+      <div class="wave" id="wave" aria-label="进度">{wave_bars}</div>
       <div class="tline"><span id="cur">0:00</span><span id="dur">{fmt(T["total"])}</span></div>
     </div>
     <select class="rate" id="rate" aria-label="语速">
       <option value="0.75">0.75×</option><option value="1" selected>1×</option>
       <option value="1.25">1.25×</option><option value="1.5">1.5×</option>
     </select>
+    <button class="fold" id="fold" aria-label="收起播放器">▾</button>
+    <button class="exp" id="exp" aria-label="展开播放器">▴</button>
   </div>
 </div>
+<div id="tip" role="tooltip"></div>
 <audio id="au" src="audio/narration.mp3" preload="metadata"></audio>
 <script>
 const au=document.getElementById('au');
 const lines=[...document.querySelectorAll('.line')];
 const cards=[...document.querySelectorAll('.card')];
 const play=document.getElementById('play');
-const fill=document.getElementById('fill');
 const cur=document.getElementById('cur');
-const bar=document.getElementById('bar');
+const wave=document.getElementById('wave');
+const bars=[...wave.children];
 const rate=document.getElementById('rate');
 const fmt=s=>{{s=Math.max(0,s|0);return (s/60|0)+':'+String(s%60).padStart(2,'0')}};
 let active=-1;
 function setActive(i){{
   if(i===active)return;active=i;
   lines.forEach(l=>l.classList.toggle('active',+l.dataset.i===i));
+  bars.forEach(b=>b.classList.toggle('active',+b.dataset.i===i));
   const el=lines.find(l=>+l.dataset.i===i);
   cards.forEach(c=>c.classList.toggle('active',el&&c.dataset.sec===el.closest('.card').dataset.sec));
   if(el)el.scrollIntoView({{block:'center',behavior:'smooth'}});
 }}
 function tick(){{
   const t=au.currentTime;
-  fill.style.width=(t/au.duration*100||0)+'%';
   cur.textContent=fmt(t);
   let hit=-1;
   for(const l of lines){{const s=+l.dataset.start;if(t>=s)hit=+l.dataset.i;else break}}
@@ -379,9 +445,10 @@ au.addEventListener('ended',()=>{{play.textContent='▶';setActive(-1)}});
 play.addEventListener('click',()=>{{
   if(au.paused){{au.play();play.textContent='❚❚'}}else{{au.pause();play.textContent='▶'}}
 }});
-bar.addEventListener('click',e=>{{
-  const r=bar.getBoundingClientRect();
-  au.currentTime=(e.clientX-r.left)/r.width*au.duration;
+wave.addEventListener('click',e=>{{
+  const r=wave.getBoundingClientRect();
+  au.currentTime=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*au.duration;
+  au.play();play.textContent='❚❚';
 }});
 lines.forEach(l=>l.addEventListener('click',()=>{{
   au.currentTime=+l.dataset.start;au.play();play.textContent='❚❚';
@@ -394,6 +461,35 @@ document.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{{
   if(t)t.scrollIntoView({{block:'start',behavior:'smooth'}});
 }}));
 rate.addEventListener('change',()=>au.playbackRate=+rate.value);
+/* 播放器收起/展开：收起成右下角悬浮球，播放不中断 */
+const playerEl=document.querySelector('.player');
+document.getElementById('fold').addEventListener('click',()=>playerEl.classList.add('mini'));
+document.getElementById('exp').addEventListener('click',()=>playerEl.classList.remove('mini'));
+/* 名词解释：悬停/点按弹窗，点空白处关闭 */
+const GLOSS={GLOSS_JSON};
+const tip=document.getElementById('tip');
+function showTip(el){{
+  const g=GLOSS[+el.dataset.g];
+  if(!g)return;
+  tip.innerHTML='<b>'+g.t+'</b>'+g.d;
+  tip.style.display='block';
+  const r=el.getBoundingClientRect();
+  let x=r.left+r.width/2-tip.offsetWidth/2;
+  x=Math.max(10,Math.min(x,window.innerWidth-tip.offsetWidth-10));
+  let y=r.bottom+8;
+  if(y+tip.offsetHeight>window.innerHeight-8)y=r.top-tip.offsetHeight-8;
+  tip.style.left=x+'px';tip.style.top=y+'px';
+}}
+document.querySelectorAll('.gterm').forEach(el=>{{
+  el.addEventListener('mouseenter',()=>showTip(el));
+  el.addEventListener('mouseleave',()=>{{tip.style.display='none'}});
+  el.addEventListener('click',e=>{{
+    e.stopPropagation();
+    if(tip.style.display==='block'){{tip.style.display='none'}}else showTip(el);
+  }});
+}});
+document.addEventListener('click',()=>{{tip.style.display='none'}});
+window.addEventListener('scroll',()=>{{tip.style.display='none'}},{{passive:true}});
 </script>
 </body>
 </html>'''
