@@ -335,7 +335,8 @@ def confirm_section():
         {"k": "纪律", "v": "达标" if ok_discipline else "待补", "c": "up" if ok_discipline else "flat"},
     ]
     return {"id": "confirm", "label": "底部确认 · 综合", "headline": headline,
-            "data_date": E["trade_date"], "metrics": metrics, "lines": lines}
+            "data_date": E["trade_date"], "metrics": metrics, "lines": lines,
+            "evidence": [{"name": nm, "ok": bool(ok), "desc": ds} for nm, ok, ds in ev]}
 
 
 def main():
