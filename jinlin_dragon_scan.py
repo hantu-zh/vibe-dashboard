@@ -477,5 +477,6 @@ if __name__ == '__main__':
     if args.merge:
         merge_shards()
     else:
-        main(workers=max(1, min(args.workers, 8)), market=args.market)
+        # 上限放宽到 20：K线源已是腾讯（无 WAF），高并发缩短凌晨抓取时间
+        main(workers=max(1, min(args.workers, 20)), market=args.market)
 
