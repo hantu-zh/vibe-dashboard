@@ -102,6 +102,10 @@ jobs:
         working-directory: brief_src
         run: |
           python build_page.py
+          # 继承线上已有归档：checkout 的 brief/ 带历史各期，先拷进 publish/archive，
+          # 否则 archive_brief.py 从零建目录只留当期，rm -rf brief 会把历史归档全部冲掉。
+          mkdir -p publish/archive
+          if [ -d ../brief/archive ]; then cp -a ../brief/archive/. publish/archive/; fi
           python archive_brief.py
 
       - name: Sync publish -> brief/
