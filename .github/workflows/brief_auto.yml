@@ -70,10 +70,15 @@ jobs:
           python - <<'PY'
           import json, sys
           d = json.load(open('digest.json', encoding='utf-8'))
-          bad = [k for k, v in d['stale_flags'].items() if v]
-          if bad:
-              print('数据未更新，跳过本次生成:', bad); sys.exit(2)
-          print('数据新鲜，继续')
+          sf = d.get('stale_flags', {})
+          # 只检查核心源；辅助源 stale 放行给 gen_brief_rules.py 做分段降级
+          core = [k for k in ('etf_snapshot', 'etf_signal') if sf.get(k)]
+          if core:
+              print('核心数据未更新，跳过本次生成:', core); sys.exit(2)
+          aux = [k for k, v in sf.items() if v and k not in ('etf_snapshot', 'etf_signal')]
+          if aux:
+              print('辅助数据未更新，启用分段降级:', aux)
+          print('核心数据新鲜，继续')
           PY
 
       - name: Generate copy (rules)
