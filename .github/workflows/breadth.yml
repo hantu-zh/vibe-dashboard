@@ -152,12 +152,17 @@ jobs:
               # （status=intraday），注定被收盘守卫拒绝 → 提前绿叉跳过，
               # 不再浪费 job、不再出"守卫正确但红叉"的噪音。
               # 收盘守卫原样保留为兜底（15:00 边界竞态仍由守卫拦截）。
-              if os.environ.get('BREADTH_EVENT', '') == 'schedule' and hm < 15 * 60:
+              # 2026-12-02 补强（#23）：空参 dispatch 09:28（竞价后开盘前）落地
+              # → status=preopen 同样被守卫红叉。09:15 起进入集合竞价、行情
+              # 不再是上一交易日冻结收盘，predawn 的 09:15 边界不能放宽
+              # （放宽会回填错数）→ schedule 与空参 dispatch 一并提前跳过。
+              if os.environ.get('BREADTH_EVENT', '') in ('schedule', 'workflow_dispatch') and hm < 15 * 60:
                   with open(out, 'a') as f:
                       f.write('run=false\nmode=skip\n')
-                  print('⏭ 盘中触发（schedule 延迟落地，写入时刻 %02d:%02d 在 9:15–15:00 窗口）：'
-                        '盘中数据注定被收盘守卫拒绝，本轮绿叉跳过；16:25 主跑 / 21:40 兜底正常入库'
-                        % (now.hour, now.minute))
+                  print('⏭ 盘中/盘前触发（%s，写入时刻 %02d:%02d 在 9:15–15:00 窗口）：'
+                        '数据注定被收盘守卫拒绝，本轮绿叉跳过；16:25 主跑 / 21:40 兜底正常入库；'
+                        '回填历史交易日请用 trading_day 输入'
+                        % (os.environ.get('BREADTH_EVENT', ''), now.hour, now.minute))
               else:
                   r = subprocess.run([sys.executable, 'trading_day.py'])
                   if r.returncode == 0:
