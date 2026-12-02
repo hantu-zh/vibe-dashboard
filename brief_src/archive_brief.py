@@ -67,18 +67,20 @@ def collect_issues():
             except Exception:
                 pass
         issues.append({"date": d.name, "title": title, "dur": dur,
-                       "url": f"archive/{d.name}/index.html"})
+                       "url": f"{d.name}/index.html"})
     issues.sort(key=lambda x: x["date"], reverse=True)
     return issues
 
 
-def history_html(issues):
+def history_html(issues, base="archive/"):
+    """base: 列表链接前缀。入口页在站点根 -> "archive/"；归档页在
+    archive/YYYY-MM-DD/ 下 -> "../"，否则相对路径多一层导致 404。"""
     if not issues:
         return ""
     rows = []
     for it in issues:
         rows.append(
-            f'<a class="hrow" href="{it["url"]}">'
+            f'<a class="hrow" href="{base}{it["url"]}">'
             f'<span class="hd">{it["date"]}</span>'
             f'<span class="ht">{it["title"]}</span>'
             f'<span class="hdur">{it["dur"]}s</span></a>'
@@ -91,14 +93,21 @@ def history_html(issues):
     )
 
 
-def inject_history(page_text, issues):
-    block = history_html(issues)
+def inject_history(page_text, issues, base="archive/"):
+    """幂等注入：旧版只在占位符为空时替换一次，归档页生成当天占位符就被
+    当时的列表替换掉，此后每次运行都找不到占位符 -> 旧期列表永远停在
+    生成那天的快照。先移除旧 hist 段还原占位符，再注入最新完整列表。"""
+    page_text = re.sub(
+        r'<section class="hist">.*?</section>',
+        '<div id="history"></div>',
+        page_text, flags=re.S)
+    block = history_html(issues, base)
     return page_text.replace('<div id="history"></div>', block)
 
 
 def build_landing(latest_page, issues):
     """入口页 = 最新一期完整内容 + 往期列表"""
-    return inject_history(latest_page, issues)
+    return inject_history(latest_page, issues, base="archive/")
 
 
 def main():
@@ -132,7 +141,8 @@ def main():
     for it in issues:
         p = ARCH / it["date"] / "index.html"
         if p.exists():
-            p.write_text(inject_history(p.read_text(encoding="utf-8"), issues), encoding="utf-8")
+            p.write_text(inject_history(p.read_text(encoding="utf-8"), issues, base="../"),
+                         encoding="utf-8")
 
     (PUB / "index.html").write_text(build_landing(latest_page, issues), encoding="utf-8")
 
