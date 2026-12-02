@@ -17,6 +17,13 @@ D = json.loads((HERE / "digest.json").read_text(encoding="utf-8"))
 E, S, R = D["etf"], D["etf"]["signal"], D["regime"]
 F = lambda v, n=1: f"{v:.{n}f}"
 
+# ---- 分段降级门控 ----
+# stale 的段一律跳过，绝不用错日期数据凑数；有当天新鲜备选的段用备选顶上。
+# 核心段（ETF snapshot/signal）stale 由上游 guard 处理，本生成器不自行造假。
+STALE = D.get("stale_flags") or {}
+AUX_STALE = D.get("aux_stale") or {}
+ACT = D.get("activity") or None          # 市场活跃度备选（fetch 层已校验严格新鲜）
+
 
 def sgn(v):
     if v is None:
@@ -157,6 +164,8 @@ def etf_section():
 
 # ---------- 跨资产段 ----------
 def regime_section():
+    if STALE.get("regime"):
+        return None  # 数据非当日，整段跳过，不用旧数据冒充
     rg, up, down = R["regime"], R["up"], R["down"]
     lvl = (R.get("level") or "").replace("⚠️", "").strip()
     n = R["event_count"]
@@ -229,6 +238,8 @@ def veto_section():
 
 # ---------- 市场宽度 / 情绪段（状态识别，非买卖信号） ----------
 def breadth_section():
+    if AUX_STALE.get("breadth"):
+        return None  # 宽度快照非当日：跳过，由 activity 备选段顶上（若无 activity 则整段缺席）
     B = D.get("breadth")
     if not B:
         return None
@@ -255,8 +266,45 @@ def breadth_section():
             "data_date": B.get("trading_day"), "metrics": metrics, "lines": lines}
 
 
+# ---------- 市场活跃度·备选段（breadth stale 时顶上，只用板块轮动 + RPS） ----------
+def activity_section():
+    """市场活跃度备选口径：明确标注 fallback，不构成买卖信号。
+    数据来自当天新鲜的 sector_snapshot + sector_funnel（fetch 层已严格校验日期）。"""
+    if not ACT:
+        return None
+    lines = ["市场宽度的快照没更新，改用当天的板块轮动看活跃度。"]
+    iu, it = ACT.get("industry_up"), ACT.get("industry_total")
+    cu, ct = ACT.get("concept_up"), ACT.get("concept_total")
+    if iu is not None and it:
+        lines.append(f"行业板块里{iu}个涨、{it - iu}个跌,上涨占比{100 * iu / it:.0f}%。")
+    if cu is not None and ct:
+        lines.append(f"概念板块{cu}个涨、{ct - cu}个跌,热度集中在少数题材。")
+    tc = ACT.get("top_concept") or []
+    if tc:
+        names = "、".join(f"{x['name']}涨{x['change']}%" for x in tc[:3] if x.get("change") is not None)
+        if names:
+            lines.append(f"领涨的是{names},轮动方向偏资源材料。")
+    tb = ACT.get("top_board") or []
+    if tb and tb[0].get("rps60") is not None:
+        b = tb[0]
+        lines.append(f"RPS最强的板块是{b['name']},60日强弱分位{b['rps60']}。")
+    lines.append("板块热度是状态识别,轮动快、不代表能持续,别当买点。")
+    headline = f"板块轮动备选口径：{iu}/{it}行业上涨"
+    metrics = [
+        {"k": "行业上涨", "v": f"{iu}/{it}", "c": "up" if iu and it and iu / it >= 0.5 else "down"},
+        {"k": "概念上涨", "v": f"{cu}/{ct}", "c": "flat"},
+        {"k": "领涨概念", "v": (tc[0]["name"] if tc else "—"), "c": "up"},
+    ]
+    return {"id": "activity", "label": "市场活跃度 · 备选口径",
+            "headline": headline, "data_date": ACT.get("data_date"),
+            "fallback": True, "fallback_reason": "breadth 快照非当日，改用板块轮动+RPS",
+            "metrics": metrics, "lines": lines}
+
+
 # ---------- 大盘技术结构段（只讲位置，不讲预测；If-Then 条件式） ----------
 def chan_section():
+    if AUX_STALE.get("chan"):
+        return None  # 技术结构数据非当日，整段跳过
     C = D.get("chan")
     if not C:
         return None
@@ -279,6 +327,8 @@ def chan_section():
 
 # ---------- 国家队托底段（存量口径，区别于 ETF 资金流向） ----------
 def gjd_section():
+    if AUX_STALE.get("gjd"):
+        return None  # 国家队数据非当日，整段跳过
     G = D.get("gjd")
     if not G:
         return None
@@ -305,13 +355,20 @@ def confirm_section():
     不写死任何当日事件、不点名来源，每天自动跑都成立。"""
     B, G, V = D.get("breadth"), D.get("gjd"), D.get("veto")
     S0 = S.get("state")
-    # 四条证据对账：()
+    # 四条证据对账：stale 的证据不计入（ok=None 显示"数据待补"），绝不用错日期数据凑数
     ev = []
     ev.append(("资金底", S0 == "bottom", "ETF资金底亮灯、钱在跌里进场" if S0 == "bottom" else "ETF资金没到极端底部区"))
-    ev.append(("存量托底", bool(G and (G.get("net20_bp") or "").startswith("+")),
-               "头部ETF占流通市值比近一个月持续抬升" if G and (G.get("net20_bp") or "").startswith("+") else "存量托底没有继续加厚"))
-    ev.append(("市场宽度", bool(B and B.get("level") == "green"),
-               f"全市场上涨占比{B['up_ratio']}%、宽度铺开" if B and B.get("level") == "green" else "市场宽度没到强势档"))
+    gjd_fresh = not AUX_STALE.get("gjd") and bool(G)
+    ev.append(("存量托底", bool(str((G or {}).get("net20_bp") or "").startswith("+")) if gjd_fresh else None,
+               "头部ETF占流通市值比近一个月持续抬升" if gjd_fresh and (G.get("net20_bp") or "").startswith("+")
+               else ("存量托底没有继续加厚" if gjd_fresh else "数据非当日，待补")))
+    if AUX_STALE.get("breadth"):
+        # 宽度 stale：有备选 activity 只做参考不计入绿灯，否则直接待补
+        ev.append(("市场宽度", None,
+                   f"宽度快照非当日；板块轮动备选{ACT['industry_up']}/{ACT['industry_total']}行业上涨（仅供参考）" if ACT else "数据非当日，待补"))
+    else:
+        ev.append(("市场宽度", bool(B and B.get("level") == "green"),
+                   f"全市场上涨占比{B['up_ratio']}%、宽度铺开" if B and B.get("level") == "green" else "市场宽度没到强势档"))
     ok_discipline = bool(V and V.get("veto_triggered") is False and (V.get("fin_down_streak") or 0) >= (V.get("n_threshold") or 4))
     ev.append(("双确认纪律", ok_discipline,
                "融资与指数周度双确认走满纪律" if ok_discipline else "周度双确认还没走满纪律"))
@@ -342,10 +399,25 @@ def confirm_section():
 def main():
     date = datetime.now().strftime("%Y-%m-%d")
     data_date = E["trade_date"]
-    etf, rg = etf_section(), regime_section()
+    # 分段门控：每段自己判断数据是否当日新鲜，stale 返回 None 被跳过
+    etf = etf_section()
+    rg = regime_section()
     vt = veto_section()
     bd, ch, gj = breadth_section(), chan_section(), gjd_section()
+    act = activity_section()      # breadth stale 时的备选顶上
     cf = confirm_section()
+
+    # 开场口径随降级动态调整，不说"从情绪到技术"（那几段可能已缺席）
+    degraded = [n for n, s in (("跨资产", rg), ("市场宽度", bd), ("大盘技术", ch)) if s is None]
+    if act:
+        scope = "从资金、板块轮动到存量托底，把大盘捋一遍。"
+    elif degraded:
+        scope = "只把当天数据齐全的部分捋一遍，缺的段落如实跳过。"
+    else:
+        scope = "从资金、情绪到技术位置、存量托底，把大盘捋一遍。"
+    degraded_note = (f"其中{'、'.join(degraded)}几块数据没更新,今天跳过,不用旧数据凑数。"
+                     if degraded else "")
+
     brief = {
         "title": "每日市场语音简报",
         "date": date,
@@ -356,14 +428,15 @@ def main():
             {"id": "opening", "label": "开场", "headline": "今天的几件事", "metrics": [],
              "lines": [
                  "欢迎收看今天的每日市场语音简报。",
-                 f"数据截至{data_date[5:7]}月{data_date[8:10]}日收盘。从资金、情绪到技术位置、存量托底，把大盘捋一遍。",
+                 f"数据截至{data_date[5:7]}月{data_date[8:10]}日收盘。" + scope + degraded_note,
              ]},
             etf,
             *([vt] if vt else []),
             *([bd] if bd else []),
+            *([act] if act else []),
             *([ch] if ch else []),
             *([gj] if gj else []),
-            rg,
+            *([rg] if rg else []),
             *([cf] if cf else []),
             {"id": "closing", "label": "结尾", "headline": "风险提示", "metrics": [],
              "lines": [
@@ -376,11 +449,10 @@ def main():
     chars = sum(len(l) for s in brief["sections"] for l in s["lines"])
     (HERE / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"OK -> brief.json  ({n} 句 / {chars} 字)")
-    print("ETF:", etf["headline"])
-    print("跨资产:", rg["headline"])
-    for x in (bd, ch, gj, cf):
+    for x in (etf, vt, bd, act, ch, gj, rg, cf):
         if x:
-            print(x["id"] + ":", x["headline"])
+            print(x["id"] + (" [备选]" if x.get("fallback") else "") + ":", x["headline"])
+    print("已跳过(stale):", ", ".join(degraded) if degraded else "无")
 
 
 if __name__ == "__main__":

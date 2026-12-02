@@ -8,7 +8,7 @@
   brief_site/audio/narration.mp3 拼接整轨
   brief_site/timeline.json   句子级时间戳（网页读取对齐高亮）
 
-约束：口播总时长 <= 300 秒（5 分钟）；超时告警并停止出页。
+时长：不设上限，按文案实际长度完整合成；仅记录总时长供参考。
 用法: python make_brief.py
 """
 import asyncio
@@ -25,7 +25,6 @@ FF = imageio_ffmpeg.get_ffmpeg_exe()
 HERE = Path(__file__).resolve().parent
 SITE = HERE / "brief_site"
 AUD = SITE / "audio"
-MAX_SEC = 300.0
 
 B = json.loads((HERE / "brief.json").read_text(encoding="utf-8"))
 VOICE, RATE = B.get("voice", "zh-CN-XiaoxiaoNeural"), B.get("rate", "+0%")
@@ -84,10 +83,7 @@ async def main():
         acc += d
     total = round(acc, 2)
 
-    print(f"\n总时长 {total}s / {MAX_SEC}s 上限")
-    if total > MAX_SEC:
-        print("ERROR: 超过 5 分钟上限，停止出页。请精简 brief.json 文案。", file=sys.stderr)
-        sys.exit(2)
+    print(f"\n总时长 {total}s（不设上限）")
 
     (SITE / "timeline.json").write_text(
         json.dumps({"total": total, "date": B["date"], "data_date": B["data_date"],

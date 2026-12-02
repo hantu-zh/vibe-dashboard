@@ -27,6 +27,10 @@ SOURCES = {
     "breadth": "breadth_snapshot.json",
     "gjd": "gjd_data.json",
     "chan": "chan_report.html",  # 缠论结论文字内嵌在静态报告 HTML 中
+    # 市场活跃度备选源：当 breadth 快照 stale 时顶上（板块轮动 + RPS 强弱）
+    # 两个源都必须新鲜（日期 == 期望交易日）才可用，否则整段跳过，绝不用旧数据
+    "sector_snapshot": "sector_snapshot.json",
+    "sector_funnel": "sector_funnel.json",
 }
 
 
@@ -230,6 +234,43 @@ def build_breadth(raw):
     }
 
 
+
+def build_activity(snap_raw, funnel_raw, expected):
+    """市场活跃度备选口径：只用板块轮动 + RPS 强弱，不碰情绪分/涨跌家数。
+    关键约束：两个源的交易日都必须 == expected（严格新鲜），否则返回 None——
+    绝不用旧板块数据冒充当天活跃度。失败/过期一律降级为 None，不阻断主简报。"""
+    if not snap_raw or not funnel_raw:
+        return None
+    try:
+        # sector_snapshot.updated = "2026-12-01 15:54"；sector_funnel.date/asof = "2026-12-01"
+        sdate = str(snap_raw.get("updated") or "")[:10]
+        fdate = str(funnel_raw.get("date") or funnel_raw.get("asof") or "")[:10]
+        if not sdate or not fdate or sdate != expected.isoformat() or fdate != expected.isoformat():
+            return None
+        ind = snap_raw.get("industry") or []
+        con = snap_raw.get("concept") or []
+        boards = funnel_raw.get("boards") or []
+        ind_up = sum(1 for x in ind if (x.get("change") or 0) > 0)
+        con_up = sum(1 for x in con if (x.get("change") or 0) > 0)
+        top_ind = sorted(ind, key=lambda x: x.get("change") or 0, reverse=True)[:3]
+        top_con = sorted(con, key=lambda x: x.get("change") or 0, reverse=True)[:3]
+        top_board = sorted(boards, key=lambda x: x.get("score") or 0, reverse=True)[:3]
+        return {
+            "data_date": expected.isoformat(),
+            "source": "板块轮动 + RPS（备选口径）",
+            "industry_up": ind_up, "industry_total": len(ind),
+            "concept_up": con_up, "concept_total": len(con),
+            "top_industry": [{"name": x.get("name"), "change": x.get("change")} for x in top_ind],
+            "top_concept": [{"name": x.get("name"), "change": x.get("change")} for x in top_con],
+            "signal_count": funnel_raw.get("total_signals"),
+            "top_board": [{"name": b.get("name"), "rps60": b.get("rps60"), "score": b.get("score")}
+                          for b in top_board],
+        }
+    except Exception as e:
+        print(f"activity build skipped: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
 def build_gjd(raw):
     """国家队托底：存量占比与净申购强度。口径 = 存量托底，区别于 ETF 段的资金流向。
     brief.signals / brief.metrics 是页面现成汇总，直接取，避免自行换算出错。"""
@@ -324,7 +365,7 @@ def fetch_macro():
 def build():
     raw = {}
     # 可选源：失败降级为 None，绝不阻断主简报（veto + 大盘分析三块）
-    optional = {"veto", "breadth", "gjd", "chan"}
+    optional = {"veto", "breadth", "gjd", "chan", "sector_snapshot", "sector_funnel"}
     for k, p in SOURCES.items():
         try:
             raw[k] = fetch_text(p) if k == "chan" else fetch(p)
@@ -368,6 +409,8 @@ def build():
     breadth = build_breadth(raw.get("breadth"))
     gjd = build_gjd(raw.get("gjd"))
     chan = build_chan(raw.get("chan"))
+    # 市场活跃度备选：只在 breadth 过期/缺失时才需要，但无论如何都构建好供 gen 层判断
+    activity = build_activity(raw.get("sector_snapshot"), raw.get("sector_funnel"), expected)
     aux_dates = {
         "breadth": breadth.get("trading_day") if breadth else None,
         "gjd": gjd.get("as_of") if gjd else None,
@@ -483,6 +526,7 @@ def build():
         "breadth": breadth,
         "gjd": gjd,
         "chan": chan,
+        "activity": activity,
         "aux_stale": aux_stale,
         "inject_events": inject_events,
         "source_urls": SOURCES,

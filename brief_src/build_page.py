@@ -43,7 +43,8 @@ def update_time():
 
 # 短标签：结论卡与锚点导航共用
 SEC_TAG = {"etf": "资金", "veto": "纪律", "breadth": "情绪", "chan": "位置",
-           "gjd": "托底", "regime": "共振", "confirm": "综合", "macro": "外围"}
+           "gjd": "托底", "regime": "共振", "confirm": "综合", "macro": "外围",
+           "activity": "活跃度"}
 
 # 正文关键数字加粗（仅显示层）：涨幅%、资金亿、bp、倍数、家数等
 NUM_RE = re.compile(r"([-+−]?\d[\d,]*(?:\.\d+)?\s?(?:%|亿|bp|倍|家|只|周|天|次))")
@@ -55,7 +56,8 @@ def bold_nums(t):
 
 # 结论卡分类标签配色（与页面语义对应：资金=金、纪律=蓝、情绪=橙红、位置=紫、托底=青、共振=橙）
 TAG_COLOR = {"资金": "#b45309", "纪律": "#3b5bdb", "情绪": "#c2410c", "位置": "#7c3aed",
-             "托底": "#0f9d8a", "共振": "#ea580c", "综合": "#334155", "外围": "#6b7280"}
+             "托底": "#0f9d8a", "共振": "#ea580c", "综合": "#334155", "外围": "#6b7280",
+             "活跃度": "#a16207"}
 
 # 结论卡判断词高亮：用户扫一眼能抓住"态度"（仅结论卡，正文不动）
 KW_RE = re.compile(r"(不是买点|还差三周|只讲位置不预测|别急着抄底|两码事|"
@@ -198,7 +200,8 @@ for s in B["sections"]:
     tag = SEC_TAG.get(s["id"], s["label"])
     nav_items.append((s["id"], tag))
     if s["id"] not in ("confirm", "macro", "opening", "closing"):
-        concl_items.append((tag, s["headline"]))
+        hl = s["headline"] + ("（备选口径）" if s.get("fallback") else "")
+        concl_items.append((tag, hl))
     spans = "".join(
         f'<span class="line" data-i="{l["i"]}" data-start="{l["start"]}" '
         f'data-dur="{l["dur"]}">'
@@ -208,10 +211,15 @@ for s in B["sections"]:
     sdate = s.get("data_date", B["data_date"])
     focus = " focus" if s["id"] == "veto" else ""
     seg_start = lns[0]["start"]
+    fb_badge = ""
+    if s.get("fallback"):
+        reason = s.get("fallback_reason", "主口径数据非当日")
+        fb_badge = (f'<span class="fb-badge" title="{reason}">'
+                    f'⚠ 备选口径 · 数据截至 {sdate}</span>')
     sections_html.append(
         f'<section class="card{focus}" data-sec="{s["id"]}">'
         f'<div class="sec-head"><span class="tag">{s["label"]}</span>'
-        f'<span class="head-r"><button class="segplay" data-start="{seg_start}" '
+        f'<span class="head-r">{fb_badge}<button class="segplay" data-start="{seg_start}" '
         f'aria-label="播放本段">▶ 播此段</button>'
         f'<span class="data-date">数据截至 {sdate}</span></span></div>'
         f'<h2>{s["headline"]}</h2>'
@@ -299,6 +307,8 @@ padding:0 4px;border-radius:4px;box-decoration-break:clone;-webkit-box-decoratio
 .head-r{{display:flex;align-items:center;gap:10px}}
 .tag{{font-size:12px;color:var(--accent);background:#eef2ff;border-radius:6px;padding:2px 10px}}
 .data-date{{font-size:12px;color:var(--sub)}}
+.fb-badge{{font-size:11px;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;
+border-radius:6px;padding:2px 8px;white-space:nowrap}}
 .segplay{{border:1px solid var(--line);background:var(--card);border-radius:8px;
 padding:3px 10px;font-size:12px;color:var(--accent);white-space:nowrap}}
 .segplay:hover{{border-color:var(--accent)}}
