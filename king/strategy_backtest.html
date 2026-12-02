@@ -231,7 +231,7 @@
       <span style="color:#35e0ff">地→放=地量转放</span>
       <span style="color:#ff5b5b">爆量=爆量滞涨</span>
       <span style="color:#ffb84d">▲换启=换手启动</span>
-      <span style="color:#b48cff">吸/派=OBV吸筹/派发</span><span style="color:#ffd75f">┄? 未来方向线(待确认)</span><span style="color:#ff5b5b">▲量金叉(细5/10·粗5/60)</span><span style="color:#00e08a">▼量死叉</span><span style="color:#ffd75f">━量比带(MA5/MA60)</span><span style="color:#ff9552">背?=量价背离</span></div>
+      <span style="color:#b48cff">吸/派=OBV吸筹/派发</span><span style="color:#ffd75f">┄? 未来方向线(待确认)</span><span style="color:#ff5b5b">▲量金叉(细5/10·粗5/60)</span><span style="color:#00e08a">▼量死叉</span><span style="color:#ffd75f">━量比带(MA5/MA60)</span><span style="color:#ff9552">背?=量价背离</span><span style="color:#ffd75f">━顾比短组(5/10/15)</span><span style="color:#3fc6ff">━顾比长组(30/45/60)</span><span style="color:#ff5b5b">▲价金叉</span><span style="color:#00e08a">▼价死叉</span></div>
     </div>
     <div id="tooltip"></div>
     <button class="btn mBtn" id="mLeft">☰ 策略/信号</button>
@@ -245,6 +245,15 @@
         <div class="grpBody">
           <label class="optRow"><input type="checkbox" id="ckFuture" checked>
             <span class="dot" style="background:#ffd75f"></span>显示进行中形态的方向参考线（“?”= 待确认，不进回测）</label>
+        </div>
+      </div>
+      <div class="grp" id="ggubi">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>顾比均线 + 价格金叉</span><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckGubi" checked>
+            <span class="dot" style="background:#ffd75f"></span>顾比均线组（短 5/10/15 暖黄 · 长 30/45/60 冷蓝）</label>
+          <label class="optRow"><input type="checkbox" id="ckGubiCross" checked>
+            <span class="dot" style="background:#ff5b5b"></span>价格金叉▲/死叉▼（MA5 上穿/下穿 MA60）</label>
         </div>
       </div>
       <div class="grp" id="gvolx">
@@ -1083,6 +1092,34 @@ function volumeScore(i, bull) {
   return { score: d.filter(x => x.ok).length, total: 4, d };
 }
 
+/* ================= 顾比均线 + 价格均线金叉/死叉（借鉴资料图布局，纯前端实现） =================
+   顾比：短期组 3 条(MA5/10/15, 暖黄) + 长期组 3 条(MA30/45/60, 冷蓝)，看两组聚散。
+   金叉：短代表线 MA5 上穿 长代表线 MA60 = 金叉(gold)，下穿 = 死叉(dead)，crossover 判定。
+   只做叠加显示，不进信号识别、不进回测。 ================= */
+function calcGubi(k) {
+  const n = k.length;
+  const ma = (p) => {
+    const out = new Array(n).fill(null);
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      sum += k[i].c;
+      if (i >= p) sum -= k[i - p].c;
+      if (i >= p - 1) out[i] = sum / p;
+    }
+    return out;
+  };
+  const shortP = [5, 10, 15], longP = [30, 45, 60];
+  const short = shortP.map(ma), long = longP.map(ma);
+  const crosses = [];
+  const fast = short[0], slow = long[2];   // MA5 vs MA60 代表线
+  for (let i = 1; i < n; i++) {
+    if (fast[i] == null || slow[i] == null || fast[i-1] == null || slow[i-1] == null) continue;
+    if (fast[i-1] <= slow[i-1] && fast[i] > slow[i]) crosses.push({ i, type: "gold" });
+    else if (fast[i-1] >= slow[i-1] && fast[i] < slow[i]) crosses.push({ i, type: "dead" });
+  }
+  return { shortP, longP, short, long, crosses };
+}
+
 /* ================= 成交量均线交叉层：金叉/死叉 + 量比带宽 + 地量首金叉 + 量价背离 ================= */
 function calcVolX(k, macd) {
   const n = k.length;
@@ -1208,6 +1245,7 @@ let MACD_AN = null;   // MACD标注（金叉死叉/背离）缓存
 let AUX = null;       // 量能辅助指标（vr/cci/obv/obvMa/hasTR）
 let AUX_SIG = [];     // 独立量能信号
 let VOLX = null;      // 成交量均线交叉层（ma5/10/60 · 金叉死叉 · 量比带宽 · 量价背离）
+let GUBI = null;      // 顾比均线层（short 3条 + long 3条 + 价格均线金叉/死叉 crossover）
 let view = { s: 0, e: 0 };   // 可见区间 [start, end)，浮点
 let drag = null;
 let mouse = { x: -1, y: -1, in: false };
@@ -1436,6 +1474,43 @@ function drawVolX(r, a0, b0, vmax) {
   }
   ctx.restore();
 }
+// 顾比均线 + 价格金叉标记：画在K线之后、策略叠加之前（作背景，不抢主线）
+function drawGubi(r, a0, b0) {
+  if (!GUBI) return;
+  const polyline = (line, col, lw, alpha) => {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    let started = false;
+    for (let i = a0; i <= b0; i++) {
+      const v = line[i];
+      if (v == null) { started = false; continue; }
+      const X = xOf(i), Y = yOf(v);
+      if (!started) { ctx.moveTo(X, Y); started = true; } else ctx.lineTo(X, Y);
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  };
+  if (ck("ckGubi")) {
+    // 借鉴资料图：短期组暖黄（由浅到深），长期组冷蓝
+    const shortCols = ["#ffd75f", "#ffc857", "#ffe59a"];
+    const longCols  = ["#3fc6ff", "#5a8de0", "#7fdcff"];
+    GUBI.short.forEach((line, j) => polyline(line, shortCols[j], 1.2, 0.82));
+    GUBI.long.forEach((line, j) => polyline(line, longCols[j], 1.2, 0.72));
+  }
+  if (ck("ckGubiCross")) {
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    for (const c of GUBI.crosses) {
+      if (c.i < a0 || c.i > b0) continue;
+      const X = xOf(c.i);
+      const Y = c.type === "gold" ? yOf(K[c.i].l) + 17 : yOf(K[c.i].h) - 4;
+      ctx.fillStyle = c.type === "gold" ? "#ff5b5b" : "#00e08a";
+      ctx.font = "bold 12px Consolas"; ctx.globalAlpha = 0.92;
+      ctx.fillText(c.type === "gold" ? "▲" : "▼", X, Y);
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.lineWidth = 1;
+}
+
 function draw() {
   const r = chartRect();
   ctx.clearRect(0, 0, r.W, r.H);
@@ -1495,6 +1570,7 @@ function draw() {
     }
   }
   drawVolX(r, a0, b0, vmax);   // 成交量交叉/带宽/背离标记
+  drawGubi(r, a0, b0);         // 顾比均线 + 价格金叉（借鉴资料图布局，纯前端叠加）
   // ===== 策略叠加 =====
   for (const st of activeSetups()) {
     const bull = st.type === "bull";
@@ -2947,6 +3023,7 @@ async function doLoad() {
     MACD_DATA = calcMACD(K);
     MACD_AN = detectMACDAnnot(K);
     VOLX = calcVolX(K, MACD_DATA);
+    GUBI = calcGubi(K);
     AUX = calcAux(K);
     AUX_SIG = detectAuxSignals(K, AUX);
     RESULTS = {};
