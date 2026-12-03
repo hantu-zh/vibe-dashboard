@@ -1665,10 +1665,10 @@ function draw() {
     }
     if (st.status === "signal") {
       const colSig = bull ? "#ff3b3b" : "#00e08a";
-      drawStepBadge(st.end, "3", colSig);
-      // 信号点（放大+发光，最醒目）
+      drawStepBadge(st.end, "3", colSig, bull ? 0 : -12);
+      // 信号点（放大+发光，最醒目）；卖出方向贴K线高点，与徽章③错开防遮挡
       const x = xOf(st.end);
-      const y = bull ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
+      const y = bull ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 9;
       ctx.shadowColor = colSig; ctx.shadowBlur = 10;
       ctx.fillStyle = colSig;
       ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
@@ -2115,9 +2115,9 @@ function drawOBV(r, pane, a0, b0) {
   ctx.fillStyle = "#ffd75f"; ctx.fillText("MA20", r.padL + 34, pane.top + 12);
 }
 function bwW() { const r = chartRect(); return Math.max(1.5, (r.W - r.padL - r.padR) / visibleCount() * 0.72); }
-function drawStepBadge(i, txt, col) {
+function drawStepBadge(i, txt, col, dy) {
   if (i < 0 || i >= K.length) return;
-  const x = xOf(i), y = Math.max(14, yOf(K[i].h) - 22);
+  const x = xOf(i), y = Math.max(14, yOf(K[i].h) - 22 + (dy || 0));
   ctx.shadowColor = col; ctx.shadowBlur = 7;
   ctx.fillStyle = col;
   ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
