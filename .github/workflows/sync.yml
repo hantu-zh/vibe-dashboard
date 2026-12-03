@@ -375,6 +375,21 @@ jobs:
               gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/bond_stock_gap.yml/dispatches" -f ref=main \
                 && echo ">> 已触发 bond_stock_gap 刷新" || echo ">> 触发 bond_stock_gap 失败（不影响主链路）"
             fi
+            # brief 发布 watchdog：北京 09-13 点、每小时第一次 sync（M<15）按期号检查当期简报，
+            # 未发布则 dispatch brief_auto。workflow_dispatch 不受 GITHUB_TOKEN 触发限制，
+            # 可绕开 GitHub schedule 丢调度；brief_auto 自带按「期望交易日」的 gate，
+            # 已发布则 skip，故重复 dispatch 不会重复生成（至多空跑一次）。
+            if [ "$H" -ge 9 ] && [ "$H" -le 13 ] && [ "$M" -lt 15 ]; then
+              BDATE=$(cd brief_src && python3 -c "
+          from datetime import datetime
+          import fetch_brief_data as f
+          print(f.expected_trade_day(datetime.now(f.CST)).isoformat())
+          " 2>/dev/null || true)
+              if [ -n "$BDATE" ] && ! grep -q "每日市场语音简报 · $BDATE" brief/index.html; then
+                gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/brief_auto.yml/dispatches" -f ref=main \
+                  && echo ">> 已 dispatch brief_auto 补发 $BDATE 期" || echo ">> dispatch brief_auto 失败（不影响主链路）"
+              fi
+            fi
             S=$(TZ=Asia/Shanghai date +%S); S=$((10#$S))
             WAIT=$(( (15 - M % 15) * 60 - S + 120 ))     # 下一个刻度 + 2 分钟缓冲
             if [ "$WAIT" -lt 180 ]; then WAIT=$((WAIT + 900)); fi

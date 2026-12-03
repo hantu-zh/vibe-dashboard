@@ -2,21 +2,27 @@
 #
 # 流程：抓线上数据(含外围速览) -> 规则模板写文案 -> 面板截图(可选) -> edge-tts 合成语音 -> 生成网页 ->
 #       按日期归档（保留半年）-> git commit 推回 main -> Pages 自动发布
-# 触发：工作日 23:30 主 + 23:37/23:50/23:57 备 + 00:23 深夜兜底（北京，错峰防丢调度）
-# 后延原因：ETF 数据 21:20 才启动、约 21:45 才落地；21:40 触发会读到旧快照
-# 防重复：任一触发若当天简报已发布则整段跳过（手动 dispatch 不受此限制，可强制重生成）
+# 触发：次日（数据交易日 T 的下一日）北京 09:00 主 + 09:20/09:40 备（UTC 01:00/01:20/01:40，周二至周六）；
+#       另由 sync.yml 自续循环在 09-13 点 watchdog 兜底 dispatch（绕开 GitHub schedule 丢调度）。
+# 期号：数据交易日 T = expected_trade_day(run_time)，与 fetch_brief_data.py 同源；T+1 早上发布 T 期。
+# 防重复：按「期望交易日」匹配已发布期号，任一触发若该期已发布则整段跳过；
+#       手动 dispatch 可传 force=true 强制重生成。
 # 依赖：edge-tts、imageio-ffmpeg（合成需要 ffmpeg）；数据源全在 Pages 上，无 Key
 name: daily voice brief
 
 on:
   schedule:
     # 错峰冗余：GitHub 高峰整分钟会丢调度，多点触发 + 防重复闸兜底
-    - cron: '30 15 * * 1-5'   # 23:30 主触发（等数据全部落地）
-    - cron: '37 15 * * 1-5'   # 23:37 备用
-    - cron: '50 15 * * 1-5'   # 23:50 备用
-    - cron: '57 15 * * 1-5'   # 23:57 备用
-    - cron: '23 16 * * 1-5'   # 00:23 深夜兜底（期号=数据交易日，自动归当日）
+    # UTC 01:xx = 北京 09:xx（T+1 早上发布数据交易日 T 的期号）；周二至周六 = 覆盖周一至周五数据
+    - cron: '0 1 * * 2-6'     # 北京 09:00 主触发（ETF 份额等核心源 T+1 清晨已落地）
+    - cron: '20 1 * * 2-6'    # 北京 09:20 备用
+    - cron: '40 1 * * 2-6'    # 北京 09:40 备用
   workflow_dispatch:
+    inputs:
+      force:
+        description: '强制重生成（忽略已发布检查）'
+        required: false
+        default: 'false'
 
 permissions:
   contents: write
@@ -33,17 +39,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Skip if today's brief already published
+      - name: Skip if expected trade day's brief already published
         id: gate
-        if: github.event_name == 'schedule'
         run: |
-          TODAY=$(TZ=Asia/Shanghai date +%F)
-          if grep -q "每日市场语音简报 · $TODAY" brief/index.html; then
+          # 期号 = 数据交易日 T（不是运行日 T+1），与 fetch_brief_data.py 同源计算
+          EXP=$(cd brief_src && python3 -c "
+          from datetime import datetime
+          import fetch_brief_data as f
+          print(f.expected_trade_day(datetime.now(f.CST)).isoformat())
+          ")
+          if [ "${{ inputs.force }}" = "true" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "force=true，强制重生成"
+          elif grep -q "每日市场语音简报 · $EXP" brief/index.html; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "今日简报已发布，跳过本次（手动 dispatch 可强制重生成）"
+            echo "期号 $EXP 简报已发布，跳过本次"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "今日简报未发布，继续生成"
+            echo "期号 $EXP 简报未发布，继续生成"
           fi
 
       - name: Set up Python
