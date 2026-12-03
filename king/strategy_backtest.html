@@ -222,7 +222,7 @@
       <span style="color:#00e08a">▼死叉</span>
       <span style="color:#ff9552">┄顶背离</span>
       <span style="color:#2fd69a">┄底背离</span>
-      <span style="color:#8a97ad">上/下=水上/水下</span><span style="color:#ff5b5b">强·搞</span><span style="color:#ffd75f">中</span><span style="color:#7d8aa3">弱·跑</span>
+      <span style="color:#8a97ad">上/下=水上/水下</span><span style="color:#ff5b5b">强</span><span style="color:#ffd75f">中</span><span style="color:#7d8aa3">弱</span><span style="color:#8a97ad">=离0轴可信度</span>
       <span style="color:#ffd75f">━三推衰竭(1/2/3)</span>
       <span style="color:#7ee3ff">┄通道上轨</span>
       <span style="color:#ff6ae2">┄通道下轨</span>
@@ -350,7 +350,7 @@
           <label class="optRow"><input type="checkbox" id="ckCCI">CCI副图（N=14）</label>
           <label class="optRow"><input type="checkbox" id="ckOBV">OBV副图（含MA20）</label>
           <label class="optRow" style="margin-top:6px;border-top:1px solid #1c2740;padding-top:6px"><input type="checkbox" id="ckMACDCross" checked>MACD标注：金叉/死叉编号</label>
-          <label class="optRow"><input type="checkbox" id="ckMACDGrade" checked>MACD增强：可信度(强中弱)+搞/跑</label>
+          <label class="optRow"><input type="checkbox" id="ckMACDGrade" checked>MACD增强：离0轴可信度(强中弱)</label>
           <label class="optRow"><input type="checkbox" id="ckMACDDiv" checked>MACD标注：顶/底背离</label>
           <label class="optRow"><input type="checkbox" id="ckMACDShrink" checked>MACD标注：0上柱缩短</label>
           <label class="optRow"><input type="checkbox" id="ckScore" checked>信号量能评分（n/4 角标）</label>
@@ -425,7 +425,6 @@
       <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
       <tr><td class="mkSym"><span style="color:#ff9552">顶背离</span> / <span style="color:#2fd69a">底背离</span></td><td>MACD 背离</td><td class="mkTrg">价创新高但 DIF 未创新高=顶背离（警惕）；价创新低 DIF 未新低=底背离。</td></tr>
       <tr><td class="mkSym"><span style="color:#ff5b5b">强</span> / <span style="color:#ffd75f">中</span> / <span style="color:#7d8aa3">弱</span></td><td>金叉可信度（离0轴距离）</td><td class="mkTrg">交叉点 |DIF| 在最近120根里的分位：<b>越远离0轴越可信</b>。强=&gt;70%分位、中=30~70%、弱=&lt;30%；水上金叉本就强于水下金叉。仅提示强弱，不改买卖点。</td></tr>
-      <tr><td class="mkSym"><span style="color:#ff5b5b">搞</span> / <span style="color:#00e08a">跑</span></td><td>面积背驰倾向（前大后小/前小后大）</td><td class="mkTrg">比较交叉点前最近两段同色柱波段面积和（水上取红柱、水下取绿柱）：<b>前大后小=动能衰减，前小后大=动能增强</b>。四象限：<b>水上衰减→跑、水上增强→搞；水下衰减→搞、水下增强→跑</b>（水下绿柱缩小=空头衰竭见底）。数据不足两段时不标。纯提示，不进回测。</td></tr>
       <tr><td class="mkSym"><span style="color:#35e0ff">地→放</span></td><td>地量转放</td><td class="mkTrg">连续≥3 日量比&lt;0.5（地量）后首日量比≥1.5，缩量后启动。</td></tr>
       <tr><td class="mkSym"><span style="color:#ff5b5b">爆量</span></td><td>爆量滞涨</td><td class="mkTrg">量比&gt;5 且处 60 日高位区（距高点≤8%）但当日涨幅&lt;2%——警惕出货。</td></tr>
       <tr><td class="mkSym"><span style="color:#ffb84d">▲换启</span></td><td>换手启动</td><td class="mkTrg">换手率由低转高的启动信号。</td></tr>
@@ -767,11 +766,9 @@ function detectClassicBox(k, period) {
   }
   return { setups: out };
 }
-// MACD增强：离0轴距离→可信度(强/中/弱) + 同色波段面积背驰→搞/跑（纯展示层，不进回测）
+// MACD增强：离0轴距离→可信度(强/中/弱)（纯展示层，不进回测）
 //   可信度：|DIF| 在最近120根里的分位，>70%=强、30~70%=中、<30%=弱；越远离0轴越可信
-//   面积：水上取红柱段、水下取绿柱段；比较交叉点前最近两段"已完成同色波段"的面积和
-//       前大后小=动能衰减、前小后大=动能增强
-//   四象限：水上衰减→跑、水上增强→搞；水下衰减→搞、水下增强→跑
+//   注：面积背驰方向结论(搞/跑)准确率低，已从展示层移除；macdAreaTrend 保留但不参与绘制
 function macdDistGrade(dif, i) {
   const cur = Math.abs(dif[i]);
   const st = Math.max(0, i - 119);
@@ -1968,15 +1965,13 @@ function drawMACD(r, pane, a0, b0, barW) {
         ctx.font = "8px Consolas";
         ctx.fillText(c.above ? "上" : "下", x + ctx.measureText(lab).width / 2 + 7, yl);
         ctx.font = "bold 9px Consolas";
-        // 可信度(强/中/弱) + 面积背驰倾向(搞/跑) —— 纯展示，不进回测
+        // 可信度(强/中/弱) —— 纯展示，不进回测；面积背驰方向结论(搞/跑)已移除
         if (document.getElementById("ckMACDGrade").checked && c.grade) {
           const gc = c.grade === "strong" ? "#ff5b5b" : (c.grade === "mid" ? "#ffd75f" : "#7d8aa3");
           const gt = c.grade === "strong" ? "强" : (c.grade === "mid" ? "中" : "弱");
-          let tag = gt;
-          if (c.area && c.area.bias) tag += "·" + c.area.bias;
           ctx.font = "8px Microsoft YaHei";
           ctx.fillStyle = gc;
-          ctx.fillText(tag, x, c.type === "gold" ? yl + 11 : yl - 11);
+          ctx.fillText(gt, x, c.type === "gold" ? yl + 11 : yl - 11);
           ctx.font = "bold 9px Consolas";
         }
       }
