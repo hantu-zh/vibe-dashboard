@@ -397,7 +397,9 @@ def confirm_section():
 
 
 def main():
-    date = datetime.now().strftime("%Y-%m-%d")
+    # 期号=数据交易日（快照 trade_date），标题日期与"数据截至"永远一致；
+    # 早上/深夜补跑自动归到正确期号，不再出现"标题12-2、数据12-1"错位
+    date = E.get("trade_date") or datetime.now().strftime("%Y-%m-%d")
     data_date = E["trade_date"]
     # 分段门控：每段自己判断数据是否当日新鲜，stale 返回 None 被跳过
     etf = etf_section()
