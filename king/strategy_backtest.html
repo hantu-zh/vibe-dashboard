@@ -195,6 +195,14 @@
   <button class="btn" id="markBtn" style="background:linear-gradient(180deg,#2b5f9e,#1b3d6b);border-color:#5a8de0">📖 标记说明</button>
   <button class="btn" id="helpBtn" style="background:linear-gradient(180deg,#1f7a5c,#134e3a);border-color:#2fd69a">📘 使用说明</button>
   <span id="stockName"></span>
+  <select id="wlCat" style="margin-left:auto" title="选股公式联动：选分类拉取股票列表">
+    <option value="">📋 股票列表</option>
+    <option value="fbt">选股公式 · MA金叉+ZIG</option>
+    <option value="abc">选股公式 · ABC月线池</option>
+    <option value="dragon">金鳞化龙 · 平台突破</option>
+    <option value="ab">A/B 信号 · 筹码回踩</option>
+  </select>
+  <select id="wlStock" disabled style="max-width:210px"><option>先选分类</option></select>
   <span id="status"></span>
 </div>
 <div id="main">
@@ -3108,6 +3116,90 @@ document.getElementById("nSel").addEventListener("change", () => {
   }
 });
 resize();
+
+/* ── URL 参数直达：strategy_backtest.html?c=600519 自动填入并载入 ── */
+(function () {
+  const q = new URLSearchParams(location.search);
+  const qc = (q.get("c") || q.get("code") || "").trim();
+  if (qc) {
+    const el = document.getElementById("codeInput");
+    if (el && normCode(qc)) el.value = qc;
+  }
+})();
+
+/* ── 📋 股票列表：拉取4个选股公式结果，选票即载入，不用手动输代码 ── */
+const WL_CACHE = {};
+function wlFill(list, msg) {
+  const sel = document.getElementById("wlStock");
+  sel.innerHTML = "";
+  if (!list.length) {
+    sel.disabled = true;
+    sel.appendChild(new Option(msg || "列表为空"));
+    return;
+  }
+  sel.disabled = false;
+  sel.appendChild(new Option("共 " + list.length + " 只 · 点选载入", ""));
+  list.forEach(x => {
+    const o = document.createElement("option");
+    o.value = x.code;
+    o.textContent = (x.tag ? "[" + x.tag + "] " : "") + x.code + " " + (x.name || "");
+    sel.appendChild(o);
+  });
+}
+async function wlLoadCat(cat) {
+  if (WL_CACHE[cat]) return WL_CACHE[cat];
+  const rows = [];
+  if (cat === "abc") {
+    const d = await (await fetch("abc_pool.json?t=" + Date.now(), { cache: "no-store" })).json();
+    (d.members || []).forEach(m => rows.push({
+      code: String(m.code || "").replace(/^[a-z]+/i, ""),
+      name: m.name || "", tag: (m.grade && m.grade !== "-") ? m.grade : ""
+    }));
+  } else if (cat === "dragon") {
+    const d = await (await fetch("../jinlin_dragon.json?t=" + Date.now(), { cache: "no-store" })).json();
+    const day = (d.days || []).filter(x => x && (x.watch || x.premium)).pop();
+    (day ? (day.watch || []).concat(day.premium || []) : []).forEach(r => rows.push({
+      code: String(r.code || "").replace(/^[a-z]+/i, ""),
+      name: r.name || "", tag: r.type || ""
+    }));
+  } else if (cat === "fbt" || cat === "ab") {
+    const url = cat === "fbt" ? "formula_backtest.html?t=" + Date.now() : "ab_signal.html?t=" + Date.now();
+    const html = await (await fetch(url, { cache: "no-store" })).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const seen = new Set();
+    doc.querySelectorAll("tr[data-kline-code]").forEach(tr => {
+      const code = tr.getAttribute("data-kline-code");
+      if (!code || seen.has(code)) return;
+      seen.add(code);
+      const b = tr.querySelector(".b");
+      let tag = b ? b.textContent.trim() : "";
+      if (tag === "\u2014" || tag === "-") tag = "";
+      rows.push({ code, name: tr.getAttribute("data-kline-name") || "", tag });
+    });
+  }
+  const ok = rows.filter(r => /^\d{6}$/.test(r.code));
+  WL_CACHE[cat] = ok;
+  return ok;
+}
+document.getElementById("wlCat").addEventListener("change", async e => {
+  const cat = e.target.value;
+  const sel = document.getElementById("wlStock");
+  sel.innerHTML = ""; sel.disabled = true;
+  if (!cat) { sel.appendChild(new Option("先选分类")); return; }
+  sel.appendChild(new Option("加载中…"));
+  try {
+    wlFill(await wlLoadCat(cat));
+  } catch (err) {
+    wlFill([], "列表加载失败：" + err.message);
+  }
+});
+document.getElementById("wlStock").addEventListener("change", e => {
+  const code = e.target.value;
+  if (!code) return;
+  document.getElementById("codeInput").value = code;
+  doLoad();
+});
+
 doLoad();
 </script>
 </body>
