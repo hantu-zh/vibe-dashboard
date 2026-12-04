@@ -69,6 +69,13 @@ jobs:
         if: steps.gate.outputs.skip != 'true'
         run: pip install -q edge-tts imageio-ffmpeg pillow
 
+      - name: Cache Playwright browser
+        if: steps.gate.outputs.skip != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-v1
+
       - name: Setup browser for panel shots
         if: steps.gate.outputs.skip != 'true'
         run: |

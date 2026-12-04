@@ -270,6 +270,10 @@ def breadth_section():
 def activity_section():
     """市场活跃度备选口径：明确标注 fallback，不构成买卖信号。
     数据来自当天新鲜的 sector_snapshot + sector_funnel（fetch 层已严格校验日期）。"""
+    # 只在 breadth 快照非当日（stale）时才顶上；breadth 新鲜时必须缺席，
+    # 否则同一期里既有正常宽度段、又有"快照没更新"的备选段，自相矛盾。
+    if not AUX_STALE.get("breadth"):
+        return None
     if not ACT:
         return None
     lines = ["市场宽度的快照没更新，改用当天的板块轮动看活跃度。"]
