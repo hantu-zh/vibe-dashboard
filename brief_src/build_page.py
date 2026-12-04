@@ -396,7 +396,7 @@ font-size:13px;color:var(--ink)}}
 <div class="wrap">
   <header>
     <h1>{B["title"]}</h1>
-    <div class="updated"><span class="dot"></span>本期更新于 {update_time()}（数据抓取时间） · （周一至五）北京时间 21:40 更新</div>
+    <div class="updated"><span class="dot"></span>本期更新于 {update_time()}（数据抓取时间） · 周一至五数据，次日 09:00 起更新</div>
     <div class="meta">{B["date"]} · 全文 {T["total"]:.0f} 秒 · 点句子可跳转播放</div>
     <div class="src">点底部播放键收听，文字随语音逐句高亮；每段右上角可单独播报；正文里<span style="border-bottom:1px dashed var(--accent);color:var(--accent)">虚线词</span>点按可看名词解释；播放器可 ▾ 收成悬浮球</div>
   </header>
