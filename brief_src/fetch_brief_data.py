@@ -230,6 +230,8 @@ def build_breadth(raw):
         "backfill": bool(raw.get("backfill")),
         "up": rawd.get("up"), "down": rawd.get("down"), "flat": rawd.get("flat"),
         "total": rawd.get("total"), "zt": rawd.get("zt"), "dt": rawd.get("dt"),
+        "max_lb": rawd.get("max_lb"),
+        "seal_rate": round(der.get("seal_rate"), 2) if der.get("seal_rate") is not None else None,
         "up_ratio": round(der.get("up_ratio"), 1) if der.get("up_ratio") is not None else None,
         "factors": ranked,
     }
@@ -451,9 +453,13 @@ def build():
     try:
         inject = json.loads((HERE / "event_inject.json").read_text(encoding="utf-8"))
         inject_events = [e for e in (inject.get("events") or []) if e.get("short")]
+        # 突发/重大事件点评：只取 date 等于本期数据交易日的条目，避免旧事件串场
+        inject_reviews = [r for r in (inject.get("reviews") or [])
+                          if r.get("date") == expected.isoformat() and r.get("lines")]
     except Exception as e:
         print(f"event_inject skipped: {type(e).__name__}: {e}", file=sys.stderr)
         inject_events = []
+        inject_reviews = []
 
     etf = {
         "trade_date": snap.get("trade_date"),
@@ -548,6 +554,7 @@ def build():
         "activity": activity,
         "aux_stale": aux_stale,
         "inject_events": inject_events,
+        "inject_reviews": inject_reviews,
         "source_urls": SOURCES,
     }
     (HERE / "digest.json").write_text(json.dumps(digest, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -432,6 +432,41 @@ def confirm_section():
             "evidence": [{"name": nm, "ok": bool(ok), "desc": ds} for nm, ok, ds in ev]}
 
 
+def review_section():
+    """突发/重大事件点评 = 外部事件（注入清单，按期号过滤）+ 本地情绪内核（breadth 同源）。
+    两条来源都没有则整段缺席，不影响正常出稿。情绪句只用与简报同一数据日的冻结收盘数据。"""
+    reviews = D.get("inject_reviews") or []
+    lines = []
+    for r in reviews[:2]:
+        for ln in (r.get("lines") or []):
+            if ln:
+                lines.append(ln)
+
+    # 情绪内核：直接引用看板「市场情绪·赚钱效应」同源数据（breadth_snapshot），
+    # 数据日必须等于本期数据交易日，避免拿盘中/次日快照串进前一交易日的简报。
+    B = D.get("breadth") or {}
+    if (B and B.get("trading_day") == E.get("trade_date")
+            and B.get("score") is not None and B.get("up") is not None):
+        seal = f"{B['seal_rate']:.1f}%" if B.get("seal_rate") is not None else "暂无"
+        lb = f"{B['max_lb']}板" if B.get("max_lb") is not None else "暂无"
+        inner = (f"再看情绪内核，赚钱效应{B['score']:.0f}分，档位是{B['level_txt']}。"
+                 f"涨停{B.get('zt')}家、跌停{B.get('dt')}家，最高板{lb}，"
+                 f"封板率{seal}，还没回到六成上方。")
+        if lines:
+            lines.append("把外围和内盘放一起，" + inner + "外围扰动叠加偏冷的投机情绪，"
+                         "先按状态识别看待，别急着下方向。")
+        else:
+            lines.append(inner)
+
+    if not lines:
+        return None
+    r0 = reviews[0] if reviews else {}
+    label = r0.get("label") or ("市场点评" if not reviews else "突发点评")
+    headline = r0.get("headline") or ("影响市场的突发与重大事件" if reviews else "情绪内核速览")
+    return {"id": "review", "label": label, "headline": headline,
+            "data_date": E["trade_date"], "metrics": [], "lines": lines}
+
+
 def main():
     # 期号=数据交易日（快照 trade_date），标题日期与"数据截至"永远一致；
     # 早上/深夜补跑自动归到正确期号，不再出现"标题12-2、数据12-1"错位
@@ -444,6 +479,7 @@ def main():
     bd, ch, gj = breadth_section(), chan_section(), gjd_section()
     act = activity_section()      # breadth stale 时的备选顶上
     cf = confirm_section()
+    rv = review_section()         # 突发/重大事件点评（按期号注入，无则缺席）
 
     # 开场口径随降级动态调整，不说"从情绪到技术"（那几段可能已缺席）
     degraded = [n for n, s in (("跨资产", rg), ("市场宽度", bd), ("大盘技术", ch)) if s is None]
@@ -479,6 +515,7 @@ def main():
             *([gj] if gj else []),
             *([rg] if rg else []),
             *([cf] if cf else []),
+            *([rv] if rv else []),
             {"id": "closing", "label": "结尾", "headline": "风险提示", "metrics": [],
              "lines": [
                  "以上就是今天的简报。",
@@ -490,7 +527,7 @@ def main():
     chars = sum(len(l) for s in brief["sections"] for l in s["lines"])
     (HERE / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"OK -> brief.json  ({n} 句 / {chars} 字)")
-    for x in (etf, vt, bd, act, ch, gj, rg, cf):
+    for x in (etf, vt, bd, act, ch, gj, rg, cf, rv):
         if x:
             print(x["id"] + (" [备选]" if x.get("fallback") else "") + ":", x["headline"])
     print("已跳过(stale):", "， ".join(degraded) if degraded else "无")
