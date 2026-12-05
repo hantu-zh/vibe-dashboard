@@ -2,11 +2,12 @@
 #
 # 流程：抓线上数据(含外围速览) -> 规则模板写文案 -> 面板截图(可选) -> edge-tts 合成语音 -> 生成网页 ->
 #       按日期归档（保留半年）-> git commit 推回 main -> Pages 自动发布
-# 触发：次日（数据交易日 T 的下一日）北京 09:00 主 + 09:20/09:40 备（UTC 01:00/01:20/01:40，周二至周六）；
+# 触发：数据交易日 T 的次日 T+1 北京 09:00 主 + 09:20/09:40 备（UTC 01:00/01:20/01:40，周二至周六）；
 #       另由 sync.yml 自续循环在 09-13 点 watchdog 兜底 dispatch（绕开 GitHub schedule 丢调度）。
 # 期号：数据交易日 T = expected_trade_day(run_time)，与 fetch_brief_data.py 同源；T+1 早上发布 T 期。
+# 生成时点守卫：仅当「运行日 > 数据交易日」才出稿；当天深夜误触发一律跳过，杜绝数据未齐就生成。
 # 防重复：按「期望交易日」匹配已发布期号，任一触发若该期已发布则整段跳过；
-#       手动 dispatch 可传 force=true 强制重生成。
+#       手动 dispatch 可传 force=true 强制重生成（豁免时点守卫）。
 # 依赖：edge-tts、imageio-ffmpeg（合成需要 ffmpeg）；数据源全在 Pages 上，无 Key
 name: daily voice brief
 
@@ -39,7 +40,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Skip if expected trade day's brief already published
+      - name: Gate - T+1 window + already published
         id: gate
         run: |
           # 期号 = 数据交易日 T（不是运行日 T+1），与 fetch_brief_data.py 同源计算
@@ -48,6 +49,24 @@ jobs:
           import fetch_brief_data as f
           print(f.expected_trade_day(datetime.now(f.CST)).isoformat())
           ")
+          # 生成时点守卫：只有在「数据交易日的次日及以后」才出 T 期。
+          # 当天 15:00 后到深夜跑，expected_trade_day 会返回当天，此时三块上游数据尚未落地，
+          # 曾导致 12-04 期在北京 21:30 提前生成、跨资产/宽度/技术被跳过。此处一律拦下，
+          # 交给 sync.yml 次日 09-13 点的 watchdog 补发。force=true 人工强制时豁免。
+          if [ "${{ inputs.force }}" != "true" ]; then
+            EARLY=$(cd brief_src && python3 -c "
+            from datetime import datetime
+            import fetch_brief_data as f
+            n = datetime.now(f.CST)
+            e = f.expected_trade_day(n)
+            print('1' if n.date() <= e else '0')
+            ")
+            if [ "$EARLY" = "1" ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "运行时点未到数据交易日次日（数据交易日 $EXP），跳过；由次日 watchdog 补发"
+              exit 0
+            fi
+          fi
           if [ "${{ inputs.force }}" = "true" ]; then
             echo "skip=false" >> "$GITHUB_OUTPUT"
             echo "force=true，强制重生成"
