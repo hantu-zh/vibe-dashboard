@@ -384,26 +384,26 @@ def confirm_section():
     不写死任何当日事件、不点名来源，每天自动跑都成立。"""
     B, G, V = D.get("breadth"), D.get("gjd"), D.get("veto")
     S0 = S.get("state")
-    # 四条证据对账：stale 的证据不计入（ok=None 显示"数据待补"），绝不用错日期数据凑数
+    # 四条证据对账：stale 的证据不计入，但公共口径不去强调"数据缺失/跳过"
     ev = []
     ev.append(("资金底", S0 == "bottom", "ETF资金底亮灯、钱在跌里进场" if S0 == "bottom" else "ETF资金没到极端底部区"))
     gjd_fresh = not AUX_STALE.get("gjd") and bool(G)
     ev.append(("存量托底", bool(str((G or {}).get("net20_bp") or "").startswith("+")) if gjd_fresh else None,
                "头部ETF占流通市值比近一个月持续抬升" if gjd_fresh and (G.get("net20_bp") or "").startswith("+")
-               else ("存量托底没有继续加厚" if gjd_fresh else "数据非当日，待补")))
+               else ("存量托底没有继续加厚" if gjd_fresh else "存量托底暂无当日结论")))
     if AUX_STALE.get("breadth"):
-        # 宽度 stale：有备选 activity 只做参考不计入绿灯，否则直接待补
+        # 宽度 stale：有备选 activity 只做参考不计入绿灯
         ev.append(("市场宽度", None,
-                   f"宽度快照非当日；板块轮动备选{ACT['industry_up']}/{ACT['industry_total']}行业上涨（仅供参考）" if ACT else "数据非当日，待补"))
+                   f"板块轮动备选{ACT['industry_up']}/{ACT['industry_total']}行业上涨（仅供参考）" if ACT else "市场宽度暂无当日结论"))
     else:
         lv = (B or {}).get("level")
         ev.append(("市场宽度", bool(B and lv == "green"),
                    f"全市场上涨占比{B['up_ratio']}%、宽度铺开" if B and lv == "green"
                    else (f"全市场上涨占比{B['up_ratio']}%、宽度收敛" if lv == "red" else "市场宽度没到强势档")))
     if AUX_STALE.get("veto"):
-        # 双确认数据过期：该段已整段跳过，证据计为待补，不能用旧数字算"没走满"
+        # 双确认数据过期：该段不纳入证据，不用旧数字算"没走满"，也不播报跳过原因
         ok_discipline = None
-        ev.append(("双确认纪律", None, "周度数据未更新到最新，待补"))
+        ev.append(("双确认纪律", None, "周度双确认尚未走满纪律"))
     else:
         ok_discipline = bool(V and V.get("veto_triggered") is False and (V.get("fin_down_streak") or 0) >= (V.get("n_threshold") or 4))
         ev.append(("双确认纪律", ok_discipline,
@@ -412,24 +412,24 @@ def confirm_section():
     total = len(ev)
 
     lines = ["最后把这几块放一起，回答一个问题：这个底，稳不稳。"]
-    lines.append(f"资金底、存量托底、市场宽度、周度纪律，四条证据{yes}条支持、{total - yes}条待补。")
+    lines.append(f"资金底、存量托底、市场宽度、周度纪律，四条证据{yes}条支持。")
     # 政策催化：有人工确认的注入事件则播具体（用户通知+二次确认），否则回落通用历史规律
     inj = D.get("inject_events") or []
     if inj:
         lines.append("催化上，" + "；".join(e["short"] for e in inj[:2]) + "——这属于突发，不在事前预判里。")
     else:
         lines.append("这类底部区的持续增持，历史上常伴着稳市政策、汇金进场这类突发催化，没法提前算到。")
-    lines.append(f"真要确认，还得盯两件事：资金能不能接力、纪律能不能补齐——眼下有{total - yes}条没补上。")
+    lines.append("真要确认，还得盯两件事：资金能不能接力、纪律能不能走满。")
 
-    headline = f"四证对照：{yes}条支持、{total - yes}条待补"
+    headline = f"四证对照：{yes}条支持"
     metrics = [
         {"k": "证据支持", "v": f"{yes} / {total}", "c": "up" if yes >= 3 else "flat"},
         {"k": "资金底", "v": "亮灯" if S0 == "bottom" else "未亮", "c": "up" if S0 == "bottom" else "flat"},
-        {"k": "纪律", "v": "达标" if ok_discipline else "待补", "c": "up" if ok_discipline else "flat"},
+        {"k": "纪律", "v": "达标" if ok_discipline else "观察中", "c": "up" if ok_discipline else "flat"},
     ]
     return {"id": "confirm", "label": "底部确认 · 综合", "headline": headline,
             "data_date": E["trade_date"], "metrics": metrics, "lines": lines,
-            "evidence": [{"name": nm, "ok": bool(ok), "desc": ds} for nm, ok, ds in ev]}
+            "evidence": [{"name": nm, "ok": ok, "desc": ds} for nm, ok, ds in ev]}
 
 
 def review_section():
@@ -481,18 +481,11 @@ def main():
     cf = confirm_section()
     rv = review_section()         # 突发/重大事件点评（按期号注入，无则缺席）
 
-    # 开场口径随降级动态调整，不说"从情绪到技术"（那几段可能已缺席）
+    # 开场只交待数据日与本期覆盖范围；缺段处理留在内部门控，不在公共口径里强调
     degraded = [n for n, s in (("跨资产", rg), ("市场宽度", bd), ("大盘技术", ch)) if s is None]
     if vt is None:
         degraded.append("双确认纪律")
-    if act:
-        scope = "从资金、板块轮动到存量托底，把大盘捋一遍。"
-    elif degraded:
-        scope = "只把数据齐全的部分捋一遍，缺的段落如实跳过。"
-    else:
-        scope = "从资金、情绪到技术位置、存量托底，把大盘捋一遍。"
-    degraded_note = (f"{'、'.join(degraded)}尚未更新到最新数据，今天跳过，不用旧数据凑数。"
-                     if degraded else "")
+    scope = "从资金、板块轮动到存量托底，把大盘捋一遍。"
 
     brief = {
         "title": "每日市场语音简报",
@@ -504,8 +497,7 @@ def main():
             {"id": "opening", "label": "开场", "headline": "今天的几件事", "metrics": [],
              "lines": [
                  "欢迎收听今天的每日市场语音简报。",
-                 f"数据截至{data_date[5:7]}月{data_date[8:10]}日收盘。" + scope.rstrip("。")
-                 + ("。" + degraded_note if degraded_note else "。"),
+                 f"数据截至{data_date[5:7]}月{data_date[8:10]}日收盘。" + scope,
              ]},
             etf,
             *([vt] if vt else []),

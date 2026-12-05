@@ -177,9 +177,9 @@ def ev_table_html(sec):
         if ok is True:
             mark, cls = "✓ 支持", "ok"
         elif ok is None:
-            mark, cls = "⏳ 待观察", "warn"
+            mark, cls = "观察中", "warn"
         else:
-            mark, cls = "⏳ 待补", "warn"
+            mark, cls = "未满足", "warn"
         rows.append(
             f'<tr><td class="ev-name">{e["name"]}</td>'
             f'<td class="ev-mark {cls}">{mark}</td>'
