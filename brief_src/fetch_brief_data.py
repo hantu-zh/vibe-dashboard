@@ -180,6 +180,7 @@ def build_veto(raw):
         "hs300_close": close,
         "last_week": {"date": last[0], "fin": last[1], "idx": last[2],
                       "both": last[3], "veto": last[4]} if last else None,
+        "data_date": raw.get("date"),   # 顶层数据日（如 2026-11-21），供周度新鲜度判定
         "both_down_run": [{"date": w[0], "fin": w[1], "idx": w[2], "veto": w[4]} for w in run],
         "longest_both_run": {
             "start": longest[0][0], "end": longest[-1][0], "weeks": len(longest),
@@ -405,6 +406,24 @@ def build():
     for k, d in (("etf_snapshot", etf_date), ("etf_signal", sig_date), ("regime", reg_date)):
         stale[k] = not _is_fresh(d)
 
+    # 双确认段：周度数据，允许"数据周末在本周或上周"；落后两周即视为过期，
+    # 由 gen 层整段跳过，绝不拿几周前的融资/指数数字冒充当期信号。
+    veto = build_veto(raw.get("veto"))
+    veto_stale = None
+    veto_week = None
+    if veto:
+        vd = veto.get("data_date") or (veto.get("last_week") or {}).get("date")
+        try:
+            d = datetime.strptime(str(vd)[:10], "%Y-%m-%d").date()
+            veto_week = d.isocalendar()[:2]
+            cur_week = expected.isocalendar()[:2]
+            # 允许滞后 1 周（周度数据 T+1 才落地）；落后 ≥2 周判过期
+            veto_stale = (cur_week[0] * 52 + cur_week[1]) - (veto_week[0] * 52 + veto_week[1]) > 1
+        except Exception:
+            veto_stale = None
+    # 双确认段过期留痕在 stale_flags(aux_veto)，但不阻断整期出稿：
+    # gen_brief_rules 会整段跳过它，其余照常生成（辅助源分段降级，同 breadth/chan）。
+
     # 大盘分析三块：过期纳入硬性 guard（stale[aux_*]），抓取失败(None)只降级不阻断
     breadth = build_breadth(raw.get("breadth"))
     gjd = build_gjd(raw.get("gjd"))
@@ -422,7 +441,8 @@ def build():
             aux_stale[k] = (not _is_fresh(datetime.strptime(ds, "%Y-%m-%d").date())) if ds else None
         except Exception:
             aux_stale[k] = None
-    # 大盘分析三块纳入硬性 guard：任一确认过期即阻断出稿（值为 None 表示抓取失败/未知，不阻断）
+    aux_stale["veto"] = veto_stale
+    # 过期段纳入硬性 guard：任一确认过期即阻断出稿（值为 None 表示抓取失败/未知，不阻断）
     for k, v in aux_stale.items():
         if v is True:
             stale["aux_" + k] = True
@@ -512,7 +532,6 @@ def build():
         "note": sent.get("note"),
     }
     macro = fetch_macro()
-    veto = build_veto(raw.get("veto"))
 
     digest = {
         "fetched_at": datetime.now(CST).isoformat(timespec="seconds"),

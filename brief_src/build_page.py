@@ -33,12 +33,11 @@ def fmt(s):
 
 
 def update_time():
-    """页面更新提示：用本期数据抓取时间，和「数据截至」分开标。"""
-    raw = D.get("fetched_at") or ""
-    try:
-        return datetime.fromisoformat(raw).strftime("%Y-%m-%d %H:%M")
-    except Exception:
-        return raw[:16].replace("T", " ")
+    """统一口径：数据交易日 T 的数据，交易次日 T+1 上午 09:00 生成。
+    不再显示抓取时刻——Actions 调度常延迟数小时（曾出现 21:31 生成），
+    抓取时刻会漂移，与「次日 09:00 出报」的约定自相矛盾。"""
+    d = T.get("data_date") or ""
+    return f"数据截至 {d} · 交易次日 09:00 生成" if d else "交易次日 09:00 生成"
 
 
 # 短标签：结论卡与锚点导航共用
@@ -396,7 +395,7 @@ font-size:13px;color:var(--ink)}}
 <div class="wrap">
   <header>
     <h1>{B["title"]}</h1>
-    <div class="updated"><span class="dot"></span>本期更新于 {update_time()}（数据抓取时间） · 周一至五数据，次日 09:00 起更新</div>
+    <div class="updated"><span class="dot"></span>{update_time()}</div>
     <div class="meta">{B["date"]} · 全文 {T["total"]:.0f} 秒 · 点句子可跳转播放</div>
     <div class="src">点底部播放键收听，文字随语音逐句高亮；每段右上角可单独播报；正文里<span style="border-bottom:1px dashed var(--accent);color:var(--accent)">虚线词</span>点按可看名词解释；播放器可 ▾ 收成悬浮球</div>
   </header>

@@ -50,29 +50,29 @@ def etf_today_lines():
     # 精简版（语音 300s 硬上限）：3 句内讲清「当日增减 vs 涨跌」的背离，细节留在指标卡/页面
     flow_txt = f"净赎回{abs(nf)}亿" if nf < 0 else (f"净申购{nf}亿" if nf > 0 else "申赎基本持平")
     updown = f"{au}只涨、{ad}只跌" if (au is not None and ad is not None) else ""
-    head = f"再看当天这一笔,全池{flow_txt}" + (f",{updown}" if updown else "") + "。"
+    head = f"再看当天这一笔，全池{flow_txt}" + (f"，{updown}" if updown else "") + "。"
 
     verdict = None
     if nf < 0 and up_strong:
-        second = "价涨钱撤,逢涨兑现,不是增量进场。"
+        second = "价涨钱撤，逢涨兑现，不是增量进场。"
         verdict = "价涨钱撤"
     elif nf > 0 and dn_strong:
-        second = "价在跌、钱在进,这是跌里承接,和资金底口径对上了。"
+        second = "价在跌、钱在进，这是跌里承接，和资金底口径对上了。"
         verdict = "跌里承接"
     elif nf < 0 and dn_strong:
-        second = "价跌钱也撤,杀跌和赎回同向,弱势还在延续。"
+        second = "价跌钱也撤，杀跌和赎回同向，弱势还在延续。"
     elif nf > 0 and up_strong:
-        second = "价涨钱也进,量价同向,但单日不构成趋势。"
+        second = "价涨钱也进，量价同向，但单日不构成趋势。"
     else:
-        second = "涨跌和申赎方向不一致,单日信号弱,只做记录不下判断。"
+        second = "涨跌和申赎方向不一致，单日信号弱，只做记录不下判断。"
 
     # 补回被压时长砍掉的结构分化：宽基在撤、成长在进，这是「价涨钱撤」的题眼
     outs = T.get("top_out") or []
     ins = T.get("top_in") or []
     if outs and ins and nf < 0:
         o, i = outs[0], ins[0]
-        second += (f"拆开看,{o['name']}单日撤了{abs(o['flow_yi'])}亿是主要拖累,"
-                   f"但{i['name']}反倒进了{i['flow_yi']}亿——撤的是宽基,进的是成长。")
+        second += (f"拆开看，{o['name']}单日撤了{abs(o['flow_yi'])}亿是主要拖累，"
+                   f"但{i['name']}反倒进了{i['flow_yi']}亿——撤的是宽基，进的是成长。")
     # 评判已由 second 给出；免责套话只在结尾统一说一次，中间不重复
     return [head, second], verdict
 
@@ -83,20 +83,20 @@ def etf_section():
     ratio20 = E["ratio20"]
     flow20, pr, pidx = S["flow20_yi"], S["pr"], S["pidx"]
     sb = D["etf"]["stats_bottom"]
-    lines = ["先看背景,ETF资金观测台。"]
+    lines = ["先看背景，ETF资金观测台。"]
 
     if state == "bottom":
-        lines.append(f"20天净申购{flow20}亿,流温度{F(S['ratio'])}%、历史{pr}分位,指数却在120日的{pidx}分位。")
+        lines.append(f"20天净申购{flow20}亿，流温度{F(S['ratio'])}%、历史{pr}分位，指数却在120日的{pidx}分位。")
         if ratio20 < 0.9:
-            lines.append(f"钱在跌里进场,但成交只有20日均量的{F(ratio20,2)}倍——有人接盘,没人抢筹。")
+            lines.append(f"钱在跌里进场，但成交只有20日均量的{F(ratio20,2)}倍——有人接盘，没人抢筹。")
         elif ratio20 > 1.15:
-            lines.append(f"钱在跌里进场,成交放大到20日均量的{F(ratio20,2)}倍,量能跟上了。")
+            lines.append(f"钱在跌里进场，成交放大到20日均量的{F(ratio20,2)}倍，量能跟上了。")
         else:
-            lines.append(f"钱在跌里进场,成交在20日均量的{F(ratio20,2)}倍附近,量能不温不火。")
-        lines.append(f"历史{sb['n']}段同类信号,20日中位{sgn(sb['t20m'])}、胜率{sb['t20w']}%。")
-        tail = "资金底,不是买点。"
+            lines.append(f"钱在跌里进场，成交在20日均量的{F(ratio20,2)}倍附近，量能不温不火。")
+        lines.append(f"历史{sb['n']}段同类信号，20日中位{sgn(sb['t20m'])}、胜率{sb['t20w']}%。")
+        tail = "资金底，不是买点。"
         if ratio20 < 0.9:
-            tail += "确认看放量上行,失效看跌破近月低点且赎回放大。"
+            tail += "确认看放量上行，失效看跌破近月低点且赎回放大。"
         else:
             tail += "盯住后续量价能不能接力。"
         lines.append(tail)
@@ -108,10 +108,10 @@ def etf_section():
         ]
     elif state == "top":
         sp = D["etf"]["stats_top"]
-        lines.append(f"宽基资金持续净赎回,20日累计{flow20}亿,却处在历史{pr}分位的高位。")
-        lines.append("钱在涨里撤退,这是顶部出逃区。")
-        lines.append(f"历史上{sp['n']}段同类信号,60日胜率只有{sp['t60w']}%,三个周期中位全为负。")
-        lines.append("资金边拉边撤,注意控制仓位,别在高位追。")
+        lines.append(f"宽基资金持续净赎回，20日累计{flow20}亿，却处在历史{pr}分位的高位。")
+        lines.append("钱在涨里撤退，这是顶部出逃区。")
+        lines.append(f"历史上{sp['n']}段同类信号，60日胜率只有{sp['t60w']}%，三个周期中位全为负。")
+        lines.append("资金边拉边撤，注意控制仓位，别在高位追。")
         headline = "资金边拉边撤，注意高位风险"
         metrics = [
             {"k": "20 日净申赎", "v": f"{flow20} 亿", "c": "down"},
@@ -119,9 +119,9 @@ def etf_section():
             {"k": "指数分位", "v": f"{pidx}%", "c": "up"},
         ]
     elif state == "warm":
-        lines.append(f"资金在进,历史{pr}分位,但指数不在{('低' if pidx < 50 else '相对低')}位。")
-        lines.append("这类组合历史上不构成底部信号,只说明承接较强。")
-        lines.append("跟随意义有限,先观察,别急着下结论。")
+        lines.append(f"资金在进，历史{pr}分位，但指数不在{('低' if pidx < 50 else '相对低')}位。")
+        lines.append("这类组合历史上不构成底部信号，只说明承接较强。")
+        lines.append("跟随意义有限，先观察，别急着下结论。")
         headline = "流入偏多，但还不是底部信号"
         metrics = [
             {"k": "历史分位", "v": f"{pr}%", "c": "up"},
@@ -129,9 +129,9 @@ def etf_section():
             {"k": "核心池量比", "v": f"{F(ratio20,2)}×", "c": "flat"},
         ]
     elif state == "cool":
-        lines.append(f"资金在退,历史{pr}分位,而价格并不低。")
-        lines.append("多出现在上涨后的整理期,观察是否升级为顶部出逃。")
-        lines.append("先减一分急躁,盯住资金有没有继续流出。")
+        lines.append(f"资金在退，历史{pr}分位，而价格并不低。")
+        lines.append("多出现在上涨后的整理期，观察是否升级为顶部出逃。")
+        lines.append("先减一分急躁，盯住资金有没有继续流出。")
         headline = "流出偏空，观察是否升级"
         metrics = [
             {"k": "历史分位", "v": f"{pr}%", "c": "down"},
@@ -139,9 +139,9 @@ def etf_section():
             {"k": "核心池量比", "v": f"{F(ratio20,2)}×", "c": "flat"},
         ]
     else:  # neutral / unknown
-        lines.append(f"资金流温度{F(S['ratio'])}%,处在历史{pr}分位,指数在120日{pidx}分位。")
-        lines.append("既没有极端承接,也没有明显出逃,中性区不下结论。")
-        lines.append("继续观察,等信号走到极端再动。")
+        lines.append(f"资金流温度{F(S['ratio'])}%，处在历史{pr}分位，指数在120日{pidx}分位。")
+        lines.append("既没有极端承接，也没有明显出逃，中性区不下结论。")
+        lines.append("继续观察，等信号走到极端再动。")
         headline = "资金中性，等信号明确"
         metrics = [
             {"k": "流温度", "v": f"{F(S['ratio'])}%", "c": "flat"},
@@ -169,7 +169,7 @@ def regime_section():
     rg, up, down = R["regime"], R["up"], R["down"]
     lvl = (R.get("level") or "").replace("⚠️", "").strip()
     n = R["event_count"]
-    lines = ["再看背景,跨资产共振。"]
+    lines = ["再看背景，跨资产共振。"]
 
     cross = R.get("last_cross_up_2_5") or {}
     cd = cross.get("date")
@@ -178,18 +178,18 @@ def regime_section():
 
     if rg >= 2.5:
         cstr = f"{int(cd[5:7])}月{int(cd[8:10])}号" if cd else ""
-        lines.append(f"海外{up}升{down}降,共振{rg}档" + (f",{cstr}上穿、连续{cont}天" if cstr else "") +
-                     (f",沪深300{F(close,0)}点" if close else "") + f";状态是{lvl}。")
-        lines.append("这是风险释放的观察窗,不是减仓指令。")
+        lines.append(f"海外{up}升{down}降，共振{rg}档" + (f"，{cstr}上穿、连续{cont}天" if cstr else "") +
+                     (f"，沪深300{F(close,0)}点" if close else "") + f";状态是{lvl}。")
+        lines.append("这是风险释放的观察窗，不是减仓指令。")
         headline = "海外波动齐升，先别急着抄底"
     elif rg >= 1.5:
-        lines.append(f"共振处在{rg}档,方向有分歧,还没到齐升的风险确认。")
-        lines.append(f"面板状态是{lvl}。盯住档位会不会继续抬升,再决定要不要更谨慎。")
+        lines.append(f"共振处在{rg}档，方向有分歧，还没到齐升的风险确认。")
+        lines.append(f"面板状态是{lvl}。盯住档位会不会继续抬升，再决定要不要更谨慎。")
         headline = "海外波动分歧，关注档位变化"
     else:
-        lines.append(f"共振强度只有{rg}档,海外波动整体平缓。")
-        lines.append(f"面板状态是{lvl},风险信号不强。")
-        lines.append("按状态管理,不必过度反应。")
+        lines.append(f"共振强度只有{rg}档，海外波动整体平缓。")
+        lines.append(f"面板状态是{lvl}，风险信号不强。")
+        lines.append("按状态管理，不必过度反应。")
         headline = "海外波动平缓，风险信号不强"
 
     metrics = [
@@ -203,6 +203,9 @@ def regime_section():
 
 # ---------- 双确认段（周度，单独口径） ----------
 def veto_section():
+    # 周度数据落后两周即整段跳过，绝不拿旧数字冒充当期信号
+    if AUX_STALE.get("veto"):
+        return None
     V = D.get("veto") or {}
     if not V:
         return None
@@ -245,22 +248,33 @@ def breadth_section():
         return None
     full = [x for x in B["factors"] if x.get("full")]
     weak = [x for x in B["factors"] if not x.get("full")]
+    level = B.get("level")
     lines = ["接着看市场宽度，也就是全市场的赚钱效应。"]
     lines.append(f"情绪总分{B['score']:.0f}分，档位是{B['level_txt']}。")
     if B.get("up") is not None and B.get("down") is not None:
-        lines.append(f"全市场涨{B['up']}家、跌{B['down']}家，上涨占比{B['up_ratio']}%，宽度是铺开的。")
+        # 宽度措辞跟档位走，不再写死"铺开"：强势=铺开 / 震荡=分化 / 退潮=收敛
+        spread = {"green": "宽度是铺开的", "yellow": "宽度是分化的",
+                  "red": "宽度明显收敛"}.get(level, "宽度按档位看")
+        lines.append(f"全市场涨{B['up']}家、跌{B['down']}家，上涨占比{B['up_ratio']}%，{spread}。")
     if full:
         names = "、".join(x["label"] for x in full[:4])
         lines.append(f"六个因子里，{names}都拿了满分，说明不只是指数在涨。")
     if weak:
-        w = weak[0]
-        lines.append(f"唯一没拿满的是{w['label']}，{w['score']}比{w['max']}，热度还差点意思。")
-    lines.append("分数只是当下的温度计,不代表明天还能接着涨。")
-    headline = "赚钱效应铺开，但情绪分不是买点"
+        # 没拿满可能不止一个，措辞随数量变化
+        if len(weak) == 1:
+            w = weak[0]
+            lines.append(f"唯一没拿满的是{w['label']}，{w['score']}比{w['max']}，热度还差点意思。")
+        else:
+            names = "、".join(x["label"] for x in weak[:3])
+            lines.append(f"没拿满的是{names}等{len(weak)}项，热度还差点意思。")
+    lines.append("分数只是当下的温度计，不代表明天还能接着涨。")
+    headline = {"green": "赚钱效应铺开，但情绪分不是买点",
+                "yellow": "赚钱效应分化，情绪分不是买点",
+                "red": "赚钱效应退潮，情绪分不是买点"}.get(level, "赚钱效应看档位，情绪分不是买点")
     metrics = [
-        {"k": "情绪总分", "v": f"{B['score']:.0f} 分 · {B['level_txt']}", "c": "up" if B["level"] == "green" else "flat"},
-        {"k": "上涨占比", "v": f"{B['up_ratio']}%", "c": "up"},
-        {"k": "涨跌家数", "v": f"{B['up']}/{B['down']}", "c": "up"},
+        {"k": "情绪总分", "v": f"{B['score']:.0f} 分 · {B['level_txt']}", "c": "up" if level == "green" else ("down" if level == "red" else "flat")},
+        {"k": "上涨占比", "v": f"{B['up_ratio']}%", "c": "up" if (B.get("up_ratio") or 0) >= 50 else "down"},
+        {"k": "涨跌家数", "v": f"{B['up']}/{B['down']}", "c": "up" if (B.get("up") or 0) >= (B.get("down") or 0) else "down"},
     ]
     return {"id": "breadth", "label": "市场宽度 · 赚钱效应", "headline": headline,
             "data_date": B.get("trading_day"), "metrics": metrics, "lines": lines}
@@ -280,19 +294,19 @@ def activity_section():
     iu, it = ACT.get("industry_up"), ACT.get("industry_total")
     cu, ct = ACT.get("concept_up"), ACT.get("concept_total")
     if iu is not None and it:
-        lines.append(f"行业板块里{iu}个涨、{it - iu}个跌,上涨占比{100 * iu / it:.0f}%。")
+        lines.append(f"行业板块里{iu}个涨、{it - iu}个跌，上涨占比{100 * iu / it:.0f}%。")
     if cu is not None and ct:
-        lines.append(f"概念板块{cu}个涨、{ct - cu}个跌,热度集中在少数题材。")
+        lines.append(f"概念板块{cu}个涨、{ct - cu}个跌，热度集中在少数题材。")
     tc = ACT.get("top_concept") or []
     if tc:
         names = "、".join(f"{x['name']}涨{x['change']}%" for x in tc[:3] if x.get("change") is not None)
         if names:
-            lines.append(f"领涨的是{names},轮动方向偏资源材料。")
+            lines.append(f"领涨的是{names}，轮动方向偏资源材料。")
     tb = ACT.get("top_board") or []
     if tb and tb[0].get("rps60") is not None:
         b = tb[0]
-        lines.append(f"RPS最强的板块是{b['name']},60日强弱分位{b['rps60']}。")
-    lines.append("板块热度是状态识别,轮动快、不代表能持续,别当买点。")
+        lines.append(f"RPS最强的板块是{b['name']}，60日强弱分位{b['rps60']}。")
+    lines.append("板块热度是状态识别，轮动快、不代表能持续，别当买点。")
     headline = f"板块轮动备选口径：{iu}/{it}行业上涨"
     metrics = [
         {"k": "行业上涨", "v": f"{iu}/{it}", "c": "up" if iu and it and iu / it >= 0.5 else "down"},
@@ -339,7 +353,18 @@ def gjd_section():
     lines = ["最后一块，国家队的存量托底。"]
     lines.append(f"四只头部沪深300ETF，占沪深300流通市值的{G['ratio_pct']}%，处在近252个交易日的{G['ratio_pct252']}分位。")
     if G.get("net20_bp"):
-        lines.append(f"近20日净申购强度{G['net20_bp']}，同期指数{G['px20'] or '持平'}，增量资金和价格同向。")
+        # 资金与价格方向随数据走，不写死"同向"：当前 +34.8bp / 指数 -1.2% 是量升价跌
+        bp = str(G["net20_bp"])
+        px = str(G.get("px20") or "持平")
+        if bp.startswith("+") and px.startswith("-"):
+            rel = "量升价跌，托而不举"
+        elif bp.startswith("-") and px.startswith("+"):
+            rel = "量价背离，涨里撤退"
+        elif (bp.startswith("+") and px.startswith("+")) or (bp.startswith("-") and px.startswith("-")):
+            rel = "增量资金和价格同向"
+        else:
+            rel = "量价方向待确认"
+        lines.append(f"近20日净申购强度{bp}，同期指数{px}，{rel}。")
     lines.append("这里看的是存量托底有多厚，和前面那份 ETF 资金流不是一回事。")
     lines.append("这类交叉信号历史上没到统计显著，只标状态切换。")
     headline = "存量托底处中枢分位，和 ETF 资金流是两码事"
@@ -371,11 +396,18 @@ def confirm_section():
         ev.append(("市场宽度", None,
                    f"宽度快照非当日；板块轮动备选{ACT['industry_up']}/{ACT['industry_total']}行业上涨（仅供参考）" if ACT else "数据非当日，待补"))
     else:
-        ev.append(("市场宽度", bool(B and B.get("level") == "green"),
-                   f"全市场上涨占比{B['up_ratio']}%、宽度铺开" if B and B.get("level") == "green" else "市场宽度没到强势档"))
-    ok_discipline = bool(V and V.get("veto_triggered") is False and (V.get("fin_down_streak") or 0) >= (V.get("n_threshold") or 4))
-    ev.append(("双确认纪律", ok_discipline,
-               "融资与指数周度双确认走满纪律" if ok_discipline else "周度双确认还没走满纪律"))
+        lv = (B or {}).get("level")
+        ev.append(("市场宽度", bool(B and lv == "green"),
+                   f"全市场上涨占比{B['up_ratio']}%、宽度铺开" if B and lv == "green"
+                   else (f"全市场上涨占比{B['up_ratio']}%、宽度收敛" if lv == "red" else "市场宽度没到强势档")))
+    if AUX_STALE.get("veto"):
+        # 双确认数据过期：该段已整段跳过，证据计为待补，不能用旧数字算"没走满"
+        ok_discipline = None
+        ev.append(("双确认纪律", None, "周度数据未更新到最新，待补"))
+    else:
+        ok_discipline = bool(V and V.get("veto_triggered") is False and (V.get("fin_down_streak") or 0) >= (V.get("n_threshold") or 4))
+        ev.append(("双确认纪律", ok_discipline,
+                   "融资与指数周度双确认走满纪律" if ok_discipline else "周度双确认还没走满纪律"))
     yes = sum(1 for _, good, _ in ev if good)
     total = len(ev)
 
@@ -415,13 +447,15 @@ def main():
 
     # 开场口径随降级动态调整，不说"从情绪到技术"（那几段可能已缺席）
     degraded = [n for n, s in (("跨资产", rg), ("市场宽度", bd), ("大盘技术", ch)) if s is None]
+    if vt is None:
+        degraded.append("双确认纪律")
     if act:
         scope = "从资金、板块轮动到存量托底，把大盘捋一遍。"
     elif degraded:
-        scope = "只把当天数据齐全的部分捋一遍，缺的段落如实跳过。"
+        scope = "只把数据齐全的部分捋一遍，缺的段落如实跳过。"
     else:
         scope = "从资金、情绪到技术位置、存量托底，把大盘捋一遍。"
-    degraded_note = (f"其中{'、'.join(degraded)}几块数据没更新,今天跳过,不用旧数据凑数。"
+    degraded_note = (f"{'、'.join(degraded)}尚未更新到最新数据，今天跳过，不用旧数据凑数。"
                      if degraded else "")
 
     brief = {
@@ -433,8 +467,9 @@ def main():
         "sections": [
             {"id": "opening", "label": "开场", "headline": "今天的几件事", "metrics": [],
              "lines": [
-                 "欢迎收看今天的每日市场语音简报。",
-                 f"数据截至{data_date[5:7]}月{data_date[8:10]}日收盘。" + scope + degraded_note,
+                 "欢迎收听今天的每日市场语音简报。",
+                 f"数据截至{data_date[5:7]}月{data_date[8:10]}日收盘。" + scope.rstrip("。")
+                 + ("。" + degraded_note if degraded_note else "。"),
              ]},
             etf,
             *([vt] if vt else []),
@@ -447,7 +482,7 @@ def main():
             {"id": "closing", "label": "结尾", "headline": "风险提示", "metrics": [],
              "lines": [
                  "以上就是今天的简报。",
-                 "内容仅为状态识别与风险揭示,不构成投资建议。市场有风险,投资需谨慎。我们下期见。",
+                 "内容仅为状态识别与风险揭示，不构成投资建议。市场有风险，投资需谨慎。我们下期见。",
              ]},
         ],
     }
@@ -458,7 +493,7 @@ def main():
     for x in (etf, vt, bd, act, ch, gj, rg, cf):
         if x:
             print(x["id"] + (" [备选]" if x.get("fallback") else "") + ":", x["headline"])
-    print("已跳过(stale):", ", ".join(degraded) if degraded else "无")
+    print("已跳过(stale):", "， ".join(degraded) if degraded else "无")
 
 
 if __name__ == "__main__":
