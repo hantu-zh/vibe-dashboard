@@ -3,8 +3,15 @@ name: 金鳞化龙 · 平台突破每日扫描
 # 每个 A股交易日收盘后全A扫描平台突破信号，保留最近 5 个交易日，写入 week 页。
 # 北京时间次日凌晨 02:05（UTC 18:05）：收盘后数据已固化，且凌晨网络低谷，
 # 避开白天腾讯 K 线持续批量请求触发的限流（白天 CI 上失败率高达 28%）。
-# 非交易日（trading_day.py 返回 1）或数据无变化时跳过提交，不产生空提交。
-# 沪深两路 matrix 并行扫描（各约 2000 只），经 artifact 汇总后合并。
+#
+# 2026-12-06 修复（两次事故复盘）：
+#   事故：GitHub 把周五 cron 延迟 6.5 小时到周六早上执行，trading_day.py 按
+#   "当下是否交易日"判定 → 周六=非交易日 → 空分片 → merge 把周五的好数据覆盖成
+#   days:0 空文件并推送（12-05 事故）。
+#   修复①：闸门改为"目标交易日"逻辑——目标=北京时间往前最近的交易日；线上 asof
+#   已 >= 目标日则跳过。定时运行即使被延迟跨天，仍能补扫目标交易日的数据。
+#   修复②：merge 增加有效性守卫——asof 为空（非交易日空分片）一律不提交不推送，
+#   绝不用空数据覆盖线上现有数据。
 on:
   schedule:
     - cron: '5 18 * * 1-5'
@@ -38,14 +45,38 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: 交易日闸门
+      - name: 交易日闸门（目标=最近一个交易日，容忍 cron 延迟跨天）
         id: gate
         run: |
-          if python trading_day.py; then
-            echo "trade=1" >> "$GITHUB_OUTPUT"
-          else
-            echo "非交易日，跳过扫描"
+          TARGET=$(python - <<'PY'
+          import datetime, sys
+          try:
+              from chinese_calendar import is_workday
+          except Exception:
+              is_workday = None
+          d = datetime.date.today()
+          for _ in range(20):
+              if is_workday is not None:
+                  try:
+                      ok = is_workday(d)
+                  except Exception:
+                      ok = d.weekday() < 5
+              else:
+                  ok = d.weekday() < 5
+              if ok:
+                  print(d.isoformat())
+                  sys.exit(0)
+              d -= datetime.timedelta(days=1)
+          sys.exit(1)
+          PY
+          ) || { echo "::error::无法确定目标交易日"; exit 1; }
+          CUR=$(python -c "import json;print(json.load(open('jinlin_dragon.json',encoding='utf-8')).get('_meta',{}).get('asof',''))")
+          echo "目标交易日=$TARGET 线上asof=$CUR"
+          if [[ "$CUR" >= "$TARGET" ]]; then
+            echo "数据已覆盖目标交易日(asof=$CUR)，跳过扫描"
             echo "trade=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "trade=1" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 分片扫描 ${{ matrix.market }} 市场
@@ -54,7 +85,7 @@ jobs:
         # 凌晨低谷 + 高并发缩短抓取时间，避免白天 CI 持续请求被限流拖到超时。
         run: python jinlin_dragon_scan.py --market ${{ matrix.market }} --workers 15
 
-      - name: 非交易日写入空分片
+      - name: 跳过时写入占位空分片（merge 依赖 artifact，但守卫会拦住不推送）
         if: steps.gate.outputs.trade != '1'
         run: |
           python - ${{ matrix.market }} <<'PY'
@@ -101,7 +132,20 @@ jobs:
       - name: 合并分片
         run: python jinlin_dragon_scan.py --merge
 
+      - name: 有效性守卫（asof 为空 = 非交易日，绝不覆盖线上数据）
+        id: guard
+        run: |
+          ASOF=$(python -c "import json;print(json.load(open('jinlin_dragon.json',encoding='utf-8')).get('_meta',{}).get('asof',''))")
+          if [ -z "$ASOF" ]; then
+            echo "合并结果 asof 为空（非交易日空分片），跳过提交，保留线上现有数据"
+            echo "valid=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "asof=$ASOF，允许提交"
+            echo "valid=1" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: 提交并推送（fetch + reset --mixed，避免覆盖并发改动）
+        if: steps.guard.outputs.valid == '1'
         run: |
           git config user.email "bot@workbuddy.local"
           git config user.name "workbuddy-bot"
