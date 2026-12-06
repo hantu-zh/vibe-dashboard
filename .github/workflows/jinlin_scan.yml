@@ -15,7 +15,12 @@ name: 金鳞化龙 · 平台突破每日扫描
 on:
   schedule:
     - cron: '5 18 * * 1-5'
-  workflow_dispatch: {}   # 手动触发：仓库 Actions 页面 → Run workflow
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '忽略闸门强制重扫（数据口径变更/补算时用）'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -71,8 +76,9 @@ jobs:
           PY
           ) || { echo "::error::无法确定目标交易日"; exit 1; }
           CUR=$(python -c "import json;print(json.load(open('jinlin_dragon.json',encoding='utf-8')).get('_meta',{}).get('asof',''))")
-          echo "目标交易日=$TARGET 线上asof=$CUR"
-          if [[ "$CUR" >= "$TARGET" ]]; then
+          FORCE="${{ inputs.force && 'true' || 'false' }}"
+          echo "目标交易日=$TARGET 线上asof=$CUR force=$FORCE"
+          if [[ "$CUR" >= "$TARGET" && "$FORCE" != "true" ]]; then
             echo "数据已覆盖目标交易日(asof=$CUR)，跳过扫描"
             echo "trade=0" >> "$GITHUB_OUTPUT"
           else
@@ -94,7 +100,7 @@ jobs:
           data = {'days': [], '_meta': {
               'generated_at': datetime.datetime.now(
                   datetime.timezone(datetime.timedelta(hours=8))).strftime('%Y-%m-%d %H:%M:%S'),
-              'source': 'eastmoney', 'asof': ''}}
+              'source': 'tencent', 'asof': ''}}
           with open('jinlin_dragon_%s.json' % mk, 'w', encoding='utf-8', newline='\n') as f:
               json.dump(data, f, ensure_ascii=False, indent=1)
           PY

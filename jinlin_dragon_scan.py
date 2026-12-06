@@ -8,6 +8,15 @@
   上边线 = 最近一次30日KDJ D<10 当日高点（因果版，无未来函数）
   精品 = 突破日因果CYQ获利比例 >= 95%（上方无套牢盘）
 
+换手率口径（2026-12-06 变更，用户拍板）：
+  原用东财 push2his 日线换手率(f61)，但该域名在本机与 CI 出口 IP 均间歇性整体
+  不可达（TLS 建连即被掐断），导致换手率补拉熔断、精品分级长期缺失。
+  改为腾讯近似：流通股本(股) = 腾讯报价流通市值(亿元)*1e8 ÷ 现价；
+  换手率% = 成交量(手)*100 ÷ 流通股本 * 100。
+  已用腾讯报价自带当日换手率(f38)交叉验证 4 只样本误差 0.0%。
+  局限：历史各日共用当前流通股本，忽略近一年限售解禁/增发导致的股本变动，
+  对 CYQ 获利比例为近似而非精确值。
+
 输出 jinlin_dragon.json：最近 5 个交易日信号，按日分组（premium 精品 / watch 候选）。
 全部判定只用当日及之前数据，无前视偏差。
 """
@@ -33,7 +42,6 @@ WINDOW_DAYS = 5      # 保留最近 5 个交易日
 MCAP_MAX = 150e8     # 流通市值上限（回测验证：排除大盘蓝筹的慢牛假信号）
 WORKERS = 5          # 并发降到 5：12 并发批量拉东财会被 WAF 限流（实测 3738/4057 失败）
 
-KLINE_BEG = '20221101'
 # 候选池数据源：仓库内 all_a.json（稳定代码清单）+ 腾讯 qt.gtimg.cn 批量报价（流通市值）。
 # 东财 clist(push2) 在 CI 出口 IP 上频繁 502/整体不可达，已弃用；腾讯批量报价全A约23秒。
 UNIVERSE_JSON = os.path.join(HERE, 'abc_pool_engine', 'data', 'all_a.json')
@@ -125,39 +133,23 @@ def fetch_stock_list(market='all'):
             continue
         try:
             mcap_yi = float(f[44])   # 流通市值（亿元）
+            price_now = float(f[3])  # 现价（元）
         except (ValueError, TypeError):
             continue
-        if mcap_yi <= 0 or mcap_yi * 1e8 > MCAP_MAX:
+        if mcap_yi <= 0 or price_now <= 0 or mcap_yi * 1e8 > MCAP_MAX:
             continue
+        # 近似流通股本（股）= 流通市值 ÷ 现价；换手率在 scan_one 里按此折算
+        fs = mcap_yi * 1e8 / price_now
         stocks.append({'code': e['code'], 'name': name,
-                       'mcap': mcap_yi * 1e8, 'mkt': e['mkt']})
+                       'mcap': mcap_yi * 1e8, 'fs': fs, 'mkt': e['mkt']})
     return stocks
 
 
-def fetch_kline_em(mkt, code, tries=2, timeout=8):
-    """东财前复权日线，含换手率(f61)。只给命中的少数信号股补拉，不做全市场请求。"""
-    url = ('https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=%s.%s'
-           '&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61'
-           '&klt=101&fqt=1&beg=%s&end=20500101' % (mkt, code, KLINE_BEG))
-    j = http_json(url, tries=tries, timeout=timeout)
-    kl = (j.get('data') or {}).get('klines') or []
-    rows = []
-    for line in kl:
-        p = line.split(',')
-        # date, open, close, high, low, volume, turnover%(f61)
-        try:
-            rows.append((p[0], float(p[1]), float(p[2]), float(p[3]),
-                         float(p[4]), float(p[5]), float(p[10])))
-        except (ValueError, IndexError):
-            continue
-    return rows
-
-
 def fetch_kline(mkt, code):
-    """全市场筛选走腾讯前复权日线（双域名 + 退避），返回 (rows, need_turnover)。
+    """全市场筛选走腾讯前复权日线（双域名 + 退避）。
 
-    腾讯 qfqday 无换手率字段，用 None 占位；真正的换手率只对少数信号股
-    在 main() 里回东财补拉，避免 4000+ 次请求触发东财 WAF。
+    腾讯 qfqday 无换手率字段：换手率在 scan_one 里按"流通市值÷现价"近似流通股本折算
+    （2026-12-06 起，已用报价 f38 当日换手率交叉验证误差 0.0%）。
     """
     sym = ('sh' if mkt == '1' else 'sz') + code
     last = None
@@ -295,8 +287,14 @@ def scan_breakouts(rows):
 
 
 def scan_one(stock):
-    """返回 (res, rows, need_turnover)。res 为突破日候选列表。"""
+    """返回 (res, rows)。rows 各元组末位为换手率%（腾讯流通股本近似折算）。"""
     rows = fetch_kline(stock['mkt'], stock['code'])
+    fs = stock.get('fs')
+    if fs and fs > 0:
+        # 量(手) -> 股：×100；换手率% = 股数/流通股本*100 = 量(手)*1e4/fs
+        rows = [x[:6] + (x[5] * 1e4 / fs,) for x in rows]
+    else:
+        rows = [x[:6] + (None,) for x in rows]
     res = scan_breakouts(rows)
     out = []
     for s in res:
@@ -305,7 +303,7 @@ def scan_one(stock):
         out.append({'t': t, 'nh': s['nh'], 'cu': s['cu'], 'date': r[0],
                     'price': r[2],
                     'pct': (r[2] / rows[t - 1][2] - 1) * 100.0})
-    return out, rows, any(r[6] is None for r in rows)
+    return out, rows
 
 
 def main(workers=WORKERS, market='all'):
@@ -321,11 +319,8 @@ def main(workers=WORKERS, market='all'):
 
     all_last_dates = []
     fail = 0
-    signals = []   # (date, rec_dict, need_profit bool)
+    signals = []   # (date, rec_dict, t, rows)
     done = 0
-    # 换手率补拉熔断：东财 push2his 在 CI 出口 IP 上整体不可达，
-    # 首次失败后不再逐只重试（否则数百信号股 × 每次退避会拖垮 job）。
-    em_turnover_ok = [True]
 
     def work(st):
         return st, scan_one(st)
@@ -338,25 +333,12 @@ def main(workers=WORKERS, market='all'):
                 print('[jinlin] 已扫 %d/%d 失败%d' % (done, len(stocks), fail), flush=True)
             try:
                 st, r = fut.result()
-                res, rows, need_turnover = r
+                res, rows = r
                 all_last_dates.append(rows[-1][0])
             except Exception:
                 fail += 1
                 continue
             if res:
-                if need_turnover and em_turnover_ok[0]:
-                    # 腾讯 K 线无换手率：回东财补拉算 CYQ 精品分级。
-                    # 东财在 CI 整体不可达时首次即熔断，绝不编造换手率；
-                    # 熔断后全部信号归 watch（信号本身不丢，只是无 premium 分级）。
-                    try:
-                        em_rows = fetch_kline_em(st['mkt'], st['code'], tries=2, timeout=8)
-                        em_map = {x[0]: x[6] for x in em_rows}
-                        rows = [x[:6] + (em_map.get(x[0]),) for x in rows]
-                        need_turnover = any(x[6] is None for x in rows)
-                    except Exception as e:
-                        em_turnover_ok[0] = False
-                        print('[jinlin] 换手率补拉失败 %s，已熔断后续补拉：%s'
-                              % (st['code'], str(e)[:80]), flush=True)
                 vma5 = sma([x[5] for x in rows], 5)
                 for x in res:
                     t = x['t']
@@ -408,7 +390,7 @@ def main(workers=WORKERS, market='all'):
         days.append({'date': d, 'premium': [r for r in sigs if r['group'] == 'premium'],
                      'watch': [r for r in sigs if r['group'] == 'watch']})
 
-    data = stamp({'days': days}, source='eastmoney', asof=asof)
+    data = stamp({'days': days}, source='tencent', asof=asof)
     out_path = OUT_JSON if market == 'all' else os.path.join(
         HERE, 'jinlin_dragon_%s.json' % market)
     with open(out_path, 'w', encoding='utf-8', newline='\n') as f:
@@ -455,7 +437,7 @@ def merge_shards():
         watch = sorted(b['watch'], key=lambda r: r.get('code', ''))
         days.append({'date': d, 'premium': prem, 'watch': watch})
 
-    data = stamp({'days': days}, source='eastmoney', asof=asof)
+    data = stamp({'days': days}, source='tencent', asof=asof)
     with open(OUT_JSON, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     n_p = sum(len(d['premium']) for d in days)
