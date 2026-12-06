@@ -1,0 +1,39 @@
+name: paper_eod
+on:
+  schedule:
+    - cron: "5 7 * * 1-5"   # UTC 07:05 = 北京 15:05（收盘后结算+扫描）
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper-engine
+  cancel-in-progress: false
+
+jobs:
+  eod:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: 结算 + 晚盘扫描 + 看板
+        env:
+          TZ: Asia/Shanghai
+        run: python lab/engine.py eod
+      - name: Commit & push
+        run: |
+          git config user.name "paper-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lab/paper_account.json king/paper.html
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push && break
+              echo "push retry $i"; sleep 15
+            done
+          fi

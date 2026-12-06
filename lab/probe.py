@@ -89,8 +89,6 @@ for name, st, detail in RESULTS:
 npass = sum(1 for _, s, _ in RESULTS if s == "PASS")
 print("=" * 62)
 print("SUMMARY: %d/%d PASS" % (npass, len(RESULTS)))
-with open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a") as f:
-    pass
 if npass < len(RESULTS):
     import sys
-    sys.exit(1)   # 让 step 失败，便于日志定位，但不阻塞其他 step
+    sys.exit(1)   # 让 step 失败，便于日志定位
