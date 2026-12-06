@@ -273,8 +273,10 @@ def parse_quotes(syms: list[str]) -> tuple[dict, str | None]:
 
 def refresh_months(syms: list[str], workers: int = 8,
                    stale_before: str | None = None) -> tuple[int, int]:
-    """刷新 bfq 月线缓存。stale_before=YYYY-MM 时，已含该月及以后数据的缓存直接跳过（计成功）。"""
-    ok = fail = 0
+    """刷新 bfq 月线缓存。stale_before=YYYY-MM 时，已含该月及以后数据的缓存直接跳过（计成功）。
+
+    CI 出口 IP 对腾讯两域名容易被 WAF 限流（全量一轮成功率常 <90%），
+    首轮后自动补刷：收集失败票，冷却+降并发再试，最多 3 轮。"""
 
     def one(sym: str) -> bool:
         # 增量模式：缓存最后一根月线 >= stale_before 就跳过联网，避免每次全量重刷已有缓存。
@@ -329,14 +331,33 @@ def refresh_months(syms: list[str], workers: int = 8,
         except Exception:
             return False
 
+    def run_pass(batch: list[str], w: int) -> list[str]:
+        bad: list[str] = []
+        with ThreadPoolExecutor(max_workers=w) as ex:
+            futs = {ex.submit(one, s): s for s in batch}
+            for fut in as_completed(futs):
+                if not fut.result():
+                    bad.append(futs[fut])
+        return bad
+
     if not syms:
         return 0, 0
-    with ThreadPoolExecutor(max_workers=workers) as ex:
-        for fut in as_completed([ex.submit(one, s) for s in syms]):
-            if fut.result():
-                ok += 1
-            else:
-                fail += 1
+    # CI 出口 IP 容易被腾讯 WAF 限流：首轮后收集失败票，冷却+降并发补刷
+    plans = [(workers, 0.0), (max(4, min(8, workers)), 40.0), (4, 75.0)]
+    pending = list(syms)
+    for rnd, (w, cooldown) in enumerate(plans):
+        if cooldown and pending:
+            p(f"[补刷] 第 {rnd + 1}/{len(plans)} 轮：冷却 {int(cooldown)}s，"
+              f"并发 {w}，待补 {len(pending)} 只")
+            time.sleep(cooldown + random.random() * 10)
+        pending = run_pass(pending, w)
+        if not pending:
+            break
+    fail = len(pending)
+    ok = len(syms) - fail
+    if fail:
+        show = " ".join(pending[:50])
+        p(f"[补刷] 仍有 {fail} 只失败：{show}{' ...' if fail > 50 else ''}")
     return ok, fail
 
 
