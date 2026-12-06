@@ -1423,9 +1423,19 @@ def cmd_refresh(args) -> None:
     if args.all_a:
         all_syms = [r["symbol"] for r in (json_read(A_LIST_FP) or [])
                     if isinstance(r, dict) and r.get("symbol")]
+        shard = getattr(args, "shard", None)
+        if shard:
+            try:
+                si, sn = (int(x) for x in shard.split("/"))
+                if not (0 <= si < sn):
+                    raise ValueError
+            except Exception:
+                raise SystemExit("--shard 格式应为 I/N（0 <= I < N）")
+            all_syms = [s for k, s in enumerate(all_syms) if k % sn == si]
+            p(f"分片 {si}/{sn}：本片 {len(all_syms)} 只（交错分片）")
         have = {fp.stem for fp in BFQ_DIR.glob("*.json")}
-        # 有 --stale-before 时保留全部票，由 refresh_months 内部跳过新鲜缓存
-        syms = (all_syms if (args.include_existing or args.stale_before)
+        # 有 --stale-before / --shard 时保留全部票，由 refresh_months 内部跳过新鲜缓存
+        syms = (all_syms if (args.include_existing or args.stale_before or shard)
                 else [s for s in all_syms if s not in have])
         p(f"全 A {len(all_syms)} 只，本地已有 {len(have)} 只，本次候选 {len(syms)} 只"
           + (f"（缓存 >= {args.stale_before} 自动跳过）" if args.stale_before else ""))
@@ -1478,6 +1488,8 @@ def main() -> None:
     d.add_argument("--stale-before", metavar="YYYY-MM",
                    help="配合 --all-a：缓存最后月线 >= 该月则跳过，避免全量重刷")
     d.add_argument("--limit", type=int, default=0, help="只处理前 N 只（试探用）")
+    d.add_argument("--shard", metavar="I/N",
+                   help="配合 --all-a：只处理第 I 片（共 N 片，交错分片），用于 CI matrix 分散出口 IP")
     d.add_argument("--workers", type=int, default=5)
     d.set_defaults(func=cmd_refresh)
     sub.add_parser("report", parents=[common]).set_defaults(func=cmd_report)
