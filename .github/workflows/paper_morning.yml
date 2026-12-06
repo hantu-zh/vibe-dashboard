@@ -32,8 +32,11 @@ jobs:
           if git diff --cached --quiet; then
             echo "no changes"
           else
+            git commit -m "[lab] paper auto update $(TZ=Asia/Shanghai date '+%F %H:%M')"
+            ok=0
             for i in 1 2 3; do
-              git pull --rebase origin main && git push && break
+              git pull --rebase origin main && git push && ok=1 && break
               echo "push retry $i"; sleep 15
             done
+            [ "$ok" = "1" ] || { echo "PUSH FAILED after 3 retries"; exit 1; }
           fi
