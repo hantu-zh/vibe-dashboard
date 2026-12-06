@@ -1,9 +1,9 @@
 name: abc_preview_weekly
 
 # ABC 月线池「每周预选 · 观察中」自动更新
-# 2026-11-29 上线：此前 abc_preview.json / abc_preview_hist.json 是 11-15 手工一次性上传，
-# 从无自动更新。本 workflow 每周末用「当月未走完的月线」预演，产出观察名单（不进正式池）。
-# 引擎与月线缓存都在仓库 abc_pool_engine/，解压缓存后纯本地计算，不依赖行情接口实时可用。
+# 2026-12-06 重构：腾讯 WAF 会限流 CI 单一出口 IP（单 job 全量刷新成功率从 72% 跌到 52%），
+# 改为 8 个 matrix job 并行分散出口 IP，每个 job 只刷交错的 1/8 股票并上传缓存分片，
+# finalize job 合并分片 → 回压缓存 → 计算预选 → 提交。每个 job 独立校验成功率 >=90%。
 
 on:
   schedule:
@@ -13,15 +13,21 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: abc-preview-weekly
   cancel-in-progress: false
 
 jobs:
-  preview:
+  refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - name: 检出
         uses: actions/checkout@v4
@@ -39,19 +45,109 @@ jobs:
       - name: 解压月线缓存
         run: tar -xzf abc_pool_engine/data/monthly_bfq.tar.gz -C abc_pool_engine/data
 
-      - name: 刷新全市场月线（bfq）
+      - name: 刷新分片 ${{ matrix.shard }}
         run: |
-          python abc_pool_engine/stock_pool.py refresh --all-a --include-existing --workers 12 2>&1 | tee /tmp/refresh.log
+          python abc_pool_engine/stock_pool.py refresh --all-a --include-existing --shard ${{ matrix.shard }}/8 --workers 6 2>&1 | tee /tmp/refresh.log
           python - <<'PY'
-          import re
+          import re, json, os
           txt = open('/tmp/refresh.log', encoding='utf-8', errors='replace').read()
           m = re.search(r'成功\s*(\d+)\s*/\s*失败\s*(\d+)', txt)
           ok, fail = (int(m.group(1)), int(m.group(2))) if m else (0, 9999)
           rate = ok / (ok + fail) if (ok + fail) else 0
-          print('月线刷新 成功=%d 失败=%d 成功率=%.1f%%' % (ok, fail, rate * 100))
+          with open('/tmp/stats.json', 'w', encoding='utf-8') as f:
+              json.dump({'shard': ${{ matrix.shard }}, 'ok': ok, 'fail': fail, 'rate': rate}, f)
+          print('分片 %d 刷新 成功=%d 失败=%d 成功率=%.1f%%' % (${{ matrix.shard }}, ok, fail, rate * 100))
           if rate < 0.90:
-              raise SystemExit('::error::月线刷新成功率过低（%.1f%%），中止预选' % (rate * 100))
+              raise SystemExit('::error::分片刷新成功率过低（%.1f%%），中止' % (rate * 100))
           PY
+
+      - name: 打包分片缓存
+        run: |
+          mkdir -p shard_out
+          python - <<'PY'
+          import json, pathlib, tarfile, shutil
+          shard = ${{ matrix.shard }}
+          n = 8
+          syms = [r['symbol'] for r in json.loads(pathlib.Path('abc_pool_engine/data/all_a.json').read_text(encoding='utf-8'))]
+          mine = [s for k, s in enumerate(syms) if k % n == shard]
+          src = pathlib.Path('abc_pool_engine/data/monthly_bfq')
+          fp = pathlib.Path('shard_out/shard_%d.tar.gz' % shard)
+          with tarfile.open(fp, 'w:gz') as tar:
+              added = 0
+              for s in mine:
+                  f = src / (s + '.json')
+                  if f.exists():
+                      tar.add(f, arcname=s + '.json')
+                      added += 1
+          shutil.copy('/tmp/stats.json', 'shard_out/stats_%d.json' % shard)
+          print('分片 %d 打包 %d/%d 个缓存文件，%.1f MB' % (shard, added, len(mine), fp.stat().st_size / 1048576))
+          PY
+
+      - name: 上传分片
+        uses: actions/upload-artifact@v4
+        with:
+          name: abc-shard-${{ matrix.shard }}
+          path: shard_out/
+          retention-days: 3
+          compression-level: 0
+
+  finalize:
+    needs: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 检出
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 依赖
+        run: python -m pip install --quiet numpy pandas
+
+      - name: 下载分片
+        uses: actions/download-artifact@v4
+        with:
+          pattern: abc-shard-*
+          path: shards
+          merge-multiple: true
+
+      - name: 合并分片缓存
+        run: |
+          python - <<'PY'
+          import json, pathlib, tarfile, glob
+          stats = [json.load(open(f, encoding='utf-8')) for f in glob.glob('shards/stats_*.json')]
+          ok = sum(s['ok'] for s in stats)
+          fail = sum(s['fail'] for s in stats)
+          rate = ok / (ok + fail) if (ok + fail) else 0
+          print('全市场汇总 分片=%d 成功=%d 失败=%d 成功率=%.1f%%' % (len(stats), ok, fail, rate * 100))
+          if len(stats) != 8:
+              raise SystemExit('::error::分片数不足 8（实际 %d），中止' % len(stats))
+          if rate < 0.90:
+              raise SystemExit('::error::全市场月线刷新成功率过低（%.1f%%），中止' % (rate * 100))
+          dest = pathlib.Path('abc_pool_engine/data/monthly_bfq')
+          dest.mkdir(parents=True, exist_ok=True)
+          for fp in sorted(glob.glob('shards/shard_*.tar.gz')):
+              with tarfile.open(fp, 'r:gz') as tar:
+                  for member in tar.getmembers():
+                      if not member.isfile() or '/' in member.name or '..' in member.name:
+                          raise SystemExit('::error::分片内含非法路径 %s' % member.name)
+                      f = tar.extractfile(member)
+                      (dest / member.name).write_bytes(f.read())
+              print('合并', fp)
+          print('合并后缓存文件数', len(list(dest.glob('*.json'))))
+          PY
+
+      - name: 回压月线缓存
+        run: |
+          cd abc_pool_engine/data
+          rm -f monthly_bfq.tar.gz
+          tar -czf monthly_bfq.tar.gz monthly_bfq
+          ls -lh monthly_bfq.tar.gz
 
       - name: 计算每周预选
         id: calc
@@ -65,13 +161,6 @@ jobs:
               f.write('week=%s\n' % d.get('week', ''))
               f.write('asof=%s\n' % d.get('as_of', ''))
           PY
-
-      - name: 回压月线缓存
-        run: |
-          cd abc_pool_engine/data
-          rm -f monthly_bfq.tar.gz
-          tar -czf monthly_bfq.tar.gz monthly_bfq
-          ls -lh monthly_bfq.tar.gz
 
       - name: 提交
         run: |
