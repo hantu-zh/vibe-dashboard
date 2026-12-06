@@ -78,7 +78,7 @@ jobs:
           CUR=$(python -c "import json;print(json.load(open('jinlin_dragon.json',encoding='utf-8')).get('_meta',{}).get('asof',''))")
           FORCE="${{ inputs.force && 'true' || 'false' }}"
           echo "目标交易日=$TARGET 线上asof=$CUR force=$FORCE"
-          if [[ "$CUR" >= "$TARGET" && "$FORCE" != "true" ]]; then
+          if [[ "$CUR" > "$TARGET" || "$CUR" == "$TARGET" ]] && [[ "$FORCE" != "true" ]]; then
             echo "数据已覆盖目标交易日(asof=$CUR)，跳过扫描"
             echo "trade=0" >> "$GITHUB_OUTPUT"
           else
