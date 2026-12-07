@@ -2333,11 +2333,79 @@ function getKline(code, period) {
 
 
 
-  function headHtml(name) {
+    /* ── A类清单：弹窗一键收藏，回测平台「A类」列表读取同一 localStorage（同源共享） ── */
+
+  var ACLASS_KEY = 'vibe_aclass';
+
+  function aclassList() {
+
+    try { var v = JSON.parse(localStorage.getItem(ACLASS_KEY) || '[]'); return Array.isArray(v) ? v : []; }
+
+    catch (e) { return []; }
+
+  }
+
+  function aclassCode(code) {
+
+    var c = String(code || state.code || '');
+
+    var m = c.match(/(\d{6})$/);          /* sh600000 / 600000 → 600000；非A股返回 null */
+
+    return m ? m[1] : null;
+
+  }
+
+  function syncAcBtn() {
+
+    var btn = document.getElementById('kl-acbtn');
+
+    if (!btn) return;
+
+    var pure = aclassCode();
+
+    if (!pure) { btn.style.display = 'none'; return; }   /* 非A股/指数：隐藏收藏钮 */
+
+    var on = aclassList().some(function (s) { return s.code === pure; });
+
+    btn.style.display = '';
+
+    btn.textContent = on ? '★' : '☆';
+
+    btn.style.color = on ? '#ffd400' : '';
+
+    btn.title = on ? '移出A类清单（当前 ' + aclassList().length + ' 只）' : '加入A类清单（回测平台「A类」列表）';
+
+  }
+
+  window.klToggleAclass = function () {
+
+    var pure = aclassCode();
+
+    if (!pure) return;
+
+    var name = state.name || (state.data && state.data.name) || pure;
+
+    var list = aclassList();
+
+    var i = -1;
+
+    for (var k = 0; k < list.length; k++) { if (list[k].code === pure) { i = k; break; } }
+
+    if (i >= 0) list.splice(i, 1);
+
+    else list.unshift({ code: pure, name: name, ts: new Date().toISOString().slice(0, 10) });
+
+    try { localStorage.setItem(ACLASS_KEY, JSON.stringify(list)); } catch (e) { return; }
+
+    syncAcBtn();
+
+  };
+
+function headHtml(name) {
 
     var mc = hex6(state.code);
 
-    setTimeout(function () { applyMarginBadges(); }, 0);
+    setTimeout(function () { applyMarginBadges(); syncAcBtn(); }, 0);
 
     return '<div class="kl-head"><h3>' + name + '</h3>' +
 
@@ -2346,6 +2414,8 @@ function getKline(code, period) {
       '<span class="kl-margin" data-margin-code="' + mc + '" hidden title="融资融券标的">融</span>' +
 
       '<span class="kl-live">K线弹窗</span>' +
+
+      '<button class="kl-fsbtn" id="kl-acbtn" title="加入A类清单（回测平台「A类」列表）" onclick="klToggleAclass()">☆</button>' +
 
       '<button class="kl-fsbtn" data-chan-btn title="AI通道：枢轴回归自动画通道（开关）">AI通道</button>' +
 

@@ -285,6 +285,7 @@
         <button type="button" class="wcat" data-cat="abc">ABC池</button>
         <button type="button" class="wcat" data-cat="dragon">金鳞化龙</button>
         <button type="button" class="wcat" data-cat="ab">A/B信号</button>
+        <button type="button" class="wcat" data-cat="aclass">A类</button>
       </div>
       <input id="wlFilter" type="text" placeholder="筛选：代码 / 名称">
       <div id="wlList"><div class="wlEmpty">加载中…</div></div>
@@ -3189,7 +3190,17 @@ async function wlLoadCat(cat) {
       code: String(r.code || "").replace(/^[a-z]+/i, ""),
       name: r.name || "", tag: r.type || ""
     }));
-  } else if (cat === "fbt" || cat === "ab") {
+    } else if (cat === "aclass") {
+    /* A类清单：K线弹窗「☆/★」收藏（localStorage vibe_aclass，同源共享，仅本浏览器） */
+    let ac = [];
+    try { ac = JSON.parse(localStorage.getItem("vibe_aclass") || "[]") || []; } catch (e) {}
+    if (!Array.isArray(ac)) ac = [];
+    ac.forEach(s => {
+      const code = String(s && s.code || "").replace(/^[a-z]+/i, "");
+      if (!/^\d{6}$/.test(code)) return;
+      rows.push({ code, name: (s && s.name) || "", tag: "A类" });
+    });
+} else if (cat === "fbt" || cat === "ab") {
     const url = cat === "fbt" ? "formula_backtest.html?t=" + Date.now() : "ab_signal.html?t=" + Date.now();
     const html = await (await fetch(url, { cache: "no-store" })).text();
     const doc = new DOMParser().parseFromString(html, "text/html");

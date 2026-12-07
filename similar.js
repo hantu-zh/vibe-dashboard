@@ -216,7 +216,7 @@ function ensureKlinePopup() {
   if (_kp) return _kp;
   _kp = new Promise(resolve => {
     const s = document.createElement('script');
-    s.src = LIB_BASE + 'kline_popup.js?v=20261128e';
+    s.src = LIB_BASE + 'kline_popup.js?v=20261207a';
     s.onload = () => resolve();
     s.onerror = () => resolve();
     document.head.appendChild(s);
