@@ -73,6 +73,7 @@ jobs:
           req2.add_header("User-Agent", "backfill")
           r = json.loads(urllib.request.urlopen(req2, timeout=60).read())
           print("pushed commit:", r["commit"]["sha"][:10])
+          PYEOF
           # Phase ②: board_kline/ 拆分目录一并推送（write_board_klines 已生成）
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
@@ -89,4 +90,3 @@ jobs:
               sleep $((RANDOM % 6 + 3))
             done
           fi
-          PYEOF
