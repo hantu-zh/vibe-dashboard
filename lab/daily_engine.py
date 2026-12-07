@@ -271,13 +271,13 @@ def render(last_date, pipe, sent, idxs, n_universe):
             sym = x["code"]
             pure = sym[2:] if sym[:2].lower() in ("sh", "sz", "bj") else sym
             rows.append(
-                "<tr data-kline-code='%s' data-kline-sym='%s' data-kline-name='%s'>"
+                "<tr data-kline-code='%s' data-kline-sym='%s' data-kline-name='%s' data-tag='%s'>"
                 "<td><b class='stock-name'>%s</b></td><td class='stock-code'>%s</td><td>%.0f亿</td>"
                 "<td>%s</td><td style='color:%s'>%+.2f%%</td>"
                 "<td>%.2f</td><td>%s%%</td>"
                 "<td>%.2f / %.2f</td><td style='color:%s'>%+.2f%%</td>"
                 "<td>%.2f</td><td class='muted'>%s</td></tr>" % (
-                    _esc(pure), _esc(sym), _esc(x["name"]),
+                    _esc(pure), _esc(sym), _esc(x["name"]), _esc(st.split("·")[-1].strip()),
                     _esc(x["name"]), _esc(sym), x["nmc"] or 0,
                     _esc(x["t_date"]),
                     "#f85149" if x["t_chg"] > 0 else ("#3fb950" if x["t_chg"] < 0 else "#8b949e"),

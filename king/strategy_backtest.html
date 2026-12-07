@@ -285,6 +285,7 @@
         <button type="button" class="wcat" data-cat="abc">ABC池</button>
         <button type="button" class="wcat" data-cat="dragon">金鳞化龙</button>
         <button type="button" class="wcat" data-cat="ab">A/B信号</button>
+        <button type="button" class="wcat" data-cat="daily">V2管线</button>
         <button type="button" class="wcat" data-cat="aclass">A类</button>
       </div>
       <input id="wlFilter" type="text" placeholder="筛选：代码 / 名称">
@@ -3304,7 +3305,18 @@ async function wlLoadCat(cat) {
       if (!/^\d{6}$/.test(code)) return;
       rows.push({ code, name: (s && s.name) || "", tag: "A类" });
     });
-} else if (cat === "fbt" || cat === "ab") {
+} else if (cat === "daily") {
+    /* 每日跟踪 V2 管线：直接复用云端生成的 daily.html 行标记（代码/名称/阶段） */
+    const html = await (await fetch("daily.html?t=" + Date.now(), { cache: "no-store" })).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const seen = new Set();
+    doc.querySelectorAll("tr[data-kline-code]").forEach(tr => {
+      const code = tr.getAttribute("data-kline-code");
+      if (!code || seen.has(code)) return;
+      seen.add(code);
+      rows.push({ code, name: tr.getAttribute("data-kline-name") || "", tag: tr.getAttribute("data-tag") || "" });
+    });
+  } else if (cat === "fbt" || cat === "ab") {
     const url = cat === "fbt" ? "formula_backtest.html?t=" + Date.now() : "ab_signal.html?t=" + Date.now();
     const html = await (await fetch(url, { cache: "no-store" })).text();
     const doc = new DOMParser().parseFromString(html, "text/html");
