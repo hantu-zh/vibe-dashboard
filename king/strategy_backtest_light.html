@@ -1,0 +1,3455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>回测平台 · 清爽浅色版</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #ffffff; color: #1f2937;
+    font-family: "Consolas", "Microsoft YaHei", monospace; font-size: 13px; }
+  #topbar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; flex: none;
+    background: #f4f6fa; border-bottom: 1px solid #e3e8f0; flex-wrap: wrap; }
+  #topbar .title { color: #b8860b; font-weight: bold; font-size: 14px; letter-spacing: 1px; }
+  #topbar input, #topbar select {
+    background: #ffffff; border: 1px solid #c8d2e0; color: #1f2937; padding: 4px 8px;
+    border-radius: 4px; outline: none; font-family: inherit; }
+  #topbar input:focus { border-color: #2563eb; }
+  #codeInput { width: 110px; }
+  #barsInput { width: 60px; }
+  .btn { background: linear-gradient(180deg, #3b82f6, #2563eb); border: 1px solid #2563eb;
+    color: #1e3a6b; padding: 4px 14px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+  .btn:hover { background: linear-gradient(180deg, #60a5fa, #3b82f6); }
+  .btn:active { transform: translateY(1px); }
+  #stockName { color: #0b7fb5; }
+  #status { color: #5b6779; }
+  #status.err { color: #dc2626; }
+  .toolbox { position: relative; }
+  .toolbox > summary { list-style: none; cursor: pointer; padding: 4px 10px; border: 1px solid #c8d2e0;
+    border-radius: 4px; color: #44516b; background: #ffffff; font-family: inherit; user-select: none; }
+  .toolbox > summary::-webkit-details-marker { display: none; }
+  .toolbox > summary:hover { border-color: #2563eb; color: #1e3a6b; }
+  .toolbox[open] > summary { border-color: #2563eb; color: #b8860b; }
+  .toolbox .pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; min-width: 150px;
+    background: #ffffff; border: 1px solid #c8d2e0; border-radius: 6px; padding: 6px;
+    box-shadow: 0 8px 24px rgba(30,45,80,.18); }
+  .toolbox .pop .nav { display: block; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px solid #e3e8f0; }
+  .toolbox .pop .btn { display: block; width: 100%; margin-top: 4px; text-align: left;
+    background: #edf2fb; border-color: #c8d2e0; }
+  #labelBtn { color: #2b4a8f; }
+  .chip-clean { color: #0b7fb5; }
+  body { display: flex; flex-direction: column; }
+  #main { display: flex; flex: 1; min-height: 0; position: relative; }
+  #left { width: 230px; background: #fbfcfe; border-right: 1px solid #e3e8f0;
+    display: flex; flex-direction: column; }
+  #listHead { padding: 8px 12px; font-size: 12px; color: #b8860b; font-weight: bold;
+    letter-spacing: 1px; border-bottom: 1px solid #e3e8f0; }
+  #listHead2 { padding: 7px 12px; font-size: 11px; color: #5b6779; letter-spacing: 1px;
+    border-top: 1px solid #e3e8f0; border-bottom: 1px solid #e3e8f0; background: #f4f6fa; }
+  .stratRow { padding: 9px 12px; border-bottom: 1px solid #eef1f6; cursor: pointer; line-height: 1.5; }
+  .stratRow:hover { background: #edf2fb; }
+  .stratRow.on { background: #e8f0fc; border-left: 3px solid #2563eb; padding-left: 9px; }
+  .stratRow .nm { color: #1f2937; font-size: 12px; }
+  .stratRow.on .nm { color: #0b7fb5; }
+  .stratRow .info { color: #8591a3; font-size: 11px; }
+  .stratRow .cnt { float: right; color: #b8860b; }
+  #detail { padding: 10px 12px; font-size: 12px; line-height: 1.7; color: #5b6779; }
+  #detail b { color: #1f2937; }
+  #detail .h { color: #b8860b; font-weight: bold; letter-spacing: 1px; margin-bottom: 4px; }
+  #chartWrap { flex: 1; position: relative; min-width: 0; }
+  #chart { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #tooltip { position: absolute; pointer-events: none; background: rgba(255,255,255,.97);
+    border: 1px solid #c8d2e0; border-radius: 4px; padding: 6px 9px; font-size: 12px;
+    line-height: 1.6; display: none; z-index: 5; white-space: nowrap; }
+  #side { width: 300px; background: #fbfcfe; border-left: 1px solid #e3e8f0;
+    display: flex; flex-direction: column; }
+  #panel { padding: 10px 12px; border-bottom: 1px solid #e3e8f0; }
+  #panel h3 { font-size: 12px; color: #b8860b; margin-bottom: 8px; letter-spacing: 1px; }
+  .optRow { display: flex; align-items: center; gap: 6px; margin: 5px 0; cursor: pointer; user-select: none; }
+  .optRow input[type=checkbox] { accent-color: #2563eb; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 2px; }
+  /* 📋 股票列表（右栏顶部） */
+  #wlSide { border-bottom: 1px solid #e3e8f0; padding: 10px 12px 8px; }
+  #wlSide h3 { font-size: 12px; color: #b8860b; margin-bottom: 8px; letter-spacing: 1px; }
+  #wlSide h3 span { color: #5b6779; font-weight: normal; }
+  .wlCats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .wcat { background: #edf2fb; color: #5b6779; border: 1px solid #e3e8f0; border-radius: 4px;
+    font-size: 11px; padding: 4px 9px; cursor: pointer; }
+  .wcat:hover { color: #1f2937; }
+  .wcat.on { background: #2563eb; color: #fff; border-color: #2563eb; }
+  #wlFilter { width: 100%; box-sizing: border-box; background: #f4f6fa; color: #1f2937;
+    border: 1px solid #e3e8f0; border-radius: 4px; padding: 5px 8px; font-size: 12px; margin-bottom: 6px; }
+  #wlList { max-height: 220px; overflow-y: auto; }
+  .wlRow { display: flex; align-items: center; gap: 6px; padding: 5px 6px; cursor: pointer;
+    font-size: 12px; border-radius: 4px; }
+  .wlRow:hover { background: #edf2fb; }
+  .wlRow.act { background: #dbeafe; }
+  .wcode { color: #1d5fa8; font-family: Consolas, monospace; }
+  .wtag { font-style: normal; color: #b8860b; font-size: 10px; border: 1px solid #cbd5e1;
+    border-radius: 3px; padding: 0 3px; margin-right: 3px; }
+  .wlEmpty { color: #8591a3; font-size: 12px; padding: 8px 6px; }
+  /* 分组二级开关面板 */
+  .grp { border-bottom: 1px solid #e3e8f0; }
+  .grpHead { display: flex; align-items: center; gap: 7px; padding: 7px 10px; cursor: pointer;
+    font-size: 12px; font-weight: bold; color: #1f2937; user-select: none; }
+  .grpHead:hover { background: #eef1f6; }
+  .grpHead .gck { flex: none; }
+  .grpHead .arrow { margin-left: auto; color: #78859a; font-size: 10px; transition: transform .15s; }
+  .grpHead .fbtn { flex: none; margin-left: 4px; padding: 0 7px; border-radius: 9px; font-size: 10px;
+    font-weight: bold; line-height: 17px; cursor: pointer; border: 1px solid #cbd5e1;
+    background: #eef1f6; color: #5b6779; }
+  .grpHead .fbtn.on { border-color: #b8860b; background: rgba(184,134,11,.16); color: #b8860b; }
+  .grpHead .fbtn:hover { filter: brightness(1.25); }
+  .grp.closed .arrow { transform: rotate(-90deg); }
+  .grp.closed .grpBody { display: none; }
+  .grpBody { padding: 2px 0 6px; }
+  #sigStats { padding: 8px 12px; border-bottom: 1px solid #e3e8f0; color: #5b6779; line-height: 1.7; }
+  #sigStats b { color: #1f2937; }
+  #sigList { flex: 1.1; overflow-y: auto; min-height: 90px; }
+  #sigList::-webkit-scrollbar { width: 6px; }
+  #sigList::-webkit-scrollbar-thumb { background: #c8d2e0; border-radius: 3px; }
+  #auxList { flex: 0.9; overflow-y: auto; min-height: 70px; }
+  #auxList::-webkit-scrollbar { width: 6px; }
+  #auxList::-webkit-scrollbar-thumb { background: #c8d2e0; border-radius: 3px; }
+  .sigRow { padding: 6px 12px; border-bottom: 1px solid #eef1f6; cursor: pointer; line-height: 1.55; }
+  .sigRow:hover { background: #edf2fb; }
+  .sigRow .d { color: #0b7fb5; }
+  .sigRow .px { color: #b8860b; }
+  .sigRow .out-up { color: #dc2f2f; }
+  .sigRow .out-dn { color: #05835c; }
+  .sigRow .tag-inv { color: #8591a3; font-size: 11px; }
+  #legend { position: absolute; left: 10px; top: 8px; font-size: 11px; color: #5b6779;
+    background: rgba(255,255,255,.93); padding: 4px 8px; border-radius: 4px; z-index: 4; line-height: 1.7;
+    max-width: min(620px, 72%); }
+  #legend .lgHead { cursor: pointer; user-select: none; color: #3f5680; font-weight: bold; letter-spacing: 1px; }
+  #legend .lgHead:hover { color: #1e3a6b; }
+  #legend .lgBody { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 2px; }
+  #legend.closed .lgBody { display: none; }
+  /* ===== 标记说明浮层 ===== */
+  #markPanel { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:min(920px,92vw); max-height:86vh; overflow:auto; z-index:16;
+    background:#ffffff; border:1px solid #2563eb; border-radius:9px;
+    box-shadow:0 16px 64px rgba(30,45,80,.22); padding:14px 18px; }
+  #markPanel.open { display:block; }
+  #markPanel .mkHead { display:flex; justify-content:space-between; align-items:center;
+    color:#1d5fa8; font-size:13px; letter-spacing:1px; margin-bottom:6px; }
+  #markPanel .mkNote { color:#5b6779; font-size:11px; line-height:1.6; margin-bottom:12px; }
+  #markPanel .mkSec { margin-bottom:14px; }
+  #markPanel .mkTit { color:#b8860b; font-size:12px; font-weight:bold; letter-spacing:.5px;
+    border-left:3px solid #b8860b; padding-left:8px; margin-bottom:6px; }
+  #markPanel table { width:100%; border-collapse:collapse; font-size:12px; }
+  #markPanel th, #markPanel td { padding:4px 8px; border-bottom:1px solid #e3e8f0; text-align:left; vertical-align:top; }
+  #markPanel th { color:#0b7fb5; font-weight:normal; background:#f1f5fb; }
+  #markPanel td.mkSym { width:130px; white-space:nowrap; font-family:"Microsoft YaHei",sans-serif; }
+  #markPanel td.mkTrg { color:#5b6779; }
+  #markPanel .mkCircle { color:#b8860b; font-weight:bold; }
+  /* ===== 历史信号回测统计浮层（辅助参考） ===== */
+  #statPanel { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:min(760px,86vw); max-height:80vh; overflow:auto; z-index:12;
+    background:#fbfcfe; border:1px solid #2563eb; border-radius:8px;
+    box-shadow:0 12px 50px rgba(30,45,80,.20); padding:14px 16px; }
+  #statPanel.open { display:block; }
+  #statPanel .spHead { display:flex; justify-content:space-between; align-items:center;
+    color:#b8860b; font-size:13px; letter-spacing:1px; margin-bottom:8px; }
+  #statPanel .spNote { color:#5b6779; font-size:11px; line-height:1.65; margin-bottom:10px; }
+  #statPanel .spNote b { color:#1f2937; }
+  #statPanel table { width:100%; border-collapse:collapse; font-size:12px; }
+  #statPanel th, #statPanel td { padding:5px 8px; border-bottom:1px solid #e3e8f0; text-align:right; }
+  #statPanel th:first-child, #statPanel td:first-child { text-align:left; }
+  #statPanel th { color:#0b7fb5; font-weight:normal; }
+  #statPanel .up { color:#dc2f2f; } #statPanel .dn { color:#05835c; }
+  #statPanel .warn { color:#b45309; font-size:10px; }
+  /* ===== 专业回测工作台 DEMO ===== */
+  #proPanel { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:min(1020px,94vw); max-height:88vh; overflow:auto; z-index:14;
+    background:#ffffff; border:1px solid #7c3aed; border-radius:9px;
+    box-shadow:0 16px 64px rgba(30,45,80,.22); padding:14px 16px; }
+  #proPanel.open { display:block; }
+  #proPanel .ph { display:flex; justify-content:space-between; align-items:center;
+    color:#7c3aed; font-size:13px; letter-spacing:1px; margin-bottom:6px; }
+  #proPanel .pnote { color:#5b6779; font-size:11px; line-height:1.6; margin-bottom:10px; }
+  #proWrap { display:flex; gap:14px; }
+  #proCfgBox { width:250px; flex:none; border-right:1px solid #e3e8f0; padding-right:12px; }
+  #proCfgBox .ct { color:#b8860b; font-size:12px; margin-bottom:6px; }
+  #proCfgBox label { display:block; font-size:11px; color:#3f5680; margin:5px 0 1px; }
+  #proCfgBox input, #proCfgBox select { width:100%; background:#ffffff; border:1px solid #c8d2e0;
+    color:#1f2937; padding:3px 6px; border-radius:3px; font-family:inherit; font-size:12px; }
+  #proRun { width:100%; margin-top:10px; }
+  #proOut { flex:1; min-width:0; font-size:12px; }
+  #proOut h4 { color:#0b7fb5; font-size:12px; margin:12px 0 5px; border-bottom:1px solid #e3e8f0; padding-bottom:3px; }
+  #proOut table { width:100%; border-collapse:collapse; }
+  #proOut th, #proOut td { padding:4px 6px; border-bottom:1px solid #eef1f6; text-align:right; }
+  #proOut th:first-child, #proOut td:first-child { text-align:left; }
+  #proOut th { color:#5b6779; font-weight:normal; }
+  #proOut .up { color:#dc2f2f; } #proOut .dn { color:#05835c; }
+  #proOut .kpi { display:flex; flex-wrap:wrap; gap:6px; }
+  #proOut .kpi div { background:#f1f5fb; border:1px solid #e3e8f0; border-radius:4px;
+    padding:5px 8px; min-width:88px; }
+  #proOut .kpi b { display:block; color:#1f2937; font-size:14px; }
+  #proOut .kpi span { color:#5b6779; font-size:10px; }
+  #proOut .tip { color:#b45309; font-size:11px; }
+  #proOut .eqbox { background:#ffffff; border:1px solid #e3e8f0; border-radius:4px;
+    padding:6px 8px 4px; margin-bottom:6px; }
+  #proOut .eqbox .eqhd { color:#5b6779; font-size:11px; margin-bottom:3px; }
+  #proOut canvas.eqcv { display:block; width:100%; height:110px; }
+  #proOut .eqlg { font-size:10px; margin-top:2px; }
+  .lg1 { color: #1f2937; } .lg2 { color: #0284c7; } .lg3 { color: #b91ca0; }
+  /* ===== 移动端适配（≤820px）：侧栏变抽屉，浮动按钮呼出 ===== */
+  .mBtn { display: none; }
+  @media (max-width: 820px) {
+    #main { position: relative; }
+    #left, #side { position: absolute; top: 0; bottom: 0; z-index: 8; width: 82vw; max-width: 330px;
+      transform: translateX(-102%); transition: transform .18s ease; }
+    #side { right: 0; transform: translateX(102%); }
+    #left.open, #side.open { transform: translateX(0); box-shadow: 0 0 30px rgba(30,45,80,.18); }
+    .mBtn { display: block; position: absolute; bottom: 16px; z-index: 9; padding: 7px 12px; font-size: 12px; }
+    #mLeft { left: 12px; }
+    #mRight { right: 12px; }
+    #legend { max-width: 88%; }
+    .sigRow, .stratRow { padding-top: 8px; padding-bottom: 8px; }
+  }
+</style>
+</head>
+<body>
+<style>
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.nav a{display:inline-block;padding:9px 15px;border-radius:10px;background:#ffffff;border:1px solid #e3e8f0;color:#5b6779;text-decoration:none;font-size:.85em;line-height:1.2;transition:filter .15s,color .15s,border-color .15s}
+.nav a:hover{filter:brightness(1.18);color:#33415c}
+.nav a.on{background:linear-gradient(180deg,#dbeafe,#eff6ff);border-color:#93c5fd;color:#1e3a6b;font-weight:600}
+.nav a i{font-style:normal;font-size:.86em;color:#8591a3;margin-left:4px}
+.nav a.on i{color:#3f5680}
+@media(max-width:600px){.nav a{padding:8px 10px;font-size:.8em}}
+</style>
+<div id="topbar">
+  <details class="toolbox" id="siteBox"><summary>☰ 站点</summary><div class="pop"><nav class="nav">
+    <a href="index.html">K线分析</a>
+    <a href="sim.html">近似走势<i>找相似</i></a>
+    <a href="formula_backtest.html">选股公式<i>回测优化</i></a>
+    <a href="abc_pool.html">选股公式<i>ABC优化</i></a>
+    <a href="index.html?tab=dragon">金鳞化龙<i>平台突破</i></a>
+    <a href="strategy_backtest.html" class="on">回测平台<i>信号叠加</i></a>
+    <a href="ab_signal.html">A/B 信号<i>筹码回踩</i></a>
+    <a href="daily.html">每日跟踪<i>V2管线</i></a>
+    <a href="paper.html">模拟盘<i>100万狙击枪</i></a>
+  </nav></div></details>
+  <span>代码 <input id="codeInput" value="600519" placeholder="如 600519 / 000001"></span>
+  <span>根数 <input id="barsInput" value="300"></span>
+  <span>数据源 <select id="srcSel"><option value="tx">腾讯</option><option value="sina">新浪</option><option value="em">东财</option></select></span>
+  <span>周期 <select id="pSel">
+    <option value="day" selected>日线</option>
+    <option value="m5">5分钟</option><option value="m15">15分钟</option>
+    <option value="m30">30分钟</option><option value="m60">60分钟</option>
+    <option value="m120">120分钟</option>
+    <option value="week">周线</option><option value="month">月线</option><option value="quarter">季线</option>
+  </select></span>
+  <span>分型N <select id="nSel"><option>2</option><option>3</option><option>4</option></select></span>
+  <button class="btn" id="loadBtn">加载</button>
+  <button class="btn" id="labelBtn" title="切换图上标注密度">🏷 <span id="labelBtnTxt" class="chip-clean">清爽</span></button>
+  <details class="toolbox" id="toolBox"><summary>🛠 工具</summary><div class="pop">
+  <button class="btn" id="statBtn">📊 信号统计</button>
+  <button class="btn" id="proBtn">🔬 专业回测</button>
+  <button class="btn" id="markBtn">📖 标记说明</button>
+  <button class="btn" id="helpBtn">📘 使用说明</button>
+  </div></details>
+  <span id="stockName"></span>
+  <span id="status"></span>
+</div>
+<div id="main">
+  <div id="left">
+    <div id="listHead">策略列表</div>
+    <div id="stratList"></div>
+    <div id="listHead2">信号列表 <span id="sigSub"></span></div>
+    <div id="sigList"></div>
+    <div id="listHead3" style="padding:7px 12px; font-size:11px; color:#5b6779; letter-spacing:1px; border-top:1px solid #e3e8f0; border-bottom:1px solid #e3e8f0; background:#f4f6fa;">量能信号 <span id="auxSub"></span></div>
+    <div id="auxList"></div>
+  </div>
+  <div id="chartWrap">
+    <canvas id="chart"></canvas>
+    <div id="legend" class="closed">
+      <div class="lgHead" id="lgHead">图例 <span id="lgArrow">▸</span></div>
+      <div class="lgBody"><span class="lg1">— 趋势线(破线)</span>
+      <span class="lg2">- - 前高</span>
+      <span class="lg3">- - 前低</span>
+      <span style="color:#d92b2b">●买入信号</span>
+      <span style="color:#008a5a">●卖出信号</span>
+      <span style="color:#8591a3">×失效</span>
+      <span style="color:#cc6a1a">▭顶部衰竭箱</span>
+      <span style="color:#05835c">▭底部承接箱</span>
+      <span style="color:#d92b2b">▲金叉</span>
+      <span style="color:#008a5a">▼死叉</span>
+      <span style="color:#cc6a1a">┄顶背离</span>
+      <span style="color:#05835c">┄底背离</span>
+      <span style="color:#5b6779">上/下=水上/水下</span><span style="color:#dc2f2f">强</span><span style="color:#b8860b">中</span><span style="color:#6b7688">弱</span><span style="color:#5b6779">=离0轴可信度</span>
+      <span style="color:#b8860b">━三推衰竭(1/2/3)</span>
+      <span style="color:#0c8ac0">┄通道上轨</span>
+      <span style="color:#b91ca0">┄通道下轨</span>
+      <span style="color:#7c3aed">━A/B背驰段</span>
+      <span style="color:#cc6a1a">量背=量价背离</span>
+      <span style="color:#0891b2">地→放=地量转放</span>
+      <span style="color:#dc2f2f">爆量=爆量滞涨</span>
+      <span style="color:#b45309">▲换启=换手启动</span>
+      <span style="color:#7c3aed">吸/派=OBV吸筹/派发</span><span style="color:#b8860b">┄? 未来方向线(待确认)</span><span style="color:#dc2f2f">▲量金叉(细5/10·粗5/60)</span><span style="color:#008a5a">▼量死叉</span><span style="color:#b8860b">━量比带(MA5/MA60)</span><span style="color:#cc6a1a">背?=量价背离</span><span style="color:#b8860b">━顾比短组(5/10/15)</span><span style="color:#0284c7">━顾比长组(30/45/60)</span><span style="color:#dc2f2f">▲价金叉</span><span style="color:#008a5a">▼价死叉</span></div>
+    </div>
+    <div id="tooltip"></div>
+    <button class="btn mBtn" id="mLeft">☰ 策略/信号</button>
+    <button class="btn mBtn" id="mRight">☰ 开关设置</button>
+  </div>
+  <div id="side">
+    <div id="wlSide">
+      <h3>📋 股票列表 <span id="wlCount"></span></h3>
+      <div class="wlCats">
+        <button type="button" class="wcat on" data-cat="fbt">公式金叉</button>
+        <button type="button" class="wcat" data-cat="abc">ABC池</button>
+        <button type="button" class="wcat" data-cat="dragon">金鳞化龙</button>
+        <button type="button" class="wcat" data-cat="ab">A/B信号</button>
+        <button type="button" class="wcat" data-cat="daily">V2管线</button>
+        <button type="button" class="wcat" data-cat="aclass">A类</button>
+      </div>
+      <input id="wlFilter" type="text" placeholder="筛选：代码 / 名称">
+      <div id="wlList"><div class="wlEmpty">加载中…</div></div>
+    </div>
+    <div id="panel">
+      <h3>当前策略叠加开关</h3>
+      <div class="grp" id="gfuture">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>未来方向线（进行中 · 方向示意）</span><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckFuture" checked>
+            <span class="dot" style="background:#b8860b"></span>显示进行中形态的方向参考线（“?”= 待确认，不进回测）</label>
+        </div>
+      </div>
+      <div class="grp" id="ggubi">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>顾比均线 + 价格金叉</span><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckGubi" checked>
+            <span class="dot" style="background:#b8860b"></span>顾比均线组（短 5/10/15 暖黄 · 长 30/45/60 冷蓝）</label>
+          <label class="optRow"><input type="checkbox" id="ckGubiCross" checked>
+            <span class="dot" style="background:#dc2f2f"></span>价格金叉▲/死叉▼（MA5 上穿/下穿 MA60）</label>
+        </div>
+      </div>
+      <div class="grp" id="gvolx">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>成交量金叉/死叉（5/10 · 5/60）</span><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckVolCross" checked>
+            <span class="dot" style="background:#dc2f2f"></span>▲金叉 / ▼死叉标记（细=5/10 · 粗=5/60）</label>
+          <label class="optRow"><input type="checkbox" id="ckVolBand" checked>
+            <span class="dot" style="background:#b8860b"></span>量比带宽（MA5/MA60 连续线）</label>
+          <label class="optRow"><input type="checkbox" id="ckVolDry" checked>
+            <span class="dot" style="background:#b8860b"></span>地量后首金叉加粗（前5均量 &lt; 前60均量×0.7）</label>
+          <label class="optRow"><input type="checkbox" id="ckVolDivX" checked>
+            <span class="dot" style="background:#cc6a1a"></span>量价背离预警（只标记，不进分级）</label>
+        </div>
+      </div>
+      <div class="grp" id="g123">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>123法则 · 趋势反转</span><button type="button" class="fbtn on" data-sid="s123" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckBull" checked>
+            <span class="dot" style="background:#d92b2b"></span>由空转多（做多信号）</label>
+          <label class="optRow"><input type="checkbox" id="ckBear" checked>
+            <span class="dot" style="background:#008a5a"></span>由多转空（做空信号）</label>
+          <label class="optRow"><input type="checkbox" id="ckInv">
+            <span class="dot" style="background:#8591a3"></span>显示失效路径</label>
+        </div>
+      </div>
+      <div class="grp closed" id="gbox">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>MACD衰竭箱体</span><button type="button" class="fbtn on" data-sid="s2box" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckTopBox" checked>
+            <span class="dot" style="background:#cc6a1a"></span>顶部衰竭箱体（卖出信号）</label>
+          <label class="optRow"><input type="checkbox" id="ckBotBox" checked>
+            <span class="dot" style="background:#05835c"></span>底部承接箱体（买入信号）</label>
+        </div>
+      </div>
+      <div class="grp closed" id="gtri">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>三推衰竭</span><button type="button" class="fbtn on" data-sid="s3tri" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckTripleBull" checked>
+            <span class="dot" style="background:#d92b2b"></span>三推下推衰竭买点</label>
+          <label class="optRow"><input type="checkbox" id="ckTripleBear" checked>
+            <span class="dot" style="background:#008a5a"></span>三推上推衰竭卖点</label>
+        </div>
+      </div>
+      <div class="grp closed" id="gchan">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>通道式回调</span><button type="button" class="fbtn on" data-sid="s4chan" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckChanBull" checked>
+            <span class="dot" style="background:#d92b2b"></span>回调买点（左/右侧）</label>
+          <label class="optRow"><input type="checkbox" id="ckChanBear" checked>
+            <span class="dot" style="background:#008a5a"></span>反弹卖点（左/右侧）</label>
+        </div>
+      </div>
+      <div class="grp closed" id="gbdiv">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>背驰式回调</span><button type="button" class="fbtn on" data-sid="s5bdiv" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckBdivBull" checked>
+            <span class="dot" style="background:#d92b2b"></span>盘整背驰买点</label>
+          <label class="optRow"><input type="checkbox" id="ckBdivBear" checked>
+            <span class="dot" style="background:#008a5a"></span>盘整背驰卖点</label>
+        </div>
+      </div>
+      <div class="grp closed" id="gcls">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>经典箱体突破（N日高低点）</span><button type="button" class="fbtn on" data-sid="s6cbox" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckClsUp" checked>
+            <span class="dot" style="background:#d92b2b"></span>升破上沿（买入信号）</label>
+          <label class="optRow"><input type="checkbox" id="ckClsDn" checked>
+            <span class="dot" style="background:#008a5a"></span>跌破下沿（卖出信号）</label>
+        </div>
+      </div>
+      <div class="grp closed" id="gfib">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>黄金分割（自动 · N日高低）</span><button type="button" class="fbtn on" data-sid="s7fib" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckFibUp" checked>
+            <span class="dot" style="background:#d92b2b"></span>低吸区回升 · 站上0.191（买入信号）</label>
+          <label class="optRow"><input type="checkbox" id="ckFibDn" checked>
+            <span class="dot" style="background:#008a5a"></span>风险区回落 · 跌破0.809（卖出信号）</label>
+        </div>
+      </div>
+      <div class="grp closed" id="gaux">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>量能信号（独立提示）</span><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckAuxVol" checked>
+            <span class="dot" style="background:#cc6a1a"></span>量价背离 / 缩量止跌</label>
+          <label class="optRow"><input type="checkbox" id="ckAuxVR" checked>
+            <span class="dot" style="background:#0891b2"></span>地量转放 / 爆量滞涨</label>
+          <label class="optRow"><input type="checkbox" id="ckAuxTR" checked>
+            <span class="dot" style="background:#b45309"></span>换手启动（需东财源）</label>
+          <label class="optRow"><input type="checkbox" id="ckAuxOBV" checked>
+            <span class="dot" style="background:#7c3aed"></span>OBV 吸筹 / 派发</label>
+          <label class="optRow"><input type="checkbox" id="ckAuxCCI" checked>
+            <span class="dot" style="background:#0c8ac0"></span>CCI 趋势确认箭头</label>
+        </div>
+      </div>
+      <div class="grp" id="gind">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>副图显示</span><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckVol" checked>成交量副图</label>
+          <label class="optRow"><input type="checkbox" id="ckMACD" checked>MACD副图</label>
+          <label class="optRow"><input type="checkbox" id="ckVR">量比副图（日量比）</label>
+          <label class="optRow"><input type="checkbox" id="ckTR">换手率副图（需东财源）</label>
+          <label class="optRow"><input type="checkbox" id="ckCCI">CCI副图（N=14）</label>
+          <label class="optRow"><input type="checkbox" id="ckOBV">OBV副图（含MA20）</label>
+          <label class="optRow" style="margin-top:6px;border-top:1px solid #e3e8f0;padding-top:6px"><input type="checkbox" id="ckMACDCross" checked>MACD标注：金叉/死叉编号</label>
+          <label class="optRow"><input type="checkbox" id="ckMACDGrade" checked>MACD增强：离0轴可信度(强中弱)</label>
+          <label class="optRow"><input type="checkbox" id="ckMACDDiv" checked>MACD标注：顶/底背离</label>
+          <label class="optRow"><input type="checkbox" id="ckMACDShrink" checked>MACD标注：0上柱缩短</label>
+          <label class="optRow"><input type="checkbox" id="ckScore" checked>信号量能评分（n/4 角标）</label>
+        </div>
+      </div>
+    </div>
+    <div id="sigStats">信号统计加载中…</div>
+    <div id="detail"><div class="h">信号详情</div>点击左侧信号查看详情，图表将定位并高亮该信号。</div>
+  </div>
+  <div id="statPanel">
+    <div class="spHead"><b>历史信号统计 · 辅助参考</b><button class="btn" id="statClose">关闭</button></div>
+    <div class="spNote">口径：形态只用<b>信号确认前</b>的K线识别；确认后<b>下一根开盘</b>成交，持有 <b>10 根</b>收盘平仓，
+      <b>+8% / -5%</b> 止盈止损，扣 <b>0.22%</b> 往返成本；数据为前复权。买入=上涨为盈，卖出=下跌为盈。
+      样本 &lt;20 只作参考，不足以定论。</div>
+    <div id="statBody"></div>
+  </div>
+  <div id="proPanel">
+    <div class="ph"><b>🔬 专业回测工作台 · DEMO</b><button class="btn" id="proClose">关闭</button></div>
+    <div class="pnote">四层架构压缩演示：① 数据地基（前复权+PIT+流动性） ② 形态过滤（幅度缓冲/量能/时间确认→强中弱）
+      ③ 真实摩擦（次日开盘+动态滑点+A股税费+ATR止损/移动止损+一字板拒单） ④ 归因风控（MAR/回撤持续期/环境拆分/平顶检测/WFE前进分析/蒙卡/筹码结构）。
+      <b>DEMO 口径已简化，仅用于验证设计方向，不构成投资建议。</b>回测范围选「仅经典箱体」或「仅黄金分割」可单独跑纯策略；改对应周期 N 后点运行即时重算。</div>
+    <div id="proWrap">
+      <div id="proCfgBox">
+        <div class="ct">参数（可改后重跑）</div>
+        <label>持有根数</label><input id="proHold" type="number" value="10" min="1" max="60">
+        <label>突破缓冲 %（箱高占比）</label><input id="proBuffer" type="number" value="3" min="0" max="20" step="0.5">
+        <label>量能倍数（/20日均量）</label><input id="proVol" type="number" value="1.5" min="0" max="10" step="0.1">
+        <label>时间确认根数</label><input id="proConfirm" type="number" value="1" min="0" max="5">
+        <label>ATR 初始止损倍数</label><input id="proAtr" type="number" value="1.5" min="0.5" max="5" step="0.1">
+        <label>移动止损倍数（0=关闭）</label><input id="proTrail" type="number" value="2" min="0" max="6" step="0.5">
+        <label>单笔风险 %（10万本金）</label><input id="proRisk" type="number" value="1" min="0.1" max="5" step="0.1">
+        <label>滑点档位</label><select id="proSlip"><option value="auto">按流动性自动</option><option value="low">大盘 0.05%</option><option value="mid">中盘 0.10%</option><option value="high">小盘 0.20%</option></select>
+        <label>流动性下限（亿元成交额）</label><input id="proMinAmt" type="number" value="0.5" min="0" max="100" step="0.1">
+        <label>经典箱体周期 N（根）</label><input id="proBoxN" type="number" value="20" min="5" max="120" step="1">
+        <label>黄金分割周期 N（根）</label><input id="proFibN" type="number" value="120" min="30" max="250" step="5">
+        <label>回测范围</label><select id="proScope">
+          <option value="classic">仅经典箱体（纯箱体·单策略）</option>
+          <option value="fib">仅黄金分割（0.191/0.809·单策略）</option>
+          <option value="all">全部策略叠加</option>
+          <option value="cur">仅左侧当前策略</option></select>
+        <button class="btn" id="proRun">▶ 运行专业回测</button>
+        <button class="btn" id="proExport" style="margin-top:6px;width:100%">⬇ 导出信号明细 CSV</button>
+      </div>
+      <div id="proOut">点击「运行专业回测」生成归因报告。</div>
+    </div>
+  </div>
+  <div id="markPanel">
+    <div class="mkHead"><b>📖 图表标记说明 · 分类速查</b><button class="btn" id="markClose">关闭</button></div>
+    <div class="mkNote">图上所有标记按用途分 6 类。<b style="color:#dc2f2f">红=多/买/强</b>、<b style="color:#008a5a">绿=空/卖/弱</b>（A股习惯）。
+      标记只是<b>辅助判断的线索</b>，不是买卖建议；"?" 与虚线代表<b>未确认/方向示意</b>，可随新K线纠错。下图例符号为示意，颜色与画布一致。</div>
+
+    <div class="mkSec"><div class="mkTit">一、买卖信号点（主图圆点 / 编号）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#d92b2b;font-size:15px">●</span> 白色描边</td><td>买入信号</td><td class="mkTrg">形态确认的做多点，画在确认K线下方；上涨为盈。</td></tr>
+      <tr><td class="mkSym"><span style="color:#008a5a;font-size:15px">●</span> 白色描边</td><td>卖出信号</td><td class="mkTrg">形态确认的做空点，画在确认K线上方；下跌为盈。</td></tr>
+      <tr><td class="mkSym"><span style="color:#8591a3">×</span> 灰叉</td><td>信号失效</td><td class="mkTrg">形态后续被破坏（如重创新高/新低），不再成立。</td></tr>
+      <tr><td class="mkSym"><span style="color:#b8860b;font-weight:bold">1 / 2 / 3</span> 编号圆</td><td>形态步骤徽标</td><td class="mkTrg">123法则：①破趋势线 ②不创新高/低 ③破前低/高确认；三推的 1/2/3 同理。</td></tr>
+      </table></div>
+
+    <div class="mkSec"><div class="mkTit">二、形态结构线（主图）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#1e3a6b">—</span> 实线</td><td>趋势线（破线）</td><td class="mkTrg">连接两个枢轴高点/低点并延长；价格跌破=①号卖点信号。</td></tr>
+      <tr><td class="mkSym"><span style="color:#dc2626">- -</span> 虚线</td><td>前高（压力）</td><td class="mkTrg">前期高点水平线；突破且站稳常视为上方压力被打开。</td></tr>
+      <tr><td class="mkSym"><span style="color:#0f8f63">- -</span> 虚线</td><td>前低（支撑）</td><td class="mkTrg">前期低点水平线；跌破常视为支撑失守。</td></tr>
+      <tr><td class="mkSym"><span style="color:#cc6a1a">▭</span> 橙框</td><td>顶部衰竭箱</td><td class="mkTrg">MACD柱同色段取最高柱那根构成的震荡箱体；<b>跌破箱底=卖点</b>。</td></tr>
+      <tr><td class="mkSym"><span style="color:#05835c">▭</span> 绿框</td><td>底部承接箱</td><td class="mkTrg">底部震荡箱体；<b>升破箱顶=买点</b>。</td></tr>
+      <tr><td class="mkSym"><span style="color:#4f46e5">▭</span> 框 +「箱」</td><td>经典箱体突破</td><td class="mkTrg">过去 N 根最高/最低价作上下沿（可设周期 N），升破买/跌破卖，可单独回测。</td></tr>
+      <tr><td class="mkSym"><span style="color:#b8860b">━</span> 折线+编号</td><td>三推衰竭</td><td class="mkTrg">三次依次推进的折线（1/2/3），末端虚线为止损参考位。</td></tr>
+      <tr><td class="mkSym"><span style="color:#0c8ac0">┄</span> 青虚线 / <span style="color:#b91ca0">┄</span> 粉虚线</td><td>通道上轨 / 下轨</td><td class="mkTrg">对高低点做线性回归画的通道；回调到轨附近配合「左/右」入场标记。</td></tr>
+      <tr><td class="mkSym"><span style="color:#6d28d9">━</span>A / <span style="color:#7c3aed">━</span>B</td><td>背驰式 A段/B段</td><td class="mkTrg">两段力度线，B 段力度弱于 A 段=背驰；虚线为止损参考位。</td></tr>
+      </table></div>
+
+    <div class="mkSec"><div class="mkTit">三、MACD / 量能辅助信号（主图下方文字）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#cc6a1a">顶背离</span> / <span style="color:#05835c">底背离</span></td><td>MACD 背离</td><td class="mkTrg">价创新高但 DIF 未创新高=顶背离（警惕）；价创新低 DIF 未新低=底背离。</td></tr>
+      <tr><td class="mkSym"><span style="color:#dc2f2f">强</span> / <span style="color:#b8860b">中</span> / <span style="color:#6b7688">弱</span></td><td>金叉可信度（离0轴距离）</td><td class="mkTrg">交叉点 |DIF| 在最近120根里的分位：<b>越远离0轴越可信</b>。强=&gt;70%分位、中=30~70%、弱=&lt;30%；水上金叉本就强于水下金叉。仅提示强弱，不改买卖点。</td></tr>
+      <tr><td class="mkSym"><span style="color:#0891b2">地→放</span></td><td>地量转放</td><td class="mkTrg">连续≥3 日量比&lt;0.5（地量）后首日量比≥1.5，缩量后启动。</td></tr>
+      <tr><td class="mkSym"><span style="color:#dc2f2f">爆量</span></td><td>爆量滞涨</td><td class="mkTrg">量比&gt;5 且处 60 日高位区（距高点≤8%）但当日涨幅&lt;2%——警惕出货。</td></tr>
+      <tr><td class="mkSym"><span style="color:#b45309">▲换启</span></td><td>换手启动</td><td class="mkTrg">换手率由低转高的启动信号。</td></tr>
+      <tr><td class="mkSym"><span style="color:#7c3aed">吸 / 派</span></td><td>OBV 吸筹 / 派发</td><td class="mkTrg">相邻枢轴对：价未新高但 OBV 先行=隐性吸筹；价新高 OBV 走低=顶背离派发。</td></tr>
+      </table></div>
+
+    <div class="mkSec"><div class="mkTit">四、成交量均线交叉（成交量副图）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#dc2f2f">▲</span> 红（细 / 粗）</td><td>量金叉</td><td class="mkTrg">短均量上穿长均量。<b>细=MA5上穿MA10</b>（灵敏、噪音多）；<b>粗=MA5上穿MA60</b>（格局转势）。</td></tr>
+      <tr><td class="mkSym"><span style="color:#008a5a">▼</span> 绿（细 / 粗）</td><td>量死叉</td><td class="mkTrg">短均量下穿长均量，缩量转势；震荡区的死叉常是洗盘。</td></tr>
+      <tr><td class="mkSym"><font color="#e05252">上</font> / <font color="#0f8f63">下</font>（粗标记旁）</td><td>MACD 水上 / 水下</td><td class="mkTrg">仅粗标记（5/60）带：<b>上=DIF&gt;0 水上</b>、<b>下=DIF&lt;0 水下</b>。水上金叉才算顺势确认，水下金叉多是反弹。</td></tr>
+      <tr><td class="mkSym"><span class="mkCircle">◯ 黄圈</span></td><td><b>地量后首金叉</b></td><td class="mkTrg"><b>金叉前 5 日均量 &lt; 前 60 均量 × 0.7</b>（长期缩量）后的第一次金叉——经典「地量见地价/缩量后启动」；加黄圈区别于震荡区反复出现的普通金叉噪音。当前 300 根里识别出 3 个。</td></tr>
+      <tr><td class="mkSym"><span style="color:#b8860b">━</span> 黄连续线</td><td>量比带宽（MA5/MA60）</td><td class="mkTrg">5 日均量÷60 日均量的连续线，虚线=1.0 基准；看得出是「刚过线一点」还是「巨量碾压」，比二元金叉信息量大。</td></tr>
+      <tr><td class="mkSym"><span style="color:#cc6a1a">背?</span> 橙 / <span style="color:#05835c">背?</span> 绿</td><td>量价背离预警</td><td class="mkTrg">价创新高但量能峰走低（橙=顶背离）；价创新低量峰走高（绿=底背离）。只标记、不进分级，方向示意可纠错。</td></tr>
+      </table></div>
+
+    <div class="mkSec"><div class="mkTit">五、未来方向线（主图右侧淡虚线）</div>
+      <table><tr><th>符号</th><th>含义</th><th>触发条件 / 举例</th></tr>
+      <tr><td class="mkSym"><span style="color:#b8860b">┄?</span> 半透明虚线</td><td>未来方向线（待确认）</td><td class="mkTrg">对<b>还在进行中（未确认）</b>的形态，把关键价位（箱顶/箱底、前高/前低、推损、背损、通道轨）用淡虚线向右延伸到最新K线，末端标「?」。像未来信号——<b>方向可能、随时纠错、不要求准</b>；新K线进来自动重算，形态确认成买卖点或失效即消失；<b>不进回测统计</b>。每个策略开关行右侧的「未来?」按钮可单独开/关该策略方向线。</td></tr>
+      </table></div>
+
+    <div class="mkNote" style="margin-top:4px;border-top:1px solid #e3e8f0;padding-top:8px">
+      💡 提示：成交量相关的 4 个开关在右侧「成交量金叉/死叉（5/10 · 5/60）」分组；未来方向线开关在「未来方向线」分组；
+      量能辅助信号在「辅助信号」分组——都可单独开关。本说明只是看图速查，不构成投资建议。</div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ================= 数据层 ================= */
+function jsonp(url) {
+  return new Promise((res, rej) => {
+    const cb = "cb" + (Date.now() % 10000000) + Math.floor(Math.random() * 10000);
+    const s = document.createElement("script");
+    const t = setTimeout(() => { cleanup(); rej(new Error("请求超时")); }, 12000);
+    window[cb] = d => { clearTimeout(t); cleanup(); res(d); };
+    function cleanup() { delete window[cb]; if (s.parentNode) s.parentNode.removeChild(s); }
+    s.onerror = () => { clearTimeout(t); cleanup(); rej(new Error("网络错误")); };
+    s.src = url.replace("CBNAME", cb);
+    document.head.appendChild(s);
+  });
+}
+function normCode(raw) {
+  let c = raw.trim().toLowerCase();
+  let m = c.match(/^(sh|sz|bj)?(\d{6})$/);
+  if (!m) return null;
+  let pref = m[1] || "";
+  const num = m[2];
+  if (!pref) pref = (/^6/.test(num) ? "sh" : (/^(0|3)/.test(num) ? "sz" : "bj"));
+  return { pref, num, full: pref + num };
+}
+async function tryFetch(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return await r.json();
+}
+/* ================= 周期定义与加载 ================= */
+// 分钟线走腾讯 mkline（m5~m120 全支持）；日/周/月走 fqkline 前复权；季线由月线合成（两家源均无原生季线）
+const PERIODS = {
+  day:     { name: "日线",    fq: "day",   emKlt: 101, sinaScale: 240 },
+  week:    { name: "周线",    fq: "week",  emKlt: 102, sinaScale: 1200 },
+  month:   { name: "月线",    fq: "month", emKlt: 103, sinaScale: 7200 },
+  quarter: { name: "季线",    fq: null, sinaScale: null },   // 合成
+  m5:      { name: "5分钟",  mk: "m5",   emKlt: 5,   sinaScale: 5   },
+  m15:     { name: "15分钟", mk: "m15",  emKlt: 15,  sinaScale: 15  },
+  m30:     { name: "30分钟", mk: "m30",  emKlt: 30,  sinaScale: 30  },
+  m60:     { name: "60分钟", mk: "m60",  emKlt: 60,  sinaScale: 60  },
+  m120:    { name: "120分钟", mk: "m120", emKlt: 120, sinaScale: null }
+};
+function fmtMin(ts) {  // "202611301030" → "2026-11-30 10:30"
+  return ts.slice(0, 4) + "-" + ts.slice(4, 6) + "-" + ts.slice(6, 8) + " " + ts.slice(8, 10) + ":" + ts.slice(10, 12);
+}
+function aggQuarter(months) {  // 月线按自然季度聚合（3个月=1季）
+  const out = [];
+  for (const b of months) {
+    const y = b.d.slice(0, 4), q = Math.floor((+b.d.slice(5, 7) - 1) / 3) + 1;
+    const lab = y + "Q" + q;
+    const last = out[out.length - 1];
+    if (last && last.q === lab) {
+      last.c = b.c; last.h = Math.max(last.h, b.h); last.l = Math.min(last.l, b.l); last.v += b.v; last.dEnd = b.d;
+    } else out.push({ q: lab, d: b.d, dEnd: b.d, o: b.o, c: b.c, h: b.h, l: b.l, v: b.v, tr: null });
+  }
+  return out;
+}
+async function loadTX(code, bars, period) {
+  const P = PERIODS[period];
+  let arr, name;
+  if (P.mk) {  // 分钟线
+    const base = "https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=" + code.full + "," + P.mk + ",," + bars;
+    let d;
+    try { d = await tryFetch(base); } catch (e) { d = await jsonp(base + "&_var=CBNAME"); }
+    const o = d && d.data && d.data[code.full];
+    if (!o || !o[P.mk] || !o[P.mk].length) throw new Error("腾讯分钟线无数据");
+    arr = o[P.mk].map(r => ({ d: fmtMin(r[0]), o: +r[1], c: +r[2], h: +r[3], l: +r[4], v: +r[5], tr: null }));
+    name = (o.qt && o.qt[code.full] && o.qt[code.full][1]) || code.full;
+  } else if (P.fq) {  // 日/周/月 fqkline
+    const base = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" +
+      code.full + "," + P.fq + ",,," + bars + ",qfq";
+    let d;
+    try { d = await tryFetch(base); } catch (e) { d = await jsonp(base + "&_var=CBNAME"); }
+    const o = d && d.data && d.data[code.full];
+    if (!o) throw new Error("腾讯无数据");
+    arr = o["qfq" + P.fq] || o[P.fq];
+    if (!arr || !arr.length) throw new Error("腾讯K线为空");
+    arr = arr.map(r => ({ d: r[0], o: +r[1], c: +r[2], h: +r[3], l: +r[4], v: +r[5], tr: null }));
+    name = (o.qt && o.qt[code.full] && o.qt[code.full][1]) || code.full;
+  } else {  // 季线：月线合成
+    const months = await loadTX(code, Math.ceil(bars / 3) + 8, "month");
+    arr = aggQuarter(months.bars);
+    if (!arr.length) throw new Error("季线合成为空");
+    name = months.name;
+  }
+  return { name: name + " · " + P.name, bars: arr };
+}
+async function loadEM(code, bars, period) {
+  const P = PERIODS[period];
+  if (!P.emKlt) throw new Error("东财无季线，请切腾讯源");
+  const secid = (code.pref === "sh" ? "1." : "0.") + code.num;
+  // 注意1：不带 beg 时 lmt 才是从最新往前取 N 根；带 beg=0 会返回最老的历史
+  // 注意2：fields2 必须完整 f51~f61（缺字段会返回 rc=102 空数据）
+  const base = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secid +
+    "&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61&klt=" + P.emKlt +
+    "&fqt=1&lmt=" + bars + "&end=20500101";
+  let d;
+  try { d = await tryFetch(base); }
+  catch (e) { d = await jsonp(base + "&cb=CBNAME"); }
+  if (!d || !d.data || !d.data.klines) throw new Error("东财无数据");
+  return { name: (d.data.name || code.full) + " · " + P.name,
+    bars: d.data.klines.map(s => { const p = s.split(",");
+      return { d: p[0], o: +p[1], c: +p[2], h: +p[3], l: +p[4], v: +p[5], tr: p[10] !== undefined && p[10] !== "" && p[10] !== "-" ? +p[10] : null }; }) };
+}
+
+/* ============ 新浪源（第三兜底）：jsonp_v2 变量赋值风格 ============ */
+// 新浪 jsonp_v2 返回 `var <name>=(...)`（全局变量赋值，不是函数回调），需轮询读取。
+// 坑：var 声明的全局属性不可 delete（会静默让 Promise 卡死），只能置 undefined，且读值要在清理之前。
+function jsonpVar(url, varName, timeoutMs) {
+  return new Promise((res, rej) => {
+    const s = document.createElement("script");
+    let done = false, poll = null;
+    const t = setTimeout(() => { finish(); rej(new Error("请求超时")); }, timeoutMs || 12000);
+    function finish() {
+      if (done) return; done = true;
+      clearTimeout(t); if (poll) clearInterval(poll);
+      window[varName] = undefined;            // 不能 delete
+      if (s.parentNode) s.parentNode.removeChild(s);
+    }
+    window[varName] = undefined;
+    poll = setInterval(() => {
+      const v = window[varName];
+      if (v !== undefined && v !== null) {
+        clearTimeout(t); if (poll) clearInterval(poll);
+        done = true;
+        window[varName] = undefined;          // 先读后清
+        if (s.parentNode) s.parentNode.removeChild(s);
+        res(v);
+      }
+    }, 25);
+    s.onerror = () => { finish(); rej(new Error("网络错误")); };
+    s.src = url;
+    document.head.appendChild(s);
+  });
+}
+async function loadSina(code, bars, period) {
+  const P = PERIODS[period];
+  if (period === "quarter") {                 // 季线：月线合成
+    const months = await loadSina(code, Math.ceil(bars / 3) + 8, "month");
+    const arr = aggQuarter(months.bars);
+    if (!arr.length) throw new Error("新浪季线合成为空");
+    return { name: months.name, bars: arr };
+  }
+  if (P.sinaScale == null) throw new Error("新浪无此周期");
+  const varName = "sinaq" + (Date.now() % 10000000) + Math.floor(Math.random() * 10000);
+  const url = "https://money.finance.sina.com.cn/quotes_service/api/jsonp_v2.php/var%20" + varName +
+    "=/CN_MarketData.getKLineData?symbol=" + code.full + "&scale=" + P.sinaScale +
+    "&ma=no&datalen=" + bars;
+  const d = await jsonpVar(url, varName, 12000);
+  if (!Array.isArray(d) || !d.length) throw new Error("新浪K线为空");
+  const arr = d.map(r => ({
+    d: (r.day && r.day.length > 10) ? r.day.slice(0, 16) : r.day,  // 分钟线 "YYYY-MM-DD HH:MM"
+    o: +r.open, c: +r.close, h: +r.high, l: +r.low, v: +r.volume, tr: null
+  }));
+  return { name: code.full + " · " + P.name + "（新浪·不复权）", bars: arr };
+}
+
+/* ================= 策略层：123法则 ================= */
+// 分型枢轴点
+function findPivots(k, n) {
+  const raw = [];
+  for (let i = n; i < k.length - n; i++) {
+    let isH = true, isL = true;
+    for (let j = i - n; j <= i + n; j++) {
+      if (j === i) continue;
+      if (k[j].h >= k[i].h) isH = false;
+      if (k[j].l <= k[i].l) isL = false;
+    }
+    if (isH) raw.push({ i, p: k[i].h, t: "H" });
+    if (isL) raw.push({ i, p: k[i].l, t: "L" });
+  }
+  const out = [];
+  for (const p of raw) {
+    const last = out[out.length - 1];
+    if (last && last.t === p.t) {
+      if ((p.t === "H" && p.p > last.p) || (p.t === "L" && p.p < last.p)) out[out.length - 1] = p;
+    } else out.push(p);
+  }
+  return out;
+}
+function lineVal(x1, y1, x2, y2, x) {
+  if (x2 === x1) return y2;
+  return y1 + (y2 - y1) * (x - x1) / (x2 - x1);
+}
+// 由空转多：下降趋势 H1>H2, L1>L2；趋势线连 H1-H2（上轨）；破线→不破前低L2→收盘突破前高H2
+function scanSetups(k, piv, n, type) {
+  const res = [];
+  const M = 4; // 需要连续4个枢轴
+  let lastEnd = -1;
+  for (let a = 0; a + M - 1 < piv.length; a++) {
+    const P = piv.slice(a, a + M);
+    let ok, t1, t2, refLine, prevHi, prevLo, iHi, iLo;
+    if (type === "bull") {
+      ok = P[0].t === "H" && P[1].t === "L" && P[2].t === "H" && P[3].t === "L" &&
+           P[0].p > P[2].p && P[1].p > P[3].p;
+      if (!ok) continue;
+      t1 = P[0]; t2 = P[2];
+      prevHi = P[2].p; iHi = P[2].i;
+      prevLo = P[3].p; iLo = P[3].i;
+    } else {
+      ok = P[0].t === "L" && P[1].t === "H" && P[2].t === "L" && P[3].t === "H" &&
+           P[0].p < P[2].p && P[1].p < P[3].p;
+      if (!ok) continue;
+      t1 = P[0]; t2 = P[2];
+      prevLo = P[2].p; iLo = P[2].i;
+      prevHi = P[3].p; iHi = P[3].i;
+    }
+    if (t2.i <= lastEnd) continue; // 避免重叠
+    // 第一步：破线
+    let step1 = -1;
+    for (let i = t2.i + 1; i < k.length; i++) {
+      const lv = lineVal(t1.i, t1.p, t2.i, t2.p, i);
+      if (type === "bull" ? k[i].h > lv : k[i].l < lv) { step1 = i; break; }
+    }
+    if (step1 < 0) continue;
+    // 第二/三步：从破线后扫描
+    let end = -1, status = "active";
+    for (let i = step1 + 1; i < k.length; i++) {
+      if (type === "bull") {
+        if (k[i].l < prevLo) { end = i; status = "invalid"; break; }
+        if (k[i].c > prevHi) { end = i; status = "signal"; break; }
+      } else {
+        if (k[i].h > prevHi) { end = i; status = "invalid"; break; }
+        if (k[i].c < prevLo) { end = i; status = "signal"; break; }
+      }
+    }
+    if (end < 0) { end = k.length - 1; status = "active"; }
+    if (status === "signal") lastEnd = end;
+    res.push({ kind: "123", type, t1, t2, prevHi, prevLo, iHi, iLo, step1, end, status,
+      sigPrice: status === "signal" ? k[end].c : null });
+  }
+  return res;
+}
+function detect123(k, n) {
+  const piv = findPivots(k, n);
+  return { piv, setups: scanSetups(k, piv, n, "bull").concat(scanSetups(k, piv, n, "bear")) };
+}
+
+/* ================= 策略二：MACD衰竭箱体 ================= */
+// MACD(12,26,9)，柱=2*(DIF-DEA)，国内惯例
+function calcMACD(k) {
+  const close = k.map(b => b.c);
+  const dif = [], dea = [], hist = [];
+  let e12 = close[0], e26 = close[0], dd = 0;
+  for (let i = 0; i < close.length; i++) {
+    if (i > 0) { e12 = close[i] * 2 / 13 + e12 * 11 / 13; e26 = close[i] * 2 / 27 + e26 * 25 / 27; }
+    const d = e12 - e26; dif.push(d);
+    dd = i === 0 ? d : d * 2 / 10 + dd * 8 / 10;
+    dea.push(dd);
+    hist.push(2 * (d - dd));
+  }
+  return { dif, dea, hist };
+}
+// 三字形箱体（视频口径）：每段连续≥3根同色柱，取该段最高柱对应K线为箱体K线
+// 顶部衰竭：跌破箱体下沿→顶部确认·卖；底部承接：升破箱体上沿→底部确认·买
+// 未突破的箱体只向后跟踪40根
+function detectBox(k) {
+  const macd = calcMACD(k), h = macd.hist, out = [];
+  const runsOf = pred => {
+    const runs = []; let s = -1;
+    for (let i = 0; i < h.length; i++) {
+      if (pred(h[i])) { if (s < 0) s = i; }
+      else if (s >= 0) { runs.push([s, i - 1]); s = -1; }
+    }
+    if (s >= 0) runs.push([s, h.length - 1]);
+    return runs;
+  };
+  const build = (runs, dir) => {
+    let lastEnd = -1;
+    for (const [s0, e0] of runs) {
+      if (e0 - s0 + 1 < 3) continue;
+      let mi = s0;
+      for (let i = s0; i <= e0; i++) if (dir === "top" ? h[i] > h[mi] : h[i] < h[mi]) mi = i;
+      if (mi <= lastEnd) continue; // 防重叠
+      const top = k[mi].h, bot = k[mi].l;
+      let end = -1, status = "active";
+      const lim = Math.min(k.length, mi + 41);
+      for (let t = mi + 1; t < lim; t++) { if (dir === "top" ? k[t].c < bot : k[t].c > top) { end = t; status = "signal"; break; } }
+      if (end < 0) end = Math.min(k.length - 1, mi + 40);
+      if (status === "signal") lastEnd = end;
+      out.push({ kind: "box", dir, boxIdx: mi, top, bot, end, status,
+        sigPrice: status === "signal" ? k[end].c : null });
+    }
+  };
+  build(runsOf(v => v > 0), "top");
+  build(runsOf(v => v < 0), "bot");
+  out.sort((a, b) => a.boxIdx - b.boxIdx);
+  return { setups: out, macd };
+}
+/* ================= 策略六：经典箱体突破（N日高低点 · PIT） ================= */
+// 箱体上沿 = 过去 N 根（不含信号根）最高价；下沿 = 过去 N 根最低价。
+// 收盘升破上沿 → 买入(dir=bot)；收盘跌破下沿 → 卖出(dir=top)。
+// PIT：箱体上下沿只用信号根之前的数据计算，收盘确认后才生成信号，杜绝未来函数。
+function detectClassicBox(k, period) {
+  const N = Math.max(5, Math.min(120, period || 20));
+  const out = [];
+  let last = -999;
+  for (let i = N; i < k.length; i++) {
+    if (i - last < N) continue;                       // 同一箱体不重复触发
+    let hi = -Infinity, lo = Infinity;
+    for (let j = i - N; j < i; j++) {                  // 严格只用信号前 N 根
+      if (k[j].h > hi) hi = k[j].h;
+      if (k[j].l < lo) lo = k[j].l;
+    }
+    const c = k[i].c;
+    let dir = null;
+    if (c > hi) dir = "bot";                          // 升破上沿 → 买
+    else if (c < lo) dir = "top";                     // 跌破下沿 → 卖
+    if (!dir) continue;
+    last = i;
+    out.push({ kind: "box", flavor: "classic", period: N, dir, boxIdx: i - N,
+      top: hi, bot: lo, end: i, status: "signal", sigPrice: c });
+  }
+  return { setups: out };
+}
+/* ================= 策略七：自动黄金分割（通达信 GSPT 移植 · PIT） ================= */
+// 原指标：GSPT_N=120，取区间最高/最低，画 0.191/0.382/0.5/0.618/0.809 分割位；
+// 原版用 CONST+ISLASTBAR 把"最新区间"回填到历史K线，是未来函数，回测必须改造。
+// 策略化口径（只用信号根之前的 K 线，收盘确认，下一根开盘成交）：
+//   买：前一根收盘落在【低吸区】(<=0.191位) → 当根收盘重新站上 0.191 位（支撑收复）
+//   卖：前一根收盘落在【风险区】(>=0.809位) → 当根收盘跌破 0.809 位（压力失守）
+// 区间高低 = 信号根之前 N 根的 HHV/LLV（不含信号根）；同向信号冷却 N/4 根防重复。
+// top/bot 用"被穿越的分割位 ↔ 区间极值"表示低吸带/风险带，复用箱体引擎的缓冲、分级与撮合。
+function detectGoldenFib(k, period) {
+  const N = Math.max(30, Math.min(250, period || 120));
+  const out = [];
+  let last = -999;
+  const cool = Math.max(10, Math.floor(N / 4));
+  for (let i = N; i < k.length; i++) {
+    if (i - last < cool) continue;
+    let hi = -Infinity, lo = Infinity;
+    for (let j = i - N; j < i; j++) {           // PIT：严格不含信号根
+      if (k[j].h > hi) hi = k[j].h;
+      if (k[j].l < lo) lo = k[j].l;
+    }
+    const KJ = hi - lo;
+    if (!(KJ > 0) || !(lo > 0)) continue;
+    const lv = { low: lo, high: hi,
+      s191: lo + KJ * 0.191, s382: lo + KJ * 0.382, s500: lo + KJ * 0.5,
+      s618: lo + KJ * 0.618, s809: lo + KJ * 0.809 };
+    const prev = k[i - 1].c, c = k[i].c;
+    let dir = null, cross = null;
+    if (prev <= lv.s191 && c > lv.s191) { dir = "bot"; cross = lv.s191; }
+    else if (prev >= lv.s809 && c < lv.s809) { dir = "top"; cross = lv.s809; }
+    if (!dir) continue;
+    last = i;
+    out.push({ kind: "box", flavor: "fib", period: N, dir, boxIdx: i - N,
+      top: dir === "bot" ? cross : hi,          // 买=低吸带(低~0.191)；卖=风险带(0.809~高)
+      bot: dir === "bot" ? lo : cross,
+      cross, lv, end: i, status: "signal", sigPrice: c });
+  }
+  return { setups: out };
+}
+// MACD增强：离0轴距离→可信度(强/中/弱)（纯展示层，不进回测）
+//   可信度：|DIF| 在最近120根里的分位，>70%=强、30~70%=中、<30%=弱；越远离0轴越可信
+//   注：面积背驰方向结论(搞/跑)准确率低，已从展示层移除；macdAreaTrend 保留但不参与绘制
+function macdDistGrade(dif, i) {
+  const cur = Math.abs(dif[i]);
+  const st = Math.max(0, i - 119);
+  let le = 0, tot = 0;
+  for (let j = st; j <= i; j++) { tot++; if (Math.abs(dif[j]) <= cur) le++; }
+  const pct = tot ? le / tot : 0;
+  return { pct, grade: pct > 0.70 ? "strong" : (pct >= 0.30 ? "mid" : "weak") };
+}
+function macdAreaTrend(hist, i, above) {
+  // 只扫描到 i（不含交叉点之后），PIT；取最近两段"已被异色柱中断"的同色波段
+  const wantPos = above; // 水上=红柱(hist>0)，水下=绿柱(hist<0)
+  const segs = [];
+  let cur = null;
+  for (let j = 0; j <= i; j++) {
+    const inSeg = wantPos ? hist[j] > 0 : hist[j] < 0;
+    if (inSeg) { if (!cur) cur = { area: 0 }; cur.area += Math.abs(hist[j]); }
+    else if (cur) { segs.push(cur); cur = null; }
+  }
+  if (segs.length < 2) return null; // 数据不足，不判方向
+  const last = segs[segs.length - 1], prev = segs[segs.length - 2];
+  const trend = prev.area > last.area ? "big-small" : "small-big"; // 前大后小 / 前小后大
+  let bias = null;
+  if (above) bias = trend === "big-small" ? "跑" : "搞";
+  else       bias = trend === "big-small" ? "搞" : "跑";
+  return { trend, prev: prev.area, last: last.area, bias };
+}
+// MACD标注：金叉/死叉顺序编号(区分水上/水下) + 顶/底背离（价格新高/新低 vs DIF 反向）
+function detectMACDAnnot(k) {
+  const dif = MACD_DATA.dif, dea = MACD_DATA.dea, hist = MACD_DATA.hist;
+  const crosses = [];
+  let g = 0, d = 0;
+  for (let i = 1; i < k.length; i++) {
+    const above = dif[i] > 0;
+    const dg = macdDistGrade(dif, i);
+    const at = macdAreaTrend(hist, i, above);
+    if (dif[i - 1] <= dea[i - 1] && dif[i] > dea[i]) {
+      g++; crosses.push({ i, type: "gold", n: g, above, grade: dg.grade, pct: dg.pct, area: at });
+    }
+    else if (dif[i - 1] >= dea[i - 1] && dif[i] < dea[i]) {
+      d++; crosses.push({ i, type: "dead", n: d, above, grade: dg.grade, pct: dg.pct, area: at });
+    }
+  }
+  // 背离：相邻两个价格枢轴高/低点比较，价格创新高(低)而DIF反向 → 背离
+  const divs = [];
+  const piv = findPivots(k, 2);
+  let lastH = null, lastL = null;
+  for (const p of piv) {
+    if (p.t === "H") {
+      if (lastH && p.i - lastH.i <= 80 && p.p > lastH.p && dif[p.i] < dif[lastH.i])
+        divs.push({ kind: "top", i1: lastH.i, i2: p.i });
+      lastH = p;
+    } else {
+      if (lastL && p.i - lastL.i <= 80 && p.p < lastL.p && dif[p.i] > dif[lastL.i])
+        divs.push({ kind: "bot", i1: lastL.i, i2: p.i });
+      lastL = p;
+    }
+  }
+  return { crosses, divs };
+}
+
+/* ================= 策略三/四/五：三种优质回调形态 ================= */
+// 反转K线判定：看涨吞没 或 强势阳线收过前高（镜像为看跌）
+function isBullRev(k, i) {
+  if (i < 1) return false;
+  const a = k[i - 1], b = k[i];
+  return (a.c < a.o && b.c > b.o && b.o <= a.c && b.c > a.o) ||
+         (b.c > b.o && b.c > a.h);
+}
+function isBearRev(k, i) {
+  if (i < 1) return false;
+  const a = k[i - 1], b = k[i];
+  return (a.c > a.o && b.c < b.o && b.o >= a.c && b.c < a.o) ||
+         (b.c < b.o && b.c < a.l);
+}
+
+/* 策略三：三推衰竭（Triple Pump Failure）
+   三段下推力度递减（d2<d1且d3<d2，排除"数到三就抄"的加速场景）
+   二推创新低，三推小幅新低或2B不创新低；第三推后现反转K线 → 买；镜像 → 卖 */
+function detectTriple(k, n) {
+  const piv = findPivots(k, n);
+  const out = [];
+  let lastEnd = -1;
+  for (let a = 0; a + 5 < piv.length; a++) {
+    const P = piv.slice(a, a + 6);
+    let type, pushPts, anchorP, stopP, refP;
+    if (P[0].t === "H") {          // bull: H0 L1 H1 L2 H2 L3
+      const [H0, L1, H1, L2, H2, L3] = P;
+      const d1 = H0.p - L1.p, d2 = H1.p - L2.p, d3 = H2.p - L3.p;
+      if (!(L2.p < L1.p && d1 > 0 && d2 > 0 && d3 > 0)) continue;
+      const twoB = L3.p >= L2.p && L3.p < H2.p;          // 2B：三推不创新低
+      if (!(twoB || L3.p < L2.p)) continue;
+      if (!(d2 < d1 && d3 < d2)) continue;                // 力度递减
+      type = "bull"; pushPts = [L1, L2, L3]; anchorP = L1; stopP = L3; refP = H2;
+    } else {                        // bear: L0 H1 L1 H2 L2 H3
+      const [L0, H1, L1, H2, L2, H3] = P;
+      const d1 = H1.p - L0.p, d2 = H2.p - L1.p, d3 = H3.p - L2.p;
+      if (!(H2.p > H1.p && d1 > 0 && d2 > 0 && d3 > 0)) continue;
+      const twoB = H3.p <= H2.p && H3.p > L2.p;
+      if (!(twoB || H3.p > H2.p)) continue;
+      if (!(d2 < d1 && d3 < d2)) continue;
+      type = "bear"; pushPts = [H1, H2, H3]; anchorP = H1; stopP = H3; refP = L2;
+    }
+    if (anchorP.i <= lastEnd) continue;
+    // 反转确认（12根内） / 失效（止损失守） / 监控（40根）
+    let end = -1, status = "active";
+    const lim = Math.min(k.length, stopP.i + 41);
+    for (let i = stopP.i + 1; i < lim; i++) {
+      if (type === "bull") {
+        if (k[i].c < stopP.p - 0.1 * (refP.p - stopP.p)) { end = i; status = "invalid"; break; }
+        if (i <= stopP.i + 12 && isBullRev(k, i)) { end = i; status = "signal"; break; }
+      } else {
+        if (k[i].c > stopP.p + 0.1 * (stopP.p - refP.p)) { end = i; status = "invalid"; break; }
+        if (i <= stopP.i + 12 && isBearRev(k, i)) { end = i; status = "signal"; break; }
+      }
+    }
+    if (end < 0) end = lim - 1;
+    if (status !== "active") lastEnd = end;
+    out.push({ kind: "triple", type, pivots: P, pushIdx: pushPts.map(p => p.i),
+      anchor: anchorP.i, stop: stopP.p, refP, end, status,
+      invWhy: status === "invalid" ? (type === "bull" ? "跌破三推低点" : "升破三推高点") : "",
+      sigPrice: status === "signal" ? k[end].c : null });
+  }
+  out.sort((a, b) => a.anchor - b.anchor);
+  return { piv, setups: out };
+}
+
+/* 策略四：通道式回调（下降旗形/楔形回调买，镜像反弹卖）
+   前有主升/主跌，回调段两条边界（低点递降+高点递降）
+   左侧：触及通道下轨+反转K线；右侧：收盘突破通道上轨；下破下轨失效 */
+function detectChan(k, n) {
+  const piv = findPivots(k, n);
+  const out = [];
+  let lastEnd = -1;
+  for (let a = 0; a + 5 < piv.length; a++) {
+    const P = piv.slice(a, a + 6);
+    let type, s1, s2, r1, r2, lastP;
+    if (P[0].t === "H") {          // bull: H0 L1 H1 L2 H2 L3
+      const [H0, L1, H1, L2, H2, L3] = P;
+      if (!(L2.p < L1.p && L3.p < L2.p && H2.p < H1.p)) continue;
+      let lo0 = Infinity;           // 前涨证据：H0 前60根最低
+      for (let i = Math.max(0, H0.i - 60); i <= H0.i; i++) if (k[i].l < lo0) lo0 = k[i].l;
+      const rally = H0.p - lo0, retr = H0.p - Math.min(L1.p, L2.p, L3.p);
+      if (!(rally > 0 && retr < rally * 0.8)) continue;   // 是回调不是新下跌趋势
+      type = "bull"; s1 = L1; s2 = L2; r1 = H1; r2 = H2; lastP = L3;
+    } else {                        // bear: L0 H1 L1 H2 L2 H3
+      const [L0, H1, L1, H2, L2, H3] = P;
+      if (!(H2.p > H1.p && H3.p > H2.p && L2.p > L1.p)) continue;
+      let hi0 = -Infinity;
+      for (let i = Math.max(0, L0.i - 60); i <= L0.i; i++) if (k[i].h > hi0) hi0 = k[i].h;
+      const fall = hi0 - L0.p, boun = Math.max(H1.p, H2.p, H3.p) - L0.p;
+      if (!(fall > 0 && boun < fall * 0.8)) continue;
+      type = "bear"; s1 = L1; s2 = L2; r1 = H1; r2 = H2; lastP = H3;
+    }
+    if (s1.i <= lastEnd) continue;
+    let end = -1, status = "active", entry = null;
+    // 左侧：通道末端枢轴本身触轨（L3贴下轨/反抽H3贴上轨），其后4根内出反转K线
+    const supAt = t => lineVal(s1.i, s1.p, s2.i, s2.p, t);
+    const resAt = t => lineVal(r1.i, r1.p, r2.i, r2.p, t);
+    const touched = type === "bull"
+      ? k[lastP.i].l <= supAt(lastP.i) * 1.01
+      : k[lastP.i].h >= resAt(lastP.i) * 0.99;
+    const lim = Math.min(k.length, lastP.i + 41);
+    for (let i = lastP.i + 1; i < lim; i++) {
+      const sup = supAt(i), res = resAt(i);
+      if (type === "bull") {
+        if (k[i].c < sup * 0.99) { end = i; status = "invalid"; break; }   // 下破下轨失效
+        if (touched && i - lastP.i <= 4 && isBullRev(k, i)) { end = i; status = "signal"; entry = "left"; break; }
+        if (k[i].c > res) { end = i; status = "signal"; entry = "right"; break; }
+      } else {
+        if (k[i].c > res * 1.01) { end = i; status = "invalid"; break; }
+        if (touched && i - lastP.i <= 4 && isBearRev(k, i)) { end = i; status = "signal"; entry = "left"; break; }
+        if (k[i].c < sup) { end = i; status = "signal"; entry = "right"; break; }
+      }
+    }
+    if (end < 0) end = lim - 1;
+    if (status !== "active") lastEnd = end;
+    out.push({ kind: "chan", type, s1, s2, r1, r2, anchor: s1.i, entry, end, status,
+      invWhy: status === "invalid" ? (type === "bull" ? "跌破通道下轨" : "升破通道上轨") : "",
+      sigPrice: status === "signal" ? k[end].c : null });
+  }
+  out.sort((a, b) => a.anchor - b.anchor);
+  return { piv, setups: out };
+}
+
+/* 策略五：背驰式回调（盘整背驰）
+   A段大幅推动，中枢整理，B段回落幅度明显小于A段（dB<0.7*dA）
+   且 MACD DIF 在B段端点反向抬高/走低 → 背驰；反转K线确认入场 */
+function detectBDiv(k, n) {
+  const piv = findPivots(k, n);
+  const dif = (MACD_DATA || calcMACD(k)).dif;
+  const out = [];
+  let lastEnd = -1;
+  for (let a = 0; a + 3 < piv.length; a++) {
+    const P = piv.slice(a, a + 4);
+    let type, aP1, aP2, bP1, bP2, stopP;
+    if (P[0].t === "H") {          // bull: H0 L1 H1 L2 — A段=H0→L1，B段=H1→L2
+      const [H0, L1, H1, L2] = P;
+      const dA = H0.p - L1.p, dB = H1.p - L2.p;
+      if (!(dA > 0 && dB > 0 && H1.p < H0.p)) continue;
+      if (!(dB < dA * 0.7)) continue;                    // B段明显弱于A段
+      if (!(dif[L2.i] > dif[L1.i])) continue;             // DIF抬高=底背驰
+      if (!(L2.p > L1.p - dA * 0.15)) continue;           // 回落进中枢区
+      type = "bull"; aP1 = H0; aP2 = L1; bP1 = H1; bP2 = L2; stopP = L2;
+    } else {                        // bear: L0 H1 L1 H2 — A段=L0→H1，B段=L1→H2
+      const [L0, H1, L1, H2] = P;
+      const dA = H1.p - L0.p, dB = H2.p - L1.p;
+      if (!(dA > 0 && dB > 0 && L1.p > L0.p)) continue;
+      if (!(dB < dA * 0.7)) continue;
+      if (!(dif[H2.i] < dif[H1.i])) continue;             // DIF走低=顶背驰
+      if (!(H2.p < H1.p + dA * 0.15)) continue;
+      type = "bear"; aP1 = L0; aP2 = H1; bP1 = L1; bP2 = H2; stopP = H2;
+    }
+    if (aP2.i <= lastEnd) continue;
+    let end = -1, status = "active";
+    const lim = Math.min(k.length, stopP.i + 41);
+    for (let i = stopP.i + 1; i < lim; i++) {
+      if (type === "bull") {
+        if (k[i].c < stopP.p - 0.1 * (bP1.p - stopP.p)) { end = i; status = "invalid"; break; }
+        if (i <= stopP.i + 12 && isBullRev(k, i)) { end = i; status = "signal"; break; }
+      } else {
+        if (k[i].c > stopP.p + 0.1 * (stopP.p - bP1.p)) { end = i; status = "invalid"; break; }
+        if (i <= stopP.i + 12 && isBearRev(k, i)) { end = i; status = "signal"; break; }
+      }
+    }
+    if (end < 0) end = lim - 1;
+    if (status !== "active") lastEnd = end;
+    out.push({ kind: "bdiv", type, aP1, aP2, bP1, bP2, stop: stopP.p,
+      dif1: dif[aP2.i], dif2: dif[bP2.i], anchor: aP2.i, end, status,
+      invWhy: status === "invalid" ? (type === "bull" ? "跌破B段低点" : "升破B段高点") : "",
+      sigPrice: status === "signal" ? k[end].c : null });
+  }
+  out.sort((a, b) => a.anchor - b.anchor);
+  return { piv, setups: out };
+}
+
+/* ================= 量能辅助层：量比/换手率/CCI/OBV ================= */
+// 日量比 = 当日成交量 / 前5日均量（日线代理口径，非盘中实时量比）
+// CCI(N=14)：TP=(H+L+C)/3；OBV：收涨加量/收跌减量累计
+function calcAux(k) {
+  const vr = [], cci = [], obv = [0];
+  const tp = k.map(b => (b.h + b.l + b.c) / 3);
+  const N = 14;
+  for (let i = 0; i < k.length; i++) {
+    if (i < 5) vr.push(null);
+    else { let s = 0; for (let j = i - 5; j < i; j++) s += k[j].v; vr.push(k[i].v / (s / 5)); }
+    if (i < N - 1) cci.push(null);
+    else {
+      let sm = 0; for (let j = i - N + 1; j <= i; j++) sm += tp[j];
+      const ma = sm / N;
+      let md = 0; for (let j = i - N + 1; j <= i; j++) md += Math.abs(tp[j] - ma);
+      md /= N;
+      cci.push(md === 0 ? 0 : (tp[i] - ma) / (0.015 * md));
+    }
+    if (i > 0) obv.push(obv[i - 1] + (k[i].c > k[i - 1].c ? k[i].v : k[i].c < k[i - 1].c ? -k[i].v : 0));
+  }
+  const obvMa = obv.map((_, i) => {
+    if (i < 19) return null;
+    let s = 0; for (let j = i - 19; j <= i; j++) s += obv[j];
+    return s / 20;
+  });
+  const hasTR = k.some(b => b.tr !== null && b.tr !== undefined);
+  return { vr, cci, obv, obvMa, hasTR };
+}
+// 独立量能信号：每条都是明确提示（主图小标记 + 左侧列表），type: bull(偏多)/bear(偏空)/warn(警示)
+function detectAuxSignals(k, A) {
+  const out = [];
+  const push = (i, kind, type, label, col) => out.push({ i, kind, type, label, col });
+  const nv = (arr, i) => arr[i] === null || arr[i] === undefined ? null : arr[i];
+  const piv = findPivots(k, 2);
+  const hp = piv.filter(p => p.t === "H"), lp = piv.filter(p => p.t === "L");
+  const lastOf = {};   // 同类信号去重：间距<15根丢弃
+  const okGap = (kind, i) => { const l = lastOf[kind]; return l === undefined || i - l >= 15; };
+  // 1) 量价背离（相邻枢轴对，间距≤80，价差≥3%）
+  for (let x = 1; x < hp.length; x++) {
+    const a = hp[x - 1], b = hp[x];
+    if (b.i - a.i > 80 || b.p / a.p < 1.03 || !okGap("voldiv", b.i)) continue;
+    if (k[b.i].v < k[a.i].v * 0.7) { push(b.i, "voldiv", "warn", "量价背离·顶(价新高量缩)", "#cc6a1a"); lastOf.voldiv = b.i; }
+  }
+  for (let x = 1; x < lp.length; x++) {
+    const a = lp[x - 1], b = lp[x];
+    if (b.i - a.i > 80 || a.p / b.p < 1.03 || !okGap("voldiv", b.i)) continue;
+    if (k[b.i].v < k[a.i].v * 0.7) { push(b.i, "voldiv", "bull", "量价背离·底(价新低量缩)", "#05835c"); lastOf.voldiv = b.i; }
+  }
+  // 2) 地量转放：连续3日日量比<0.5 后首日 ≥1.5
+  let dry = 0;
+  for (let i = 5; i < k.length; i++) {
+    const v = nv(A.vr, i); if (v === null) continue;
+    if (v < 0.5) { dry++; continue; }
+    if (dry >= 3 && v >= 1.5) push(i, "vrdry", "bull", "地量转放(缩量≥3日后放量)", "#0891b2");
+    dry = 0;
+  }
+  // 3) 爆量滞涨：日量比>5 且处于60日高位区(距高点≤8%) 且当日涨幅<2%
+  for (let i = 20; i < k.length; i++) {
+    const v = nv(A.vr, i); if (v === null || v <= 5) continue;
+    let hi = -1e9; for (let j = Math.max(0, i - 59); j <= i; j++) hi = Math.max(hi, k[j].h);
+    const pct = (k[i].c / k[i - 1].c - 1) * 100;
+    if (k[i].h >= hi * 0.92 && pct < 2) push(i, "vrblast", "warn", "爆量滞涨(警惕)", "#dc2f2f");
+  }
+  // 4) 换手启动：换手率连续3日递增 + 3日累计>10% + 3日累计涨幅>3%（需东财源）
+  if (A.hasTR) {
+    let lastTr = -9;
+    for (let i = 7; i < k.length; i++) {
+      const t0 = k[i - 2].tr, t1 = k[i - 1].tr, t2 = k[i].tr;
+      if ([t0, t1, t2].some(v => v === null || v === undefined)) continue;
+      if (t1 > t0 && t2 > t1 && (t0 + t1 + t2) > 10 && k[i].c > k[i - 3].c * 1.03) {
+        if (i - lastTr > 10) push(i, "trstart", "bull", "换手启动(连续3日递增)", "#b45309");
+        lastTr = i;
+      }
+    }
+  }
+  // 5) CCI 趋势确认：交叉前须在区间外持续≥3根（滤除抖动），10根内去重
+  let lastC = -9;
+  const sustained = (i, side) => {
+    let n = 0;
+    for (let j = i - 4; j <= i - 1; j++) {
+      const v = nv(A.cci, j); if (v === null) continue;
+      if (side === "lo" ? v < -100 : v > 100) n++;
+    }
+    return n >= 3;
+  };
+  for (let i = 18; i < k.length; i++) {
+    const c0 = nv(A.cci, i - 1), c1 = nv(A.cci, i);
+    if (c0 === null || c1 === null) continue;
+    if (c0 <= -100 && c1 > -100 && sustained(i, "lo")) { if (i - lastC > 10) { push(i, "cci", "bull", "CCI上穿-100(趋势确认)", "#d92b2b"); lastC = i; } }
+    else if (c0 >= 100 && c1 < 100 && sustained(i, "hi")) { if (i - lastC > 10) { push(i, "cci", "bear", "CCI下穿+100(转弱参考)", "#008a5a"); lastC = i; } }
+  }
+  // 6) OBV 吸筹/派发（相邻枢轴对，间距≤80，价差≥3%，净方向量≥窗口总量30%）
+  const obvSig = (a, b) => {
+    let volSum = 0; for (let j = a; j <= b; j++) volSum += k[j].v;
+    return Math.abs(A.obv[b] - A.obv[a]) > volSum * 0.3;
+  };
+  for (let x = 1; x < hp.length; x++) {
+    const a = hp[x - 1], b = hp[x];
+    if (b.i - a.i > 80 || b.p / a.p < 1.03 || !okGap("obv", b.i)) continue;
+    if (A.obv[b.i] < A.obv[a.i] && obvSig(a.i, b.i)) { push(b.i, "obv", "warn", "OBV顶背离·派发", "#7c3aed"); lastOf.obv = b.i; }
+    else if (A.obv[b.i] > A.obv[a.i] && obvSig(a.i, b.i)) { push(b.i, "obv", "bull", "OBV隐性吸筹(价未新高量先行)", "#7c3aed"); lastOf.obv = b.i; }
+  }
+  for (let x = 1; x < lp.length; x++) {
+    const a = lp[x - 1], b = lp[x];
+    if (b.i - a.i > 80 || a.p / b.p < 1.03 || !okGap("obv", b.i)) continue;
+    if (A.obv[b.i] > A.obv[a.i] && obvSig(a.i, b.i)) { push(b.i, "obv", "bull", "OBV底背离·吸筹", "#7c3aed"); lastOf.obv = b.i; }
+  }
+  const seen = new Set();
+  return out.filter(s => { const key = s.i + "|" + s.kind + "|" + s.label; if (seen.has(key)) return false; seen.add(key); return true; })
+    .sort((a, b) => a.i - b.i);
+}
+// 策略信号量能四维评分：量比≥2 / 换手≥3% / CCI方向配合 / OBV近3日同向
+function volumeScore(i, bull) {
+  if (!AUX || i < 5) return null;
+  const d = [];
+  const vr = AUX.vr[i];
+  d.push({ n: "量比", ok: vr !== null && vr >= 2, val: vr === null ? "—" : vr.toFixed(1) + "倍" });
+  const tr = K[i].tr;
+  d.push({ n: "换手", ok: tr !== null && tr !== undefined && tr >= 3, val: tr === null || tr === undefined ? "—" : tr.toFixed(1) + "%" });
+  const cci = AUX.cci[i];
+  d.push({ n: "CCI", ok: cci !== null && (bull ? cci > -100 : cci < 100), val: cci === null ? "—" : cci.toFixed(0) });
+  const o3 = AUX.obv[i] - AUX.obv[i - 3];
+  d.push({ n: "OBV", ok: bull ? o3 > 0 : o3 < 0, val: o3 > 0 ? "流入" : "流出" });
+  return { score: d.filter(x => x.ok).length, total: 4, d };
+}
+
+/* ================= 顾比均线 + 价格均线金叉/死叉（借鉴资料图布局，纯前端实现） =================
+   顾比：短期组 3 条(MA5/10/15, 暖黄) + 长期组 3 条(MA30/45/60, 冷蓝)，看两组聚散。
+   金叉：短代表线 MA5 上穿 长代表线 MA60 = 金叉(gold)，下穿 = 死叉(dead)，crossover 判定。
+   只做叠加显示，不进信号识别、不进回测。 ================= */
+function calcGubi(k) {
+  const n = k.length;
+  const ma = (p) => {
+    const out = new Array(n).fill(null);
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      sum += k[i].c;
+      if (i >= p) sum -= k[i - p].c;
+      if (i >= p - 1) out[i] = sum / p;
+    }
+    return out;
+  };
+  const shortP = [5, 10, 15], longP = [30, 45, 60];
+  const short = shortP.map(ma), long = longP.map(ma);
+  const crosses = [];
+  const fast = short[0], slow = long[2];   // MA5 vs MA60 代表线
+  for (let i = 1; i < n; i++) {
+    if (fast[i] == null || slow[i] == null || fast[i-1] == null || slow[i-1] == null) continue;
+    if (fast[i-1] <= slow[i-1] && fast[i] > slow[i]) crosses.push({ i, type: "gold" });
+    else if (fast[i-1] >= slow[i-1] && fast[i] < slow[i]) crosses.push({ i, type: "dead" });
+  }
+  return { shortP, longP, short, long, crosses };
+}
+
+/* ================= 成交量均线交叉层：金叉/死叉 + 量比带宽 + 地量首金叉 + 量价背离 ================= */
+function calcVolX(k, macd) {
+  const n = k.length;
+  const ma = p => {
+    const a = new Array(n).fill(null);
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      s += k[i].v;
+      if (i >= p) s -= k[i - p].v;
+      a[i] = i >= p - 1 ? s / p : null;
+    }
+    return a;
+  };
+  const ma5 = ma(5), ma10 = ma(10), ma60 = ma(60);
+  const crosses = [];
+  for (const [pair, short, long] of [["5/10", ma5, ma10], ["5/60", ma5, ma60]]) {
+    for (let i = 1; i < n; i++) {
+      if (short[i] == null || long[i] == null || short[i-1] == null || long[i-1] == null) continue;
+      let type = null;
+      if (short[i-1] <= long[i-1] && short[i] > long[i]) type = "gold";
+      else if (short[i-1] >= long[i-1] && short[i] < long[i]) type = "dead";
+      if (!type) continue;
+      const dup = crosses.some(c => c.pair === pair && c.type === type && i - c.i <= 10);
+      if (dup) continue;                       // 同类10根内去重
+      let dry = false;
+      if (type === "gold" && i >= 60) {
+        let s5 = 0, s60 = 0;
+        for (let j = i - 5; j < i; j++) s5 += k[j].v;
+        for (let j = i - 60; j < i; j++) s60 += k[j].v;
+        dry = (s5 / 5) < (s60 / 60) * 0.7;     // 用户确认默认：地量阈值0.7
+      }
+      crosses.push({ i, pair, type, dry, above: macd ? macd.dif[i] > 0 : false });
+    }
+  }
+  crosses.sort((a, b) => a.i - b.i);
+  // 量价背离预警：相邻价格枢轴，价创新高但MA5量峰走低 / 价创新低但MA5量峰走高（只标记，不进分级）
+  const divs = [];
+  const pv = findPivots(k, 2);
+  const hp = pv.filter(p => p.t === "H"), lp = pv.filter(p => p.t === "L");
+  const lastD = {};
+  const okD = (kind, i) => { const l = lastD[kind]; return l === undefined || i - l >= 15; };
+  for (let x = 1; x < hp.length; x++) {
+    const a = hp[x-1], b = hp[x];
+    if (b.i - a.i > 80 || b.p / a.p < 1.03 || !okD("top", b.i)) continue;
+    if (ma5[b.i] != null && ma5[a.i] != null && ma5[b.i] < ma5[a.i] * 0.9) {
+      divs.push({ i: b.i, type: "top" }); lastD.top = b.i;
+    }
+  }
+  for (let x = 1; x < lp.length; x++) {
+    const a = lp[x-1], b = lp[x];
+    if (b.i - a.i > 80 || a.p / b.p < 1.03 || !okD("bot", b.i)) continue;
+    if (ma5[b.i] != null && ma5[a.i] != null && ma5[b.i] > ma5[a.i] * 1.1) {
+      divs.push({ i: b.i, type: "bot" }); lastD.bot = b.i;
+    }
+  }
+  return { ma5, ma10, ma60, crosses, divs };
+}
+// 信号根 i 之前（含 i）最近20根内的量交叉，严格 PIT；dir>0 买、<0 卖
+function volCrossState(i, dir) {
+  if (!VOLX) return null;
+  let c = null;
+  for (const x of VOLX.crosses) {
+    if (x.i > i) break;
+    if (i - x.i <= 20) c = x;
+  }
+  if (!c) return null;
+  const tailwind = dir > 0 ? c.above : !c.above;
+  const zone = c.above ? "水上" : "水下";
+  let note;
+  if (c.type === "gold" && tailwind) note = zone + "量金叉·确认";
+  else if (c.type === "gold") note = zone + "量金叉·逆势不升级";
+  else if (tailwind) note = zone + "量死叉·不降级";
+  else note = zone + "量死叉·降级";
+  if (c.dry && c.type === "gold") note += "·地量首金";
+  return { type: c.type, pair: c.pair, dry: c.dry, above: c.above, tailwind, note };
+}
+
+/* ================= 策略注册表（未来N个策略往这里加） ================= */
+const STRATS = [
+  { id: "s123", name: "123法则 · 趋势反转", tag: "多空双向",
+    run: (k, n) => detect123(k, n),
+    // 每个策略自带叠加过滤：读取自己的开关
+    filter: st => {
+      const ck = st.type === "bull" ? "ckBull" : "ckBear";
+      if (!document.getElementById(ck).checked) return false;
+      if (st.status === "invalid" && !document.getElementById("ckInv").checked) return false;
+      return true;
+    } },
+  { id: "s2box", name: "MACD衰竭箱体", tag: "顶部衰竭·底部承接",
+    run: k => detectBox(k),
+    filter: st => document.getElementById(st.dir === "top" ? "ckTopBox" : "ckBotBox").checked },
+  { id: "s3tri", name: "三推衰竭", tag: "复杂回调·三段力度递减",
+    run: (k, n) => detectTriple(k, n),
+    filter: st => document.getElementById(st.type === "bull" ? "ckTripleBull" : "ckTripleBear").checked },
+  { id: "s4chan", name: "通道式回调", tag: "旗形/楔形·左/右侧入场",
+    run: (k, n) => detectChan(k, n),
+    filter: st => document.getElementById(st.type === "bull" ? "ckChanBull" : "ckChanBear").checked },
+  { id: "s5bdiv", name: "背驰式回调", tag: "盘整背驰·A/B段力度对比",
+    run: (k, n) => detectBDiv(k, n),
+    filter: st => document.getElementById(st.type === "bull" ? "ckBdivBull" : "ckBdivBear").checked },
+  { id: "s6cbox", name: "经典箱体突破", tag: "N日高低点 · PIT · 参数可调",
+    run: k => detectClassicBox(k, +(document.getElementById("proBoxN") || {}).value || 20),
+    filter: st => document.getElementById(st.dir === "bot" ? "ckClsUp" : "ckClsDn").checked },
+  { id: "s7fib", name: "黄金分割", tag: "自动黄金分割 · 0.191/0.809 · PIT",
+    run: k => detectGoldenFib(k, +(document.getElementById("proFibN") || {}).value || 120),
+    filter: st => document.getElementById(st.dir === "bot" ? "ckFibUp" : "ckFibDn").checked }
+];
+// 形态起点索引（用于定位与排序）
+function anchorOf(st) {
+  return st.kind === "123" ? st.t1.i : st.kind === "box" ? st.boxIdx : st.anchor;
+}
+let curStrat = "s123";       // 当前选中策略
+let RESULTS = {};            // stratId -> {piv, setups}
+let selSetup = null;         // 当前选中信号（对象引用）
+function curRes() { return RESULTS[curStrat] || { piv: [], setups: [] }; }
+function curStratDef() { return STRATS.find(s => s.id === curStrat); }
+
+/* ================= 图表引擎 ================= */
+const cvs = document.getElementById("chart");
+const ctx = cvs.getContext("2d");
+const tip = document.getElementById("tooltip");
+const wrap = document.getElementById("chartWrap");
+let K = [];          // K线数据
+let MACD_DATA = null; // MACD指标缓存
+let MACD_AN = null;   // MACD标注（金叉死叉/背离）缓存
+let AUX = null;       // 量能辅助指标（vr/cci/obv/obvMa/hasTR）
+let AUX_SIG = [];     // 独立量能信号
+let VOLX = null;      // 成交量均线交叉层（ma5/10/60 · 金叉死叉 · 量比带宽 · 量价背离）
+let GUBI = null;      // 顾比均线层（short 3条 + long 3条 + 价格均线金叉/死叉 crossover）
+let view = { s: 0, e: 0 };   // 可见区间 [start, end)，浮点
+let drag = null;
+let mouse = { x: -1, y: -1, in: false };
+const FUT = 6;       // 右侧留白根数
+const ck = id => document.getElementById(id).checked;
+let labelMode = "clean";        // clean=只留红绿圆点；full=显示全部徽标/中文标签/评分角标
+let SIG_PTS = [];               // 当前可见信号点屏幕坐标，供 hover 命中
+// 动态副图栈：勾选即显示，从下往上堆叠（vol最底），价格区吃剩余空间
+function chartRect() {
+  const W = cvs.clientWidth, H = cvs.clientHeight;
+  const ids = [];
+  if (ck("ckVol")) ids.push("vol");
+  if (ck("ckMACD")) ids.push("macd");
+  if (ck("ckVR")) ids.push("vr");
+  if (ck("ckTR")) ids.push("tr");
+  if (ck("ckCCI")) ids.push("cci");
+  if (ck("ckOBV")) ids.push("obv");
+  const n = ids.length;
+  const each = n ? Math.max(46, Math.min(H * 0.16, (H - 60) / n)) : 0;
+  let bot = H - 16;
+  const panes = [];
+  for (let i = 0; i < n; i++) {          // ids 顺序即从底到顶
+    panes.push({ id: ids[i], top: bot - each, h: each });
+    bot -= each;
+  }
+  const priceBottom = n ? panes[0].top - 4 : H - 16;
+  return { W, H, panes, priceH: priceBottom, padL: 8, padR: 58, padT: 26 };
+}
+function paneOf(id) { const p = chartRect().panes.find(p => p.id === id); return p || null; }
+
+function resize() {
+  const r = wrap.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  cvs.width = Math.round(r.width * dpr);
+  cvs.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+window.addEventListener("resize", resize);
+// 布局任何变化（含内嵌浏览器不触发window resize的情况）都自动重绘
+if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(wrap);
+
+function visibleCount() { return Math.max(10, view.e - view.s); }
+function xOf(idx) {
+  const r = chartRect();
+  const plot = r.W - r.padL - r.padR;
+  return r.padL + (idx - view.s + 0.5) / visibleCount() * plot;
+}
+function idxOf(x) {
+  const r = chartRect();
+  const plot = r.W - r.padL - r.padR;
+  return view.s + (x - r.padL) / plot * visibleCount() - 0.5;
+}
+function priceRange() {
+  let hi = -Infinity, lo = Infinity;
+  const a = Math.max(0, Math.floor(view.s)), b = Math.min(K.length - 1, Math.ceil(view.e));
+  for (let i = a; i <= b; i++) { if (K[i].h > hi) hi = K[i].h; if (K[i].l < lo) lo = K[i].l; }
+  // 叠加层参考线也纳入
+  for (const st of activeSetups()) {
+    for (const v of [st.prevHi, st.prevLo]) {
+      if (v > lo * 0.9 && v < hi * 1.1) { if (v > hi) hi = v; if (v < lo) lo = v; }
+    }
+  }
+  if (!isFinite(hi)) return [0, 1];
+  const pad = (hi - lo) * 0.06 || hi * 0.02 || 1;
+  return [lo - pad, hi + pad];
+}
+function yOf(p) {
+  const r = chartRect();
+  const [lo, hi] = priceRange();
+  return r.padT + (hi - p) / (hi - lo) * (r.priceH - r.padT);
+}
+function pOf(y) {
+  const r = chartRect();
+  const [lo, hi] = priceRange();
+  return hi - (y - r.padT) / (r.priceH - r.padT) * (hi - lo);
+}
+function activeSetups() {
+  const def = curStratDef();
+  if (!def) return [];
+  return curRes().setups.filter(st => def.filter(st));
+}
+// ===== 未来方向线：进行中(active)形态的关键价位向右延伸到最新K线+留白 =====
+// 定位：方向示意 / 可能性，不是买卖信号，不进回测；随新K线重算，形态确认或失效即消失。
+function drawFutureGuides() {
+  if (!document.getElementById("ckFuture") || !ck("ckFuture")) return;
+  if (!K.length) return;
+  const r = chartRect();
+  const xR = Math.min(xOf(K.length - 1 + FUT), r.W - r.padR);
+  const loY = r.padT + 2, hiY = r.priceH - 2;   // 可视化价格区上下边界（裁剪用）
+  const bw2 = Math.max(1, (r.W - r.padL - r.padR) / visibleCount() * 0.72);
+  ctx.save();
+  ctx.lineWidth = 1.1; ctx.setLineDash([3, 5]);
+  ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  // 把超出可视价格区的 y 裁剪到边界，返回 {y, clipped}
+  const clipY = y => {
+    if (y < loY) return { y: loY, clipped: true };
+    if (y > hiY) return { y: hiY, clipped: true };
+    return { y, clipped: false };
+  };
+  // 水平参考线：从 xs 延到右边缘；越界则贴边界并标方向箭头
+  const hLine = (price, xs, col, lab) => {
+    if (price == null || !isFinite(price)) return;
+    const c = clipY(yOf(price));
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.42;
+    ctx.beginPath(); ctx.moveTo(xs, c.y); ctx.lineTo(xR, c.y); ctx.stroke();
+    ctx.globalAlpha = 0.85; ctx.fillStyle = col;
+    ctx.fillText(lab + (c.clipped ? "↗?" : "?"), xR - 26, c.y - 7);
+    ctx.globalAlpha = 1;
+  };
+  // 斜线（通道轨）：从 p1 经 p2 延伸到最新K线+FUT；越界则按线段裁剪到边界
+  const slopeLine = (p1, p2, col, lab) => {
+    if (!p1 || !p2) return;
+    const x0 = xOf(p1.i), y0 = yOf(p1.p), x1 = xOf(p2.i), y1 = yOf(p2.p);
+    const xe = xR, yeRaw = yOf(lineVal(p1.i, p1.p, p2.i, p2.p, K.length - 1 + FUT));
+    let ex = xe, ey = yeRaw;
+    if (yeRaw < loY || yeRaw > hiY) {
+      // 在 (x1,y1)->(xe,yeRaw) 段上求与边界的交点
+      const bound = yeRaw < loY ? loY : hiY;
+      const t = (bound - y1) / (yeRaw - y1);
+      ex = x1 + (xe - x1) * Math.max(0, Math.min(1, t));
+      ey = bound;
+    }
+    if (ex <= x0) return;
+    ctx.strokeStyle = col; ctx.globalAlpha = 0.42;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.globalAlpha = 0.85; ctx.fillStyle = col;
+    ctx.fillText(lab + (ey <= loY + 1 || ey >= hiY - 1 ? "↗?" : "?"), Math.min(ex, xR - 34), ey - 7);
+    ctx.globalAlpha = 1;
+  };
+
+  for (const def of STRATS) {
+    const fb = document.querySelector('.fbtn[data-sid="' + def.id + '"]');
+    if (fb && !fb.classList.contains("on")) continue;   // 该策略未来方向按钮关闭
+    const sets = (RESULTS[def.id] || { setups: [] }).setups;
+    // active：全部画（数量少，且不因年龄丢弃；越界自动裁剪）
+    const actives = sets.filter(st => st.status === "active" && def.filter(st));
+    // signal 参考线只对用户点名的两类补：三推衰竭、经典箱体突破（其余策略仅画进行中形态，避免右侧标注堆积）
+    let lastSig = null;
+    if (def.id === "s3tri" || def.id === "s6cbox") {
+      const sigSets = sets.filter(st => st.status === "signal" && def.filter(st));
+      if (sigSets.length) lastSig = sigSets.reduce((a, b) => (b.end > a.end ? b : a));
+    }
+
+    for (const st of actives) drawOne(st);
+    if (lastSig && !actives.some(a => a.kind === lastSig.kind)) drawOne(lastSig);
+  }
+
+  function drawOne(st) {
+    const xs = Math.max(xOf(Math.max(anchorOf(st), 0)), r.padL);
+    if (xs >= xR) return;
+    if (st.kind === "box") {
+      // 经典箱体(flavor=classic)与MACD箱体都画箱顶/箱底延伸
+      hLine(st.top, xs, st.dir === "top" ? "#cc6a1a" : "#c2410c", "箱顶");
+      hLine(st.bot, xs, st.dir === "bot" ? "#05835c" : "#7fe0c0", "箱底");
+    } else if (st.kind === "123") {
+      hLine(st.prevHi, xs, "#0284c7", "前高");
+      hLine(st.prevLo, xs, "#b91ca0", "前低");
+    } else if (st.kind === "triple") {
+      hLine(st.stop, xs, st.type === "bull" ? "#b8860b" : "#4f46e5", "推损");
+      if (st.refP && st.refP.p != null) hLine(st.refP.p, xs, st.type === "bull" ? "#d9621f" : "#0f8f63", "推高");
+    } else if (st.kind === "bdiv") {
+      hLine(st.stop, xs, "#7c3aed", "背损");
+    } else if (st.kind === "chan") {
+      slopeLine(st.r1, st.r2, "#0c8ac0", "上轨");
+      slopeLine(st.s1, st.s2, "#b91ca0", "下轨");
+    }
+  }
+  ctx.restore(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+}
+// ===== 成交量交叉标记：金叉/死叉 + 量比带宽 + 地量首金叉 + 量价背离 =====
+function drawVolX(r, a0, b0, vmax) {
+  if (!VOLX || !vmax) return;
+  const vp = r.panes.find(p => p.id === "vol");
+  if (!vp) return;
+  const H = vp.h - 6;
+  const yBar = i => vp.top + vp.h - (K[i].v / vmax * H);
+  ctx.save();
+  // 量比带宽 MA5/MA60 连续线（0.5~2.5 映射到副图高度，虚线=1.0基准）
+  if (ck("ckVolBand")) {
+    const yOf = ratio => vp.top + vp.h - Math.max(0, Math.min(1, (ratio - 0.5) / 2)) * H;
+    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 0.5; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(r.padL, yOf(1)); ctx.lineTo(r.W - r.padR, yOf(1)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "#b8860b"; ctx.lineWidth = 1; ctx.globalAlpha = 0.8;
+    ctx.beginPath();
+    let started = false;
+    for (let i = a0; i <= b0; i++) {
+      if (!VOLX.ma60[i]) { started = false; continue; }
+      const X = xOf(i), Y = yOf(VOLX.ma5[i] / VOLX.ma60[i]);
+      if (!started) { ctx.moveTo(X, Y); started = true; } else ctx.lineTo(X, Y);
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // 金叉/死叉标记
+  if (ck("ckVolCross")) {
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    for (const c of VOLX.crosses) {
+      if (c.i < a0 || c.i > b0) continue;
+      const X = xOf(c.i);
+      const Y = Math.max(vp.top + 9, yBar(c.i) - 1);
+      const strong = c.pair === "5/60";
+      const col = c.type === "gold" ? "#dc2f2f" : "#008a5a";
+      ctx.fillStyle = col; ctx.globalAlpha = strong ? 0.95 : 0.6;
+      ctx.font = (strong ? "bold 11px " : "9px ") + "Consolas";
+      ctx.fillText(c.type === "gold" ? "▲" : "▼", X, Y);
+      ctx.globalAlpha = 1;
+      if (strong) {                            // MACD 水上/水下标签，仅粗标记带
+        ctx.fillStyle = c.above ? "#e05252" : "#0f8f63";
+        ctx.font = "9px Microsoft YaHei";
+        ctx.fillText(c.above ? "上" : "下", X + 8, Y);
+      }
+      if (c.dry && c.type === "gold" && ck("ckVolDry")) {
+        ctx.strokeStyle = "#b8860b"; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(X, Y - 4, strong ? 7 : 5, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  }
+  // 量价背离预警（只标记）
+  if (ck("ckVolDivX")) {
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.font = "bold 9px Microsoft YaHei";
+    for (const d of VOLX.divs) {
+      if (d.i < a0 || d.i > b0) continue;
+      const Y = Math.max(vp.top + 10, yBar(d.i) - 15);
+      ctx.fillStyle = d.type === "top" ? "#cc6a1a" : "#05835c";
+      ctx.fillText("背?", xOf(d.i), Y);
+    }
+  }
+  ctx.restore();
+}
+// 顾比均线 + 价格金叉标记：画在K线之后、策略叠加之前（作背景，不抢主线）
+function drawGubi(r, a0, b0) {
+  if (!GUBI) return;
+  const polyline = (line, col, lw, alpha) => {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    let started = false;
+    for (let i = a0; i <= b0; i++) {
+      const v = line[i];
+      if (v == null) { started = false; continue; }
+      const X = xOf(i), Y = yOf(v);
+      if (!started) { ctx.moveTo(X, Y); started = true; } else ctx.lineTo(X, Y);
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  };
+  if (ck("ckGubi")) {
+    // 借鉴资料图：短期组暖黄（由浅到深），长期组冷蓝
+    const shortCols = ["#b8860b", "#a16207", "#92400e"];
+    const longCols  = ["#0284c7", "#2563eb", "#0284c7"];
+    GUBI.short.forEach((line, j) => polyline(line, shortCols[j], 1.2, 0.82));
+    GUBI.long.forEach((line, j) => polyline(line, longCols[j], 1.2, 0.72));
+  }
+  if (ck("ckGubiCross")) {
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    for (const c of GUBI.crosses) {
+      if (c.i < a0 || c.i > b0) continue;
+      const X = xOf(c.i);
+      const Y = c.type === "gold" ? yOf(K[c.i].l) + 17 : yOf(K[c.i].h) - 4;
+      ctx.fillStyle = c.type === "gold" ? "#dc2f2f" : "#008a5a";
+      ctx.font = "bold 12px Consolas"; ctx.globalAlpha = 0.92;
+      ctx.fillText(c.type === "gold" ? "▲" : "▼", X, Y);
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.lineWidth = 1;
+}
+
+function draw() {
+  const r = chartRect();
+  ctx.clearRect(0, 0, r.W, r.H);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, r.W, r.H);
+  SIG_PTS = [];
+  if (!K.length) return;
+  const bw = Math.max(1, (r.W - r.padL - r.padR) / visibleCount() * 0.72);
+  // 价格网格
+  const [plo, phi] = priceRange();
+  ctx.strokeStyle = "#eef1f6"; ctx.fillStyle = "#78859a";
+  ctx.font = "11px Consolas"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  const steps = 5;
+  for (let g = 0; g <= steps; g++) {
+    const p = plo + (phi - plo) * g / steps;
+    const y = yOf(p);
+    ctx.beginPath(); ctx.moveTo(r.padL, y); ctx.lineTo(r.W - r.padR, y); ctx.stroke();
+    ctx.fillText(p.toFixed(2), r.W - r.padR + 6, y);
+  }
+  // 成交量网格（动态副图栈）
+  let vmax = 0;
+  const a0 = Math.max(0, Math.floor(view.s)), b0 = Math.min(K.length - 1, Math.ceil(view.e));
+  for (let i = a0; i <= b0; i++) if (K[i].v > vmax) vmax = K[i].v;
+  const volPane = r.panes.find(p => p.id === "vol");
+  if (volPane) {
+    ctx.strokeStyle = "#e3e8f0";
+    ctx.beginPath(); ctx.moveTo(r.padL, volPane.top); ctx.lineTo(r.W - r.padR, volPane.top); ctx.stroke();
+    ctx.fillStyle = "#78859a"; ctx.font = "10px Consolas"; ctx.textAlign = "left";
+    ctx.fillText("VOL", r.W - r.padR + 6, volPane.top + 10);
+  }
+  // K线 + 量
+  for (let i = a0; i <= b0; i++) {
+    const b = K[i], x = xOf(i);
+    const up = b.c >= b.o;
+    const col = up ? "#e04a4a" : "#12a06c";
+    ctx.strokeStyle = col; ctx.fillStyle = col;
+    const xc = Math.round(x) + 0.5;
+    // 影线
+    ctx.beginPath();
+    ctx.moveTo(xc, yOf(b.h)); ctx.lineTo(xc, yOf(b.l));
+    ctx.stroke();
+    // 实体
+    const yO = yOf(b.o), yC = yOf(b.c);
+    const top = Math.min(yO, yC), hgt = Math.max(1, Math.abs(yC - yO));
+    if (bw <= 2) { ctx.fillRect(xc - 0.5, top, 1.5, hgt); }
+    else { ctx.fillRect(xc - bw / 2, top, bw, hgt); }
+    if (volPane) {
+      const vh = vmax > 0 ? b.v / vmax * (volPane.h - 6) : 0;
+      ctx.globalAlpha = 0.5;
+      ctx.fillRect(xc - bw / 2, volPane.top + volPane.h - vh, bw, vh);
+      ctx.globalAlpha = 1;
+    }
+    // 日期轴（稀疏）
+    if (i % Math.ceil(visibleCount() / 8) === 0) {
+      ctx.fillStyle = "#78859a"; ctx.textAlign = "center";
+      ctx.fillText(b.d.slice(5), x, r.H - 6);
+      ctx.textAlign = "left";
+    }
+  }
+  drawVolX(r, a0, b0, vmax);   // 成交量交叉/带宽/背离标记
+  drawGubi(r, a0, b0);         // 顾比均线 + 价格金叉（借鉴资料图布局，纯前端叠加）
+  // ===== 策略叠加 =====
+  for (const st of activeSetups()) {
+    const bull = st.type === "bull";
+    const isSel = selSetup && selSetup === st;
+    const colLine = "#1e3a6b";            // 趋势线：深色（白底醒目）
+    const colHi = "#0284c7", colLo = "#b91ca0";
+    const inv = st.status === "invalid";
+    const alpha = inv ? (isSel ? 0.6 : 0.3) : (selSetup ? (isSel ? 1 : 0.3) : 1);
+    ctx.globalAlpha = alpha;
+    // 选中信号：整段淡白高亮带
+    if (isSel) {
+      const anchor = anchorOf(st);
+      const hx0 = xOf(anchor) - bw, hx1 = xOf(st.end) + bw;
+      ctx.fillStyle = "rgba(60,90,150,.07)";
+      ctx.fillRect(hx0, r.padT, Math.max(10, hx1 - hx0), r.priceH - r.padT);
+    }
+    if (st.kind === "123") {
+    // 趋势线：t1→t2 延长到 step1
+    const xEndLine = Math.min(Math.max(st.step1, st.t2.i), Math.ceil(view.e));
+    if (xEndLine > Math.max(st.t1.i, Math.floor(view.s))) {
+      const yA = yOf(st.t1.p), xA = xOf(st.t1.i);
+      const yB = yOf(st.t2.p), xB = xOf(st.t2.i);
+      const yE = yOf(lineVal(st.t1.i, st.t1.p, st.t2.i, st.t2.p, xEndLine));
+      ctx.strokeStyle = colLine; ctx.lineWidth = isSel ? 2.8 : (inv ? 1 : 2.2);
+      if (!inv) { ctx.shadowColor = "rgba(40,60,100,.35)"; ctx.shadowBlur = 6; }
+      ctx.setLineDash(inv ? [4, 4] : []);
+      ctx.beginPath(); ctx.moveTo(xA, yA); ctx.lineTo(xB, yB); ctx.lineTo(xOf(xEndLine), yE); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.setLineDash([]); ctx.lineWidth = 1;
+    }
+    // 前高 / 前低水平线
+    const x0 = Math.max(xOf(st.step1), r.padL), x1 = Math.min(xOf(st.end) + bw * 3, r.W - r.padR);
+    if (x1 > x0) {
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = colHi; ctx.shadowColor = colHi; ctx.shadowBlur = 5;
+      ctx.beginPath(); ctx.moveTo(x0, yOf(st.prevHi)); ctx.lineTo(x1, yOf(st.prevHi)); ctx.stroke();
+      ctx.strokeStyle = colLo; ctx.shadowColor = colLo;
+      ctx.beginPath(); ctx.moveTo(x0, yOf(st.prevLo)); ctx.lineTo(x1, yOf(st.prevLo)); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.lineWidth = 1;
+      ctx.setLineDash([]);
+      if (labelMode === "full") {
+        ctx.font = "bold 11px Microsoft YaHei"; ctx.textAlign = "left";
+        ctx.fillStyle = colHi; ctx.shadowColor = colHi; ctx.shadowBlur = 4;
+        ctx.fillText("前高", x0 + 3, yOf(st.prevHi) - 7);
+        ctx.fillStyle = colLo; ctx.shadowColor = colLo;
+        ctx.fillText("前低", x0 + 3, yOf(st.prevLo) + 11);
+        ctx.shadowBlur = 0;
+      }
+    }
+    // 步骤标记 ① 破线
+    drawStepBadge(st.step1, "1", colLine);
+    if (!inv) {
+      // ② 不破前低（标在前低线上）
+      drawStepBadge(Math.min(st.step1 + 1, st.end), "2", colLo);
+    }
+    if (st.status === "signal") {
+      const colSig = bull ? "#d92b2b" : "#008a5a";
+      drawStepBadge(st.end, "3", colSig, bull ? 0 : -12);
+      // 信号点（放大+发光，最醒目）；卖出方向贴K线高点，与徽章③错开防遮挡
+      const x = xOf(st.end);
+      const y = bull ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 9;
+      ctx.shadowColor = colSig; ctx.shadowBlur = 10;
+      ctx.fillStyle = colSig;
+      ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(28,38,56,.85)"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 1;
+    } else if (inv) {
+      const x = xOf(st.end);
+      const y = bull ? yOf(K[st.end].l) + 10 : yOf(K[st.end].h) - 10;
+      ctx.strokeStyle = "#8591a3";
+      ctx.beginPath(); ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4);
+      ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke();
+    }
+    } else if (st.kind === "box" && st.flavor === "fib") {
+      // ===== 黄金分割：低吸带/风险带 + 分割位参考线 + 信号点 =====
+      const colBand = st.dir === "bot" ? "#dc2626" : "#0f8f63";
+      const x0 = Math.max(xOf(st.boxIdx), r.padL), x1 = Math.min(xOf(st.end) + bw * 4, r.W - r.padR);
+      if (x1 > x0) {
+        const yT = yOf(st.top), yB = yOf(st.bot);
+        ctx.fillStyle = st.dir === "bot" ? "rgba(217,43,43,.10)" : "rgba(5,131,92,.10)";
+        ctx.fillRect(x0, Math.min(yT, yB), x1 - x0, Math.max(2, Math.abs(yB - yT)));
+        if (isSel && st.lv) {                  // 仅选中信号画全套分割位，避免多信号堆叠
+          ctx.font = "9px Consolas"; ctx.textAlign = "left";
+          [[st.lv.s191, "0.191", "#b8860b"], [st.lv.s382, "0.382", "#d9621f"],
+           [st.lv.s500, "0.500", "#33415c"], [st.lv.s618, "0.618", "#0f8f63"],
+           [st.lv.s809, "0.809", "#0c8ac0"]].forEach(a => {
+            ctx.strokeStyle = a[2]; ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.moveTo(x0, yOf(a[0])); ctx.lineTo(x1, yOf(a[0])); ctx.stroke();
+            ctx.setLineDash([]); ctx.fillStyle = a[2]; ctx.globalAlpha = 0.9;
+            ctx.fillText(a[1], x1 + 2, yOf(a[0]) + 3); ctx.globalAlpha = 1;
+          });
+        }
+        if (labelMode === "full") {
+          ctx.fillStyle = colBand; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
+          ctx.fillText(st.dir === "bot" ? "低吸" : "高抛", (x0 + x1) / 2, Math.min(yT, yB) - 6);
+        }
+        const colSig = st.dir === "bot" ? "#d92b2b" : "#008a5a";
+        const x = xOf(st.end), y = st.dir === "bot" ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
+        ctx.shadowColor = colSig; ctx.shadowBlur = 10; ctx.fillStyle = colSig;
+        ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(28,38,56,.85)"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 1;
+      }
+    } else if (st.kind === "box") {
+      // ===== MACD衰竭箱体：箱体K线矩形框 + 突破信号 =====
+      const col = st.dir === "top" ? "#cc6a1a" : "#05835c";
+      const x0 = xOf(st.boxIdx), x1 = Math.min(xOf(st.end) + bw, r.W - r.padR);
+      if (x1 > r.padL) {
+        const yT = yOf(st.top), yB = yOf(st.bot);
+        // 箱体填充
+        ctx.fillStyle = st.dir === "top" ? "rgba(204,106,26,.10)" : "rgba(5,131,92,.10)";
+        ctx.fillRect(x0, Math.min(yT, yB), Math.max(2, x1 - x0), Math.max(2, Math.abs(yB - yT)));
+        // 箱体边框（上沿/下沿）
+        ctx.strokeStyle = col; ctx.lineWidth = isSel ? 2.4 : 1.6;
+        ctx.shadowColor = col; ctx.shadowBlur = isSel ? 9 : 5;
+        ctx.strokeRect(x0, Math.min(yT, yB), Math.max(2, x1 - x0), Math.max(2, Math.abs(yB - yT)));
+        ctx.shadowBlur = 0; ctx.lineWidth = 1;
+        // 箱体K线标记
+        if (labelMode === "full") {
+          ctx.fillStyle = col; ctx.font = "bold 10px Microsoft YaHei";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.shadowColor = col; ctx.shadowBlur = 4;
+          ctx.fillText(st.flavor === "classic" ? "箱" : (st.dir === "top" ? "顶" : "底"), xOf(st.boxIdx), Math.min(yT, yB) - 10);
+          ctx.shadowBlur = 0; ctx.textBaseline = "alphabetic";
+        }
+        // 突破信号点
+        if (st.status === "signal") {
+          const colSig = st.dir === "top" ? "#008a5a" : "#d92b2b"; // 顶箱跌破=卖点(绿)，底箱升破=买点(红)
+          const x = xOf(st.end);
+          const y = st.dir === "top" ? yOf(K[st.end].h) - 14 : yOf(K[st.end].l) + 14;
+          ctx.shadowColor = colSig; ctx.shadowBlur = 10;
+          ctx.fillStyle = colSig;
+          ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = "rgba(28,38,56,.85)"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 1;
+        }
+      }
+    } else if (st.kind === "triple") {
+      // ===== 三推衰竭：三推折线 + 推1/2/3徽标 + 止损参考线 =====
+      const bull = st.type === "bull";
+      const col = bull ? "#b8860b" : "#4f46e5";
+      ctx.strokeStyle = col; ctx.lineWidth = isSel ? 2.4 : 1.8;
+      ctx.shadowColor = col; ctx.shadowBlur = 5;
+      ctx.setLineDash(inv ? [4, 4] : []);
+      ctx.beginPath();
+      st.pivots.forEach((p, ix) => { const x = xOf(p.i), y = yOf(p.p); ix ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke();
+      ctx.setLineDash([]); ctx.shadowBlur = 0; ctx.lineWidth = 1;
+      // 第三推极值水平线（止损参考）
+      const xS = xOf(st.pivots[5].i), xE = Math.min(xOf(st.end) + bw * 2, r.W - r.padR);
+      if (xE > xS) {
+        ctx.setLineDash([5, 4]); ctx.strokeStyle = col; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(xS, yOf(st.stop)); ctx.lineTo(xE, yOf(st.stop)); ctx.stroke();
+        ctx.setLineDash([]); ctx.lineWidth = 1;
+      }
+      st.pushIdx.forEach((pi, ix) => drawStepBadge(pi, String(ix + 1), col));
+      if (st.status === "signal") {
+        const colSig = bull ? "#d92b2b" : "#008a5a";
+        const x = xOf(st.end);
+        const y = bull ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
+        ctx.shadowColor = colSig; ctx.shadowBlur = 10; ctx.fillStyle = colSig;
+        ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(28,38,56,.85)"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 1;
+      } else if (inv) {
+        const x = xOf(st.end);
+        const y = bull ? yOf(K[st.end].l) + 10 : yOf(K[st.end].h) - 10;
+        ctx.strokeStyle = "#8591a3";
+        ctx.beginPath(); ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4);
+        ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke();
+      }
+    } else if (st.kind === "chan") {
+      // ===== 通道式回调：上下轨延长线 + 左/右侧入场标记 =====
+      const iEnd = Math.min(st.end + 3, K.length - 1);
+      const xE = Math.min(xOf(iEnd), r.W - r.padR);
+      const chanLine = (p1, p2, col, lab) => {
+        if (xE > xOf(p2.i)) {
+          ctx.setLineDash([6, 4]); ctx.strokeStyle = col; ctx.lineWidth = isSel ? 2.2 : 1.6;
+          ctx.shadowColor = col; ctx.shadowBlur = 4;
+          ctx.beginPath();
+          ctx.moveTo(xOf(p1.i), yOf(p1.p)); ctx.lineTo(xOf(p2.i), yOf(p2.p));
+          ctx.lineTo(xE, yOf(lineVal(p1.i, p1.p, p2.i, p2.p, iEnd)));
+          ctx.stroke();
+          ctx.setLineDash([]); ctx.shadowBlur = 0; ctx.lineWidth = 1;
+          if (labelMode === "full") {
+            ctx.font = "bold 11px Microsoft YaHei"; ctx.textAlign = "left";
+            ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 4;
+            ctx.fillText(lab, xE + 2, yOf(lineVal(p1.i, p1.p, p2.i, p2.p, iEnd)) + 4);
+            ctx.shadowBlur = 0;
+          }
+        }
+      };
+      chanLine(st.r1, st.r2, "#0c8ac0", "上轨");
+      chanLine(st.s1, st.s2, "#b91ca0", "下轨");
+      if (st.status === "signal") {
+        const bull = st.type === "bull";
+        const colSig = bull ? "#d92b2b" : "#008a5a";
+        const x = xOf(st.end);
+        const y = bull ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
+        ctx.shadowColor = colSig; ctx.shadowBlur = 10; ctx.fillStyle = colSig;
+        ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(28,38,56,.85)"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 1;
+        // 左/右侧入场标记
+        if (labelMode === "full") {
+          ctx.fillStyle = colSig; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
+          ctx.shadowColor = colSig; ctx.shadowBlur = 4;
+          ctx.fillText(st.entry === "left" ? "左" : "右", x, y + (bull ? 16 : -10));
+          ctx.shadowBlur = 0;
+        }
+      } else if (inv) {
+        const x = xOf(st.end);
+        const y = st.type === "bull" ? yOf(K[st.end].l) + 10 : yOf(K[st.end].h) - 10;
+        ctx.strokeStyle = "#8591a3";
+        ctx.beginPath(); ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4);
+        ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke();
+      }
+    } else if (st.kind === "bdiv") {
+      // ===== 背驰式回调：A段/B段力度线 + B段极值止损线 =====
+      const seg = (p1, p2, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = isSel ? 2.4 : 1.8;
+        ctx.shadowColor = col; ctx.shadowBlur = 5;
+        ctx.beginPath(); ctx.moveTo(xOf(p1.i), yOf(p1.p)); ctx.lineTo(xOf(p2.i), yOf(p2.p)); ctx.stroke();
+        ctx.shadowBlur = 0; ctx.lineWidth = 1;
+      };
+      seg(st.aP1, st.aP2, "#6d28d9");
+      seg(st.bP1, st.bP2, "#7c3aed");
+      drawStepBadge(st.aP2.i, "A", "#6d28d9");
+      drawStepBadge(st.bP2.i, "B", "#7c3aed");
+      const xS = xOf(st.bP2.i), xE = Math.min(xOf(st.end) + bw * 2, r.W - r.padR);
+      if (xE > xS) {
+        ctx.setLineDash([5, 4]); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(xS, yOf(st.stop)); ctx.lineTo(xE, yOf(st.stop)); ctx.stroke();
+        ctx.setLineDash([]); ctx.lineWidth = 1;
+      }
+      if (st.status === "signal") {
+        const bull = st.type === "bull";
+        const colSig = bull ? "#d92b2b" : "#008a5a";
+        const x = xOf(st.end);
+        const y = bull ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
+        ctx.shadowColor = colSig; ctx.shadowBlur = 10; ctx.fillStyle = colSig;
+        ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(28,38,56,.85)"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 1;
+      } else if (inv) {
+        const x = xOf(st.end);
+        const y = st.type === "bull" ? yOf(K[st.end].l) + 10 : yOf(K[st.end].h) - 10;
+        ctx.strokeStyle = "#8591a3";
+        ctx.beginPath(); ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4);
+        ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  drawFutureGuides();   // 未来方向线（进行中形态，方向示意，不进回测）
+  // ===== 副图栈：MACD / 量比 / 换手率 / CCI / OBV =====
+  for (const p of r.panes) {
+    if (p.id === "macd") { if (MACD_DATA) drawMACD(r, p, a0, b0, bw); continue; }
+    if (p.id === "vr") { if (AUX) drawVR(r, p, a0, b0); continue; }
+    if (p.id === "tr") { if (AUX) drawTR(r, p, a0, b0); continue; }
+    if (p.id === "cci") { if (AUX) drawCCI(r, p, a0, b0); continue; }
+    if (p.id === "obv") { if (AUX) drawOBV(r, p, a0, b0); continue; }
+  }
+  // ===== 独立量能信号标记（主图小标签） =====
+  const auxCkMap = { voldiv: "ckAuxVol", vrdry: "ckAuxVR", vrblast: "ckAuxVR", trstart: "ckAuxTR", cci: null, obv: "ckAuxOBV" };
+  for (const s of AUX_SIG) {
+    const ckid = auxCkMap[s.kind];
+    if (ckid && !ck(ckid)) continue;
+    if (s.i < a0 || s.i > b0) continue;
+    if (s.kind === "cci") continue;             // CCI 交叉箭头画在其副图内
+    const x = xOf(s.i);
+    const above = s.type !== "bull";
+    const y = above ? yOf(K[s.i].h) - 34 : yOf(K[s.i].l) + 26;
+    ctx.font = "bold 9px Microsoft YaHei"; ctx.textAlign = "center";
+    ctx.fillStyle = s.col; ctx.shadowColor = s.col; ctx.shadowBlur = 4;
+    const lab = s.kind === "voldiv" ? (s.type === "warn" ? "量背" : "量背") :
+      s.kind === "vrdry" ? "地→放" : s.kind === "vrblast" ? "爆量" :
+      s.kind === "trstart" ? "▲换启" : (s.label.includes("派发") ? "派" : "吸");
+    if (labelMode === "full") ctx.fillText(lab, x, y);
+    ctx.shadowBlur = 0;
+  }
+  // ===== 策略信号量能评分角标 =====
+  if (ck("ckScore") && labelMode === "full") {
+    ctx.font = "bold 9px Consolas"; ctx.textAlign = "center";
+    for (const st of activeSetups()) {
+      if (st.status !== "signal") continue;
+      const sc = volumeScore(st.end, st.kind === "box" ? st.dir === "bot" : st.type === "bull");
+      if (!sc) continue;
+      const bull = st.kind === "box" ? st.dir === "bot" : st.type === "bull";
+      const x = xOf(st.end) + 16;
+      const y = bull ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
+      const col = sc.score >= 3 ? "#b8860b" : sc.score === 2 ? "#5b6779" : "#78859a";
+      ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 3;
+      ctx.fillText(sc.score + "/" + sc.total, x, y + 3);
+      ctx.shadowBlur = 0;
+    }
+  }
+  // 收集当前可见确认信号点，供 hover 命中详情
+  for (const st of activeSetups()) {
+    if (st.status !== "signal") continue;
+    const sx = xOf(st.end);
+    if (sx < r.padL - 14 || sx > r.W - r.padR + 14) continue;
+    const isBull = st.kind === "box" ? st.dir === "bot" : st.type === "bull";
+    const sy = isBull ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
+    SIG_PTS.push({ x: sx, y: sy, st });
+  }
+  // 十字光标
+  if (mouse.in) {
+    const mi = Math.round(idxOf(mouse.x));
+    ctx.strokeStyle = "rgba(100,120,150,.5)"; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(mouse.x, 0); ctx.lineTo(mouse.x, r.H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, mouse.y); ctx.lineTo(r.W, mouse.y); ctx.stroke();
+    ctx.setLineDash([]);
+    // 右侧价格标签
+    const pv = pOf(mouse.y);
+    if (pv > 0) {
+      ctx.fillStyle = "#c8d2e0"; ctx.fillRect(r.W - r.padR, mouse.y - 9, r.padR, 18);
+      ctx.fillStyle = "#1e3a6b"; ctx.textAlign = "left";
+      ctx.fillText(pv.toFixed(2), r.W - r.padR + 4, mouse.y);
+    }
+    let hoverSig = null;
+    for (const p of SIG_PTS) {
+      if (Math.abs(p.x - mouse.x) <= 15 && Math.abs(p.y - mouse.y) <= 15) { hoverSig = p.st; break; }
+    }
+    if (mi >= 0 && mi < K.length) showTip(mi, mouse.x, mouse.y, hoverSig);
+    else if (hoverSig) showTip(Math.max(0, Math.min(K.length - 1, hoverSig.end)), mouse.x, mouse.y, hoverSig);
+    else tip.style.display = "none";
+  } else tip.style.display = "none";
+}
+function drawMACD(r, pane, a0, b0, barW) {
+  const M = MACD_DATA;
+  const top = pane.top;
+  // 分隔线 + 标签
+  ctx.strokeStyle = "#e3e8f0";
+  ctx.beginPath(); ctx.moveTo(r.padL, top); ctx.lineTo(r.W - r.padR, top); ctx.stroke();
+  ctx.fillStyle = "#78859a"; ctx.font = "10px Consolas"; ctx.textAlign = "left";
+  ctx.fillText("MACD", r.W - r.padR + 6, top + 10);
+  // 可见区间量程
+  let m = 1e-9;
+  for (let i = a0; i <= b0; i++) {
+    m = Math.max(m, Math.abs(M.hist[i]), Math.abs(M.dif[i]), Math.abs(M.dea[i]));
+  }
+  const mid = top + pane.h / 2 + 4, half = pane.h / 2 - 12;
+  // 零轴
+  ctx.strokeStyle = "#c8d2e0"; ctx.setLineDash([2, 3]);
+  ctx.beginPath(); ctx.moveTo(r.padL, mid); ctx.lineTo(r.W - r.padR, mid); ctx.stroke();
+  ctx.setLineDash([]);
+  // 红绿柱
+  for (let i = a0; i <= b0; i++) {
+    const x = xOf(i);
+    const y1 = mid - M.hist[i] / m * half;
+    ctx.fillStyle = M.hist[i] >= 0 ? "rgba(217,43,43,.85)" : "rgba(5,131,92,.85)";
+    ctx.fillRect(x - barW / 2, Math.min(mid, y1), barW, Math.abs(y1 - mid));
+  }
+  // DIF(白) / DEA(黄)
+  const plotLine = (arr, col) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = a0; i <= b0; i++) {
+      const x = xOf(i), y = mid - arr[i] / m * half;
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke(); ctx.lineWidth = 1;
+  };
+  plotLine(M.dif, "#1f2937");
+  plotLine(M.dea, "#b8860b");
+  // ===== MACD 标注层 =====
+  const yDif = i => mid - M.dif[i] / m * half;
+  const yHist = i => mid - M.hist[i] / m * half;
+  if (document.getElementById("ckMACDDiv").checked && MACD_AN) {
+    for (const dv of MACD_AN.divs) {
+      const col = dv.kind === "top" ? "#cc6a1a" : "#05835c";
+      ctx.strokeStyle = col; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.4;
+      ctx.shadowColor = col; ctx.shadowBlur = 4;
+      ctx.beginPath(); ctx.moveTo(xOf(dv.i1), yDif(dv.i1)); ctx.lineTo(xOf(dv.i2), yDif(dv.i2)); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.setLineDash([]); ctx.lineWidth = 1;
+      ctx.fillStyle = col; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
+      ctx.fillText(dv.kind === "top" ? "顶背离" : "底背离",
+        (xOf(dv.i1) + xOf(dv.i2)) / 2, (yDif(dv.i1) + yDif(dv.i2)) / 2 - 5);
+    }
+  }
+  if (document.getElementById("ckMACDCross").checked && MACD_AN) {
+    ctx.font = "bold 9px Consolas"; ctx.textAlign = "center";
+    for (const c of MACD_AN.crosses) {
+      if (c.i < a0 - 1 || c.i > b0 + 1) continue;
+      const x = xOf(c.i);
+      const yD = yDif(c.i);
+      const y = c.type === "gold" ? yD + 11 : yD - 11;
+      const col = c.type === "gold" ? "#d92b2b" : "#008a5a";
+      ctx.shadowColor = col; ctx.shadowBlur = 5;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      if (c.type === "gold") { ctx.moveTo(x, y - 4); ctx.lineTo(x - 4, y + 4); ctx.lineTo(x + 4, y + 4); }
+      else { ctx.moveTo(x, y + 4); ctx.lineTo(x - 4, y - 4); ctx.lineTo(x + 4, y - 4); }
+      ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(28,38,56,.75)"; ctx.lineWidth = 1; ctx.stroke();
+      // 编号 + 水上/水下（副图太矮时只留三角形标记，文字隐藏防遮挡）
+      if (pane.h >= 62) {
+        const lab = (c.type === "gold" ? "金" : "死") + c.n;
+        const yl = c.type === "gold" ? y + 13 : y - 12;
+        ctx.fillStyle = col; ctx.fillText(lab, x, yl);
+        ctx.fillStyle = c.above ? "#b8860b" : "#6b7688";
+        ctx.font = "8px Consolas";
+        ctx.fillText(c.above ? "上" : "下", x + ctx.measureText(lab).width / 2 + 7, yl);
+        ctx.font = "bold 9px Consolas";
+        // 可信度(强/中/弱) —— 纯展示，不进回测；面积背驰方向结论(搞/跑)已移除
+        if (document.getElementById("ckMACDGrade").checked && c.grade) {
+          const gc = c.grade === "strong" ? "#dc2f2f" : (c.grade === "mid" ? "#b8860b" : "#6b7688");
+          const gt = c.grade === "strong" ? "强" : (c.grade === "mid" ? "中" : "弱");
+          ctx.font = "8px Microsoft YaHei";
+          ctx.fillStyle = gc;
+          ctx.fillText(gt, x, c.type === "gold" ? yl + 11 : yl - 11);
+          ctx.font = "bold 9px Consolas";
+        }
+      }
+    }
+  }
+  if (document.getElementById("ckMACDShrink").checked) {
+    // 0上红柱缩短：DIF>0 且 柱高低于前一根 → 柱顶小红点
+    ctx.fillStyle = "rgba(217,43,43,.95)";
+    for (let i = Math.max(1, a0); i <= b0; i++) {
+      if (M.dif[i] > 0 && M.hist[i] > 0 && M.hist[i] < M.hist[i - 1]) {
+        ctx.fillRect(xOf(i) - 1.5, yHist(i) - 2, 3, 3);
+      }
+    }
+  }
+}
+// ===== 副图公共：分隔线 + 右侧标签 =====
+function paneBase(r, pane, lab) {
+  ctx.strokeStyle = "#e3e8f0";
+  ctx.beginPath(); ctx.moveTo(r.padL, pane.top); ctx.lineTo(r.W - r.padR, pane.top); ctx.stroke();
+  ctx.fillStyle = "#78859a"; ctx.font = "10px Consolas"; ctx.textAlign = "left";
+  ctx.fillText(lab, r.W - r.padR + 6, pane.top + 10);
+}
+function paneRange(a0, b0, get, minV, maxV) {
+  let lo = minV, hi = maxV;
+  for (let i = a0; i <= b0; i++) { const v = get(i); if (v === null || v === undefined) continue; if (v < lo) lo = v; if (v > hi) hi = v; }
+  return [lo, hi];
+}
+// 量比副图：折线 + 分级参考线(0.5/1.5/2.5/5) + ≥2.5段高亮
+function drawVR(r, pane, a0, b0) {
+  paneBase(r, pane, "量比");
+  const [lo, hi] = paneRange(a0, b0, i => AUX.vr[i], 0, 6);
+  const H = pane.h - 22, bot = pane.top + pane.h - 4;
+  const yOfV = v => bot - v / (hi - lo) * H;
+  const refs = [[0.5, "0.5缩"], [1.5, "1.5"], [2.5, "2.5明显"], [5, "5剧烈"]];
+  ctx.font = "9px Consolas"; ctx.textAlign = "left";
+  for (const [v, lab] of refs) {
+    if (v < lo || v > hi) continue;
+    const y = yOfV(v);
+    ctx.strokeStyle = "rgba(100,120,150,.5)"; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(r.padL, y); ctx.lineTo(r.W - r.padR, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#78859a"; ctx.fillText(lab, r.padL + 2, y - 2);
+  }
+  ctx.strokeStyle = "#b8860b"; ctx.lineWidth = 1.3; ctx.shadowColor = "#b8860b"; ctx.shadowBlur = 3;
+  ctx.beginPath(); let st = false;
+  for (let i = a0; i <= b0; i++) {
+    if (AUX.vr[i] === null || AUX.vr[i] === undefined) { st = false; continue; }
+    const x = xOf(i), y = yOfV(Math.min(AUX.vr[i], hi));
+    st ? ctx.lineTo(x, y) : (ctx.moveTo(x, y), st = true);
+  }
+  ctx.stroke(); ctx.shadowBlur = 0; ctx.lineWidth = 1;
+  // 放量段(≥2.5)柱顶红点
+  ctx.fillStyle = "rgba(217,43,43,.95)";
+  for (let i = Math.max(1, a0); i <= b0; i++) {
+    if (AUX.vr[i] !== null && AUX.vr[i] >= 2.5) ctx.fillRect(xOf(i) - 1.5, yOfV(Math.min(AUX.vr[i], hi)) - 3, 3, 3);
+  }
+}
+// 换手率副图：柱状 + 阈值线(3/7/15)，腾讯源提示无数据
+function drawTR(r, pane, a0, b0) {
+  paneBase(r, pane, "换手%");
+  if (!AUX.hasTR) {
+    ctx.fillStyle = "#78859a"; ctx.font = "11px Microsoft YaHei"; ctx.textAlign = "center";
+    ctx.fillText("换手率需东财数据源（数据源切到东财后重新加载）", (r.padL + r.W - r.padR) / 2, pane.top + pane.h / 2);
+    return;
+  }
+  let hi = 15;
+  for (let i = a0; i <= b0; i++) if (K[i].tr !== null && K[i].tr !== undefined && K[i].tr > hi) hi = K[i].tr;
+  const H = pane.h - 22, bot = pane.top + pane.h - 4;
+  ctx.font = "9px Consolas"; ctx.textAlign = "left";
+  for (const [v, lab, col] of [[3, "3活跃", "rgba(90,110,150,.45)"], [7, "7高度", "rgba(204,106,26,.5)"], [15, "15极端", "rgba(217,43,43,.5)"]]) {
+    const y = bot - v / hi * H;
+    ctx.strokeStyle = col; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(r.padL, y); ctx.lineTo(r.W - r.padR, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#78859a"; ctx.fillText(lab, r.padL + 2, y - 2);
+  }
+  for (let i = a0; i <= b0; i++) {
+    const t = K[i].tr; if (t === null || t === undefined) continue;
+    const h = t / hi * H;
+    ctx.fillStyle = t >= 15 ? "rgba(217,43,43,.85)" : t >= 7 ? "rgba(204,106,26,.85)" : t >= 3 ? "rgba(184,134,11,.7)" : "rgba(90,110,140,.8)";
+    ctx.fillRect(xOf(i) - bwW() / 2, bot - h, Math.max(1.5, bwW()), h);
+  }
+}
+// CCI副图：折线 + 零轴 + ±100区间带 + 交叉箭头
+function drawCCI(r, pane, a0, b0) {
+  paneBase(r, pane, "CCI(14)");
+  const H = pane.h - 22, bot = pane.top + pane.h - 4, mid = bot - H / 2;
+  const yOfC = v => mid - Math.max(-400, Math.min(400, v)) / 400 * (H / 2);
+  // ±100 区间带
+  ctx.fillStyle = "rgba(90,110,140,.10)";
+  ctx.fillRect(r.padL, yOfC(100), r.W - r.padL - r.padR, yOfC(-100) - yOfC(100));
+  ctx.strokeStyle = "rgba(100,120,150,.42)"; ctx.setLineDash([3, 3]);
+  for (const v of [100, -100]) {
+    ctx.beginPath(); ctx.moveTo(r.padL, yOfC(v)); ctx.lineTo(r.W - r.padR, yOfC(v)); ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(100,120,150,.4)";
+  ctx.beginPath(); ctx.moveTo(r.padL, mid); ctx.lineTo(r.W - r.padR, mid); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "#0c8ac0"; ctx.lineWidth = 1.3; ctx.shadowColor = "#0c8ac0"; ctx.shadowBlur = 3;
+  ctx.beginPath(); let st = false;
+  for (let i = a0; i <= b0; i++) {
+    if (AUX.cci[i] === null || AUX.cci[i] === undefined) { st = false; continue; }
+    const x = xOf(i), y = yOfC(AUX.cci[i]);
+    st ? ctx.lineTo(x, y) : (ctx.moveTo(x, y), st = true);
+  }
+  ctx.stroke(); ctx.shadowBlur = 0; ctx.lineWidth = 1;
+  // 交叉箭头（与主图独立信号同源，画在其副图）
+  const auxCk = ck("ckAuxCCI");
+  ctx.font = "bold 9px Consolas"; ctx.textAlign = "center";
+  for (const s of AUX_SIG) {
+    if (s.kind !== "cci" || s.i < a0 || s.i > b0 || !auxCk) continue;
+    const x = xOf(s.i), y = yOfC(AUX.cci[s.i]);
+    const col = s.type === "bull" ? "#d92b2b" : "#008a5a";
+    ctx.shadowColor = col; ctx.shadowBlur = 5; ctx.fillStyle = col;
+    ctx.beginPath();
+    if (s.type === "bull") { ctx.moveTo(x, y - 4); ctx.lineTo(x - 4, y + 4); ctx.lineTo(x + 4, y + 4); }
+    else { ctx.moveTo(x, y + 4); ctx.lineTo(x - 4, y - 4); ctx.lineTo(x + 4, y - 4); }
+    ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+  }
+}
+// OBV副图：OBV线 + MA20
+function drawOBV(r, pane, a0, b0) {
+  paneBase(r, pane, "OBV");
+  const [lo, hi] = paneRange(a0, b0, i => AUX.obv[i], Infinity, -Infinity);
+  const span = hi - lo || 1;
+  const H = pane.h - 22, bot = pane.top + pane.h - 4;
+  const yOfO = v => bot - (v - lo) / span * H;
+  const line = (get, col, w) => {
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); let st = false;
+    for (let i = a0; i <= b0; i++) {
+      const v = get(i); if (v === null || v === undefined) { st = false; continue; }
+      const x = xOf(i), y = yOfO(v);
+      st ? ctx.lineTo(x, y) : (ctx.moveTo(x, y), st = true);
+    }
+    ctx.stroke(); ctx.lineWidth = 1;
+  };
+  line(i => AUX.obvMa[i], "#b8860b", 1);
+  line(i => AUX.obv[i], "#7c3aed", 1.4);
+  ctx.font = "9px Consolas"; ctx.textAlign = "left";
+  ctx.fillStyle = "#7c3aed"; ctx.fillText("OBV", r.padL + 2, pane.top + 12);
+  ctx.fillStyle = "#b8860b"; ctx.fillText("MA20", r.padL + 34, pane.top + 12);
+}
+function bwW() { const r = chartRect(); return Math.max(1.5, (r.W - r.padL - r.padR) / visibleCount() * 0.72); }
+function drawStepBadge(i, txt, col, dy) {
+  if (labelMode === "clean") return;
+  if (i < 0 || i >= K.length) return;
+  const x = xOf(i), y = Math.max(14, yOf(K[i].h) - 22 + (dy || 0));
+  ctx.shadowColor = col; ctx.shadowBlur = 7;
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(28,38,56,.8)"; ctx.lineWidth = 1.4; ctx.stroke(); ctx.lineWidth = 1;
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 11px Consolas";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(txt, x, y + 0.5);
+  ctx.textBaseline = "alphabetic";
+}
+function sigBrief(s) {
+  if (!s) return "";
+  const bull = s.kind === "box" ? s.dir === "bot" : s.type === "bull";
+  let kind = ({ "123": "123法则", "box": "箱体", "triple": "三推衰竭",
+    "chan": "通道回调", "bdiv": "盘整背驰" })[s.kind] || s.kind;
+  if (s.kind === "box") kind = s.flavor === "fib" ? "黄金分割" : (s.flavor === "classic" ? "经典箱体" : "MACD衰竭箱");
+  const col = bull ? "#dc2f2f" : "#05835c";
+  const d = K[s.end] ? K[s.end].d : "";
+  const sc = (s.status === "signal" && ck("ckScore")) ? volumeScore(s.end, bull) : null;
+  return "<div style='margin-top:6px;padding-top:6px;border-top:1px solid #c8d2e0'>" +
+    "<b style='color:" + col + "'>● " + (bull ? "买入" : "卖出") + " · " + kind + "</b>" +
+    " <span style='color:#5b6779'>" + d + "</span>" + (sc ? " · 量" + sc.score + "/" + sc.total : "") + "</div>";
+}
+function showTip(i, x, y, sig) {
+  const b = K[i], prev = K[Math.max(0, i - 1)];
+  const pct = prev.c ? (b.c / prev.c - 1) * 100 : 0;
+  let extra = "";
+  if (MACD_DATA) {
+    const hv = MACD_DATA.hist[i];
+    extra = "<br><span style='color:" + (hv >= 0 ? "#d92b2b" : "#05835c") + "'>MACD柱 " + hv.toFixed(3) + "</span>";
+  }
+  if (AUX) {
+    const vr = AUX.vr[i], c = AUX.cci[i];
+    const tr = b.tr;
+    const o3 = AUX.obv[i] - AUX.obv[i - 3];
+    extra += "<br><span style='color:#b8860b'>量比 " + (vr === null ? "—" : vr.toFixed(2)) +
+      "</span> · 换手 " + (tr === null || tr === undefined ? "—" : tr.toFixed(2) + "%") +
+      "<br><span style='color:#0c8ac0'>CCI " + (c === null ? "—" : c.toFixed(0)) +
+      "</span> · <span style='color:" + (o3 > 0 ? "#dc2f2f" : "#05835c") + "'>OBV " + (o3 > 0 ? "↑流入" : "↓流出") + "</span>";
+  }
+  if (VOLX) {
+    const r560 = VOLX.ma60[i] > 0 ? VOLX.ma5[i] / VOLX.ma60[i] : null;
+    const vc = VOLX.crosses.filter(x => x.i === i).slice(-1)[0];
+    extra += "<br><span style='color:#b8860b'>量比带(5/60) " + (r560 === null ? "—" : r560.toFixed(2)) + "</span>" +
+      (vc ? " · <span style='color:" + (vc.type === "gold" ? "#dc2f2f" : "#008a5a") + "'>" +
+        vc.pair + (vc.type === "gold" ? "金叉" : "死叉") + "</span>" : "");
+  }
+  tip.innerHTML = "<b style='color:#b8860b'>" + b.d + "</b><br>" +
+    "开 " + b.o.toFixed(2) + "&nbsp; 高 " + b.h.toFixed(2) + "<br>" +
+    "低 " + b.l.toFixed(2) + "&nbsp; 收 <span style='color:" + (pct >= 0 ? "#dc2f2f" : "#05835c") + "'>" +
+    b.c.toFixed(2) + " (" + pct.toFixed(2) + "%)</span><br>" +
+    "量 " + (b.v >= 1e8 ? (b.v / 1e8).toFixed(2) + "亿" : b.v >= 1e4 ? (b.v / 1e4).toFixed(1) + "万" : b.v) + extra + sigBrief(sig);
+  tip.style.display = "block";
+  const tw = tip.offsetWidth;
+  tip.style.left = Math.min(x + 14, wrap.clientWidth - tw - 6) + "px";
+  tip.style.top = Math.min(y + 14, wrap.clientHeight - tip.offsetHeight - 6) + "px";
+}
+
+/* ================= 交互 ================= */
+cvs.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (!K.length) return;
+  const anchor = idxOf(e.offsetX);
+  const f = e.deltaY > 0 ? 1.18 : 1 / 1.18;
+  let cnt = visibleCount() * f;
+  cnt = Math.min(Math.max(15, cnt), K.length * 1.4);
+  const ratio = (anchor - view.s) / visibleCount();
+  view.s = anchor - ratio * cnt;
+  view.e = view.s + cnt;
+  clampView();
+  draw();
+}, { passive: false });
+cvs.addEventListener("mousedown", e => { drag = { x: e.offsetX, s: view.s }; });
+window.addEventListener("mouseup", () => { drag = null; });
+cvs.addEventListener("mousemove", e => {
+  mouse.x = e.offsetX; mouse.y = e.offsetY; mouse.in = true;
+  if (drag && K.length) {
+    const r = chartRect();
+    const plot = r.W - r.padL - r.padR;
+    const dIdx = (drag.x - e.offsetX) / plot * visibleCount();
+    view.s = drag.s + dIdx;
+    view.e = view.s + visibleCount();
+    clampView();
+  }
+  draw();
+});
+cvs.addEventListener("mouseleave", () => { mouse.in = false; drag = null; draw(); });
+/* ===== 移动端触屏：单指拖动 + 点按十字线 + 双指缩放 ===== */
+let tPinch = null;
+cvs.addEventListener("touchstart", e => {
+  if (!K.length) return;
+  const r = cvs.getBoundingClientRect();
+  if (e.touches.length === 1) {
+    mouse.x = e.touches[0].clientX - r.left; mouse.y = e.touches[0].clientY - r.top; mouse.in = true;
+    drag = { x: mouse.x, s: view.s };
+    draw();
+  } else if (e.touches.length === 2) {
+    tPinch = { d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY),
+      cnt: visibleCount(), mid: (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, s: view.s };
+    drag = null;
+  }
+  e.preventDefault();
+}, { passive: false });
+cvs.addEventListener("touchmove", e => {
+  if (!K.length) return;
+  const r = cvs.getBoundingClientRect();
+  if (e.touches.length === 1 && drag) {
+    const x = e.touches[0].clientX - r.left;
+    mouse.x = x; mouse.y = e.touches[0].clientY - r.top; mouse.in = true;
+    const rc = chartRect(); const plot = rc.W - rc.padL - rc.padR;
+    view.s = drag.s + (drag.x - x) / plot * visibleCount();
+    view.e = view.s + visibleCount(); clampView(); draw();
+  } else if (e.touches.length === 2 && tPinch) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const anchor = idxOf(tPinch.mid);
+    let cnt = Math.min(Math.max(15, tPinch.cnt * tPinch.d / d), K.length * 1.4);
+    const ratio = (anchor - tPinch.s) / tPinch.cnt;
+    view.s = anchor - ratio * cnt; view.e = view.s + cnt; clampView(); draw();
+  }
+  e.preventDefault();
+}, { passive: false });
+cvs.addEventListener("touchend", e => { drag = null; tPinch = null; if (!e.touches.length) { mouse.in = false; draw(); } });
+/* ===== 移动端抽屉开关 ===== */
+const mLeft = document.getElementById("left"), mSide = document.getElementById("side");
+document.getElementById("mLeft").addEventListener("click", e => {
+  e.stopPropagation(); mSide.classList.remove("open"); mLeft.classList.toggle("open");
+});
+document.getElementById("mRight").addEventListener("click", e => {
+  e.stopPropagation(); mLeft.classList.remove("open"); mSide.classList.toggle("open");
+});
+wrap.addEventListener("click", () => { mLeft.classList.remove("open"); mSide.classList.remove("open"); });
+function clampView() {
+  const cnt = view.e - view.s;
+  view.s = Math.min(Math.max(-cnt * 0.05, view.s), K.length - cnt * 0.4);
+  view.e = view.s + cnt;
+}
+// 分组开关面板：组总开关一键全开/关（半选态）+ 点击标题折叠/展开 + 子项变更重绘
+document.querySelectorAll(".grp").forEach(grp => {
+  const head = grp.querySelector(".grpHead");
+  const mck = grp.querySelector(".gck");
+  const subs = [...grp.querySelectorAll(".grpBody input")];
+  const sync = () => {
+    const n = subs.filter(c => c.checked).length;
+    mck.checked = n === subs.length;
+    mck.indeterminate = n > 0 && n < subs.length;
+  };
+  subs.forEach(c => c.addEventListener("change", () => {
+    sync(); draw();
+    if (c.id === "ckScore") renderSigList();   // 评分角标列联动
+  }));
+  mck.addEventListener("change", () => {
+    subs.forEach(c => { c.checked = mck.checked; });
+    mck.indeterminate = false;
+    draw();
+  });
+  head.addEventListener("click", e => {
+    if (e.target === mck) return;   // 点总开关不触发折叠
+    grp.classList.toggle("closed");
+  });
+  sync();
+});
+// 每个策略的「未来?」独立按钮：toggle 该策略未来方向线，不触发分组折叠
+document.querySelectorAll(".grpHead .fbtn").forEach(b => {
+  b.addEventListener("click", e => {
+    e.stopPropagation(); e.preventDefault();
+    b.classList.toggle("on");
+    draw();
+  });
+});
+
+/* ================= 列表：策略(1级) + 信号(2级) + 详情 ================= */
+function renderStratList() {
+  const box = document.getElementById("stratList");
+  let html = "";
+  for (const def of STRATS) {
+    const res = RESULTS[def.id] || { setups: [] };
+    const sigs = res.setups.filter(s => s.status === "signal").length;
+    const act = res.setups.filter(s => s.status === "active").length;
+    html += "<div class='stratRow" + (def.id === curStrat ? " on" : "") + "' data-id='" + def.id + "'>" +
+      "<span class='nm'>" + def.name + "</span>" +
+      "<span class='cnt'>" + sigs + "信号" + (act ? " · " + act + "进行中" : "") + "</span>" +
+      "<br><span class='info'>" + def.tag + "</span></div>";
+  }
+  box.innerHTML = html;
+  box.querySelectorAll(".stratRow").forEach(el =>
+    el.addEventListener("click", () => {
+      curStrat = el.dataset.id;
+      selSetup = null;
+      // 自动展开当前策略的开关分组
+      const gmap = { s123: "g123", s2box: "gbox", s3tri: "gtri", s4chan: "gchan", s5bdiv: "gbdiv", s6cbox: "gcls", s7fib: "gfib" };
+      const g = document.getElementById(gmap[curStrat]);
+      if (g) g.classList.remove("closed");
+      renderStratList(); renderSigList(); renderDetail(); draw();
+    }));
+}
+function renderSigList() {
+  const box = document.getElementById("sigList");
+  const sub = document.getElementById("sigSub");
+  const def = curStratDef();
+  const setups = curRes().setups.filter(st => def.filter(st)).slice().sort((a, b) => anchorOf(b) - anchorOf(a));
+  const sigs = setups.filter(s => s.status === "signal");
+  const invs = setups.filter(s => s.status === "invalid").length;
+  const act = setups.filter(s => s.status === "active").length;
+  sub.textContent = "（" + sigs.length + "信号 · " + invs + "失效 · " + act + "进行中）";
+  // 多空口径：123 多头 + 底箱买入 = 做多；123 空头 + 顶箱卖出 = 做空
+  const isBuy = s => s.kind === "box" ? s.dir === "bot" : s.type === "bull";
+  document.getElementById("sigStats").innerHTML =
+    "<b>" + def.name + "</b><br>做多 <b style='color:#d92b2b'>" + sigs.filter(isBuy).length +
+    "</b> · 做空 <b style='color:#008a5a'>" + sigs.filter(s => !isBuy(s)).length +
+    "</b> · 失效 " + invs + " · 进行中 " + act;
+  // 每个信号的行标签（按 kind 分支）
+  const KINDNAME = { "123": "123法则", box: "MACD箱体", triple: "三推衰竭", chan: "通道回调", bdiv: "背驰回调" };
+  const rowLabel = s => {
+    if (s.status !== "signal") {
+      if (s.status === "active")
+        return "<span class='tag-inv'>" + (s.kind === "box" ? (s.dir === "top" ? "顶箱" : "底箱") : KINDNAME[s.kind]) + " · 监控中</span>";
+      const why = s.invWhy || (s.type === "bull" ? "跌破前低" : "升破前高");
+      return "<span class='tag-inv'>" + KINDNAME[s.kind] + " · 失效（" + why + "）</span>";
+    }
+    if (s.kind === "box" && s.flavor === "fib") {
+      return s.dir === "bot"
+        ? "<span style='color:#d92b2b'>黄金分割·低吸买</span>"
+        : "<span style='color:#008a5a'>黄金分割·高抛卖</span>";
+    }
+    if (s.kind === "box") {
+      if (s.flavor === "classic") {
+        return s.dir === "top"
+          ? "<span style='color:#008a5a'>经典箱体·跌破卖</span>"
+          : "<span style='color:#d92b2b'>经典箱体·升破买</span>";
+      }
+      return s.dir === "top"
+        ? "<span style='color:#008a5a'>顶箱跌破·卖</span>"
+        : "<span style='color:#d92b2b'>底箱升破·买</span>";
+    }
+    if (s.kind === "triple") {
+      return s.type === "bull"
+        ? "<span style='color:#d92b2b'>三推衰竭·买</span>"
+        : "<span style='color:#008a5a'>三推衰竭·卖</span>";
+    }
+    if (s.kind === "chan") {
+      const side = s.entry === "left" ? "触轨·左" : "破轨·右";
+      return s.type === "bull"
+        ? "<span style='color:#d92b2b'>通道回调·" + side + "买</span>"
+        : "<span style='color:#008a5a'>通道反弹·" + side + "卖</span>";
+    }
+    if (s.kind === "bdiv") {
+      return s.type === "bull"
+        ? "<span style='color:#d92b2b'>背驰回调·买</span>"
+        : "<span style='color:#008a5a'>背驰冲顶·卖</span>";
+    }
+    return s.type === "bull"
+      ? "<span style='color:#d92b2b'>由空转多·买</span>"
+      : "<span style='color:#008a5a'>由多转空·卖</span>";
+  };
+  let html = "";
+  for (const s of setups) {
+    const on = selSetup === s ? " style='background:#e8f0fc'" : "";
+    const dIdx = s.status === "signal" ? s.end : s.end;
+    const b = K[dIdx];
+    const fwd = s.status === "signal" && K[s.end + 10] ? (K[s.end + 10].c / K[s.end].c - 1) * 100 : null;
+    const sc = s.status === "signal" && ck("ckScore") ? volumeScore(s.end, isBuy(s)) : null;
+    html += "<div class='sigRow' data-si='" + curRes().setups.indexOf(s) + "'" + on + ">" +
+      "<span class='d'>" + b.d + "</span> " + rowLabel(s) +
+      (s.status === "signal" ? " <span class='px'>" + K[s.end].c.toFixed(2) + "</span>" : "") +
+      (sc ? " <span style='color:" + (sc.score >= 3 ? "#b8860b" : sc.score === 2 ? "#5b6779" : "#78859a") + ";font-size:11px'>量" + sc.score + "/" + sc.total + "</span>" : "") +
+      (fwd !== null ? " <span class='" + (fwd >= 0 ? "out-up" : "out-dn") + "'>后10日 " + (fwd >= 0 ? "+" : "") + fwd.toFixed(1) + "%</span>" : "") +
+      "</div>";
+  }
+  box.innerHTML = html || "<div style='padding:12px;color:#78859a'>暂无信号，可调整分型N或换个标的试试</div>";
+  box.querySelectorAll(".sigRow").forEach(el =>
+    el.addEventListener("click", () => {
+      selSetup = curRes().setups[+el.dataset.si];
+      const i = anchorOf(selSetup);   // 定位到形态起点
+      const cnt = visibleCount();
+      view.s = i - cnt * 0.12; view.e = view.s + cnt; clampView();
+      renderSigList(); renderDetail(); draw();
+    }));
+}
+// 信号详情的量能评分附加块
+function scoreBlock(s) {
+  if (!ck("ckScore") || s.status !== "signal") return "";
+  const bull = s.kind === "box" ? s.dir === "bot" : s.type === "bull";
+  const sc = volumeScore(s.end, bull);
+  if (!sc) return "";
+  const vxs = volCrossState(s.end, bull ? 1 : -1);
+  return "<br><span style='color:#b8860b'>量能四维 " + sc.score + "/" + sc.total + "</span>：" +
+    sc.d.map(x => "<span style='color:" + (x.ok ? "#0f8f63" : "#8591a3") + "'>" + (x.ok ? "✓" : "✗") + x.n + "(" + x.val + ")</span>").join(" ") +
+    (vxs ? "<br><span style='color:#cc6a1a'>量交叉</span>：" + vxs.note : "");
+}
+function renderDetail() {
+  const box = document.getElementById("detail");
+  if (!selSetup || curRes().setups.indexOf(selSetup) < 0) {
+    box.innerHTML = "<div class='h'>信号详情</div>点击左侧信号查看详情，图表将定位并高亮该信号。";
+    return;
+  }
+  const s = selSetup;
+  if (s.kind === "box" && s.flavor === "fib") {
+    const lv = s.lv, f = x => x.toFixed(2);
+    box.innerHTML = "<div class='h'>信号详情（二级）</div>" +
+      "策略：<b>黄金分割（自动 · " + (s.period || 120) + "日高低 · PIT）</b><br>" +
+      "区间：<b>" + K[s.boxIdx].d + " → " + K[s.end - 1].d + "</b>　高 <b style='color:#0284c7'>" + f(lv.high) +
+      "</b>　低 <b style='color:#b91ca0'>" + f(lv.low) + "</b><br>" +
+      "分割位：0.191 <b>" + f(lv.s191) + "</b> · 0.382 <b>" + f(lv.s382) + "</b> · 0.5 <b>" + f(lv.s500) +
+      "</b> · 0.618 <b>" + f(lv.s618) + "</b> · 0.809 <b>" + f(lv.s809) + "</b><br>" +
+      "方向：<b style='color:" + (s.dir === "bot" ? "#d92b2b" : "#008a5a") + "'>" +
+      (s.dir === "bot" ? "低吸区回升 · 站上0.191 → 买" : "风险区回落 · 跌破0.809 → 卖") + "</b><br>" +
+      "状态：<span style='color:" + (s.dir === "bot" ? "#d92b2b" : "#008a5a") + "'>✔ 收盘确认触发</span>" +
+      "<br>信号日：<b>" + K[s.end].d + "</b>　价 <b style='color:#b8860b'>" + s.sigPrice.toFixed(2) + "</b>" + scoreBlock(s);
+    return;
+  }
+  if (s.kind === "box") {
+    const top = s.dir === "top";
+    const stTxt = s.status === "signal"
+      ? (top ? "✔ 箱体下沿已跌破 → 顶部确认·卖出" : "✔ 箱体上沿已升破 → 底部确认·买入")
+      : "… 未突破，箱体监控中";
+    const stCol = s.status === "signal" ? (top ? "#008a5a" : "#d92b2b") : "#b8860b";
+    box.innerHTML = "<div class='h'>信号详情（二级）</div>" +
+      "策略：<b>" + (s.flavor === "classic" ? "经典箱体突破（" + (s.period || "N") + "日高低点·PIT）" : "MACD衰竭箱体") + "</b><br>" +
+      "方向：<b style='color:" + (top ? "#cc6a1a" : "#05835c") + "'>" + (top ? "顶部衰竭箱体（红柱三字形）" : "底部承接箱体（绿柱三字形）") + "</b><br>" +
+      "箱体K线：<b>" + K[s.boxIdx].d + "</b><br>" +
+      "上沿：<b style='color:#0284c7'>" + s.top.toFixed(2) + "</b>　下沿：<b style='color:#b91ca0'>" + s.bot.toFixed(2) + "</b><br>" +
+      "状态：<span style='color:" + stCol + "'>" + stTxt + "</span>" +
+      (s.status === "signal" ? "<br>信号日：<b>" + K[s.end].d + "</b>　价 <b style='color:#b8860b'>" + s.sigPrice.toFixed(2) + "</b>"
+        : "<br>观测至：" + K[s.end].d) + scoreBlock(s);
+    return;
+  }
+  if (s.kind === "triple") {
+    const bull = s.type === "bull";
+    const stTxt = s.status === "signal" ? (bull ? "✔ 第三推后反转K线确认 → 买入" : "✔ 第三推后反转K线确认 → 卖出")
+      : s.status === "invalid" ? "✖ 止损失守，形态失效" : "… 等待反转K线（12根内）";
+    const stCol = s.status === "signal" ? (bull ? "#d92b2b" : "#008a5a") : s.status === "invalid" ? "#8591a3" : "#b8860b";
+    const pn = bull ? ["推1低", "推2低", "推3低"] : ["推1高", "推2高", "推3高"];
+    box.innerHTML = "<div class='h'>信号详情（二级）</div>" +
+      "策略：<b>三推衰竭</b>（复杂回调·三段力度递减）<br>" +
+      "方向：<b style='color:" + (bull ? "#b8860b" : "#4f46e5") + "'>" + (bull ? "三推下推衰竭 → 买" : "三推上推衰竭 → 卖") + "</b><br>" +
+      pn.map((nm, ix) => nm + "：<b>" + K[s.pushIdx[ix]].d + "</b> @ " + K[s.pushIdx[ix]].p.toFixed(2)).join("<br>") + "<br>" +
+      "止损参考：<b style='color:#b91ca0'>" + s.stop.toFixed(2) + "</b>（三推" + (bull ? "低点" : "高点") + "，失守即失效）<br>" +
+      "状态：<span style='color:" + stCol + "'>" + stTxt + "</span>" +
+      (s.status === "signal" ? "<br>信号日：<b>" + K[s.end].d + "</b>　价 <b style='color:#b8860b'>" + s.sigPrice.toFixed(2) + "</b>"
+        : "<br>观测至：" + K[s.end].d) + scoreBlock(s);
+    return;
+  }
+  if (s.kind === "chan") {
+    const bull = s.type === "bull";
+    const stTxt = s.status === "signal"
+      ? (s.entry === "left" ? "✔ 通道" + (bull ? "下轨" : "上轨") + "触轨+反转K线 → 左侧入场" : "✔ 收盘突破通道" + (bull ? "上轨" : "下轨") + " → 右侧入场")
+      : s.status === "invalid" ? "✖ 通道" + (bull ? "下轨" : "上轨") + "被破坏，失效" : "… 等待触轨反转或破轨";
+    const stCol = s.status === "signal" ? (bull ? "#d92b2b" : "#008a5a") : s.status === "invalid" ? "#8591a3" : "#b8860b";
+    box.innerHTML = "<div class='h'>信号详情（二级）</div>" +
+      "策略：<b>通道式回调</b>（旗形/楔形）<br>" +
+      "方向：<b style='color:" + (bull ? "#0c8ac0" : "#b91ca0") + "'>" + (bull ? "上涨回调下降通道 → 买" : "下跌反弹上升通道 → 卖") + "</b><br>" +
+      "通道起点：<b>" + K[s.s1.i].d + "</b>（下轨1）→ " + K[s.r2.i].d + "（上轨2）<br>" +
+      "上轨值：" + s.r1.p.toFixed(2) + " → " + s.r2.p.toFixed(2) + "　下轨值：" + s.s1.p.toFixed(2) + " → " + s.s2.p.toFixed(2) + "<br>" +
+      "状态：<span style='color:" + stCol + "'>" + stTxt + "</span>" +
+      (s.status === "signal" ? "<br>信号日：<b>" + K[s.end].d + "</b>　价 <b style='color:#b8860b'>" + s.sigPrice.toFixed(2) + "</b>"
+        : "<br>观测至：" + K[s.end].d) + scoreBlock(s);
+    return;
+  }
+  if (s.kind === "bdiv") {
+    const bull = s.type === "bull";
+    const dA = Math.abs(s.aP1.p - s.aP2.p), dB = Math.abs(s.bP1.p - s.bP2.p);
+    const stTxt = s.status === "signal" ? (bull ? "✔ 背驰+反转K线确认 → 买入" : "✔ 背驰+反转K线确认 → 卖出")
+      : s.status === "invalid" ? "✖ B段" + (bull ? "低点" : "高点") + "失守，失效" : "… 等待反转K线（12根内）";
+    const stCol = s.status === "signal" ? (bull ? "#d92b2b" : "#008a5a") : s.status === "invalid" ? "#8591a3" : "#b8860b";
+    box.innerHTML = "<div class='h'>信号详情（二级）</div>" +
+      "策略：<b>背驰式回调</b>（盘整背驰·区间套思路）<br>" +
+      "方向：<b style='color:#7c3aed'>" + (bull ? "A段大跌→中枢→B段弱回落 → 买" : "A段大涨→中枢→B段弱反弹 → 卖") + "</b><br>" +
+      "A段：" + K[s.aP1.i].d + " → " + K[s.aP2.i].d + "　幅度 <b>" + dA.toFixed(2) + "</b>　DIF " + s.dif1.toFixed(3) + "<br>" +
+      "B段：" + K[s.bP1.i].d + " → " + K[s.bP2.i].d + "　幅度 <b>" + dB.toFixed(2) + "</b>　DIF " + s.dif2.toFixed(3) + "<br>" +
+      "背驰：B/A = <b>" + (dB / dA * 100).toFixed(0) + "%</b>　DIF" + (bull ? "抬高" : "走低") + " ✔<br>" +
+      "止损参考：<b style='color:#b91ca0'>" + s.stop.toFixed(2) + "</b><br>" +
+      "状态：<span style='color:" + stCol + "'>" + stTxt + "</span>" +
+      (s.status === "signal" ? "<br>信号日：<b>" + K[s.end].d + "</b>　价 <b style='color:#b8860b'>" + s.sigPrice.toFixed(2) + "</b>"
+        : "<br>观测至：" + K[s.end].d) + scoreBlock(s);
+    return;
+  }
+  const bull = s.type === "bull";
+  const stTxt = s.status === "signal" ? (bull ? "✔ 已触发买入" : "✔ 已触发卖出")
+    : s.status === "invalid" ? "✖ 已失效" : "… 进行中";
+  const stCol = s.status === "signal" ? (bull ? "#dc2f2f" : "#05835c") : s.status === "invalid" ? "#8591a3" : "#b8860b";
+  box.innerHTML = "<div class='h'>信号详情（二级）</div>" +
+    "形态：<b>" + (bull ? "由空转多" : "由多转空") + "</b><br>" +
+    "状态：<span style='color:" + stCol + "'>" + stTxt + "</span><br>" +
+    "① 破线：<b>" + K[s.step1].d + "</b><br>" +
+    "趋势线：" + K[s.t1.i].d + " → " + K[s.t2.i].d + "<br>" +
+    "前高：<b style='color:#0284c7'>" + s.prevHi.toFixed(2) + "</b>　前低：<b style='color:#b91ca0'>" + s.prevLo.toFixed(2) + "</b><br>" +
+    (s.status === "signal" ? "信号日：<b>" + K[s.end].d + "</b>　价 <b style='color:#b8860b'>" + s.sigPrice.toFixed(2) + "</b>" :
+      s.status === "invalid" ? "失效日：" + K[s.end].d : "观测至：" + K[s.end].d) + scoreBlock(s);
+}
+
+// 量能信号列表（左栏第三区）：点击定位
+function renderAuxList() {
+  const box = document.getElementById("auxList");
+  const sub = document.getElementById("auxSub");
+  const counts = { bull: 0, bear: 0, warn: 0 };
+  for (const s of AUX_SIG) counts[s.type]++;
+  sub.textContent = "（" + AUX_SIG.length + "条 · 偏多" + counts.bull + " 偏空" + counts.bear + " 警示" + counts.warn + "）";
+  let html = "";
+  for (const s of AUX_SIG.slice().reverse()) {
+    html += "<div class='sigRow' data-i='" + s.i + "'><span class='d'>" + K[s.i].d + "</span> " +
+      "<span style='color:" + s.col + "'>" + s.label + "</span></div>";
+  }
+  box.innerHTML = html || "<div style='padding:8px 12px;color:#78859a'>暂无量能信号</div>";
+  box.querySelectorAll(".sigRow").forEach(el =>
+    el.addEventListener("click", () => {
+      const i = +el.dataset.i;
+      const cnt = visibleCount();
+      view.s = i - cnt * 0.55; view.e = view.s + cnt; clampView(); draw();
+    }));
+}
+
+/* ================= 历史信号回测统计（辅助参考，不做实盘） ================= */
+const BT_HOLD = 10, BT_COST = 0.0022, BT_TP = 0.08, BT_SL = 0.05;
+function btDir(s) {
+  return s.kind === "box" ? (s.dir === "bot" ? 1 : -1) : (s.type === "bull" ? 1 : -1);
+}
+function btTrade(s, K) {
+  const i0 = s.end + 1;
+  if (i0 >= K.length) return null;          // 信号后无K线：跳过，不强行估算
+  const entry = K[i0].o;
+  if (!(entry > 0)) return null;
+  const dir = btDir(s), last = Math.min(i0 + BT_HOLD - 1, K.length - 1);
+  let exit = K[last].c, hit = "hold";
+  const up = entry * (1 + BT_TP), dn = entry * (1 - BT_SL);
+  for (let i = i0; i <= last; i++) {        // 同根同时触及按止损保守处理
+    if (dir > 0) {
+      if (K[i].l <= dn) { exit = dn; hit = "sl"; break; }
+      if (K[i].h >= up) { exit = up; hit = "tp"; break; }
+    } else {
+      if (K[i].h >= up) { exit = up; hit = "sl"; break; }
+      if (K[i].l <= dn) { exit = dn; hit = "tp"; break; }
+    }
+  }
+  const net = (exit - entry) / entry * dir - BT_COST;
+  return { net, hit };
+}
+function btLabel(s) {
+  const m = { "123": "123法则", box: "MACD箱体", triple: "三推衰竭", chan: "通道回调", bdiv: "背驰回调" };
+  const nm = s.flavor === "classic" ? "经典箱体" : s.flavor === "fib" ? "黄金分割" : (m[s.kind] || s.kind);
+  return nm + (btDir(s) > 0 ? "·买" : "·卖");
+}
+function renderBTStats() {
+  const box = document.getElementById("statBody");
+  if (!K.length) { box.textContent = "请先加载数据"; return; }
+  const groups = {};
+  for (const def of STRATS) {
+    for (const s of (RESULTS[def.id] && RESULTS[def.id].setups || [])) {
+      if (s.status !== "signal") continue;
+      const r = btTrade(s, K);
+      if (!r) continue;
+      const key = btLabel(s);
+      (groups[key] = groups[key] || []).push(r);
+    }
+  }
+  const rows = Object.keys(groups).map(k => {
+    const a = groups[k], n = a.length;
+    return { k, n, win: a.filter(x => x.net > 0).length / n * 100,
+      avg: a.reduce((t, x) => t + x.net, 0) / n * 100,
+      tp: a.filter(x => x.hit === "tp").length, sl: a.filter(x => x.hit === "sl").length };
+  }).sort((a, b) => b.avg - a.avg);
+  if (!rows.length) { box.textContent = "当前数据内没有可统计的已完成信号（信号后需至少1根K线）"; return; }
+  box.innerHTML = "<table><tr><th>信号类型</th><th>样本</th><th>胜率</th><th>平均收益</th><th>止盈/止损</th></tr>" +
+    rows.map(r => "<tr><td>" + r.k + (r.n < 20 ? " <span class='warn'>样本少</span>" : "") +
+      "</td><td>" + r.n + "</td><td>" + r.win.toFixed(1) + "%</td><td class='" +
+      (r.avg >= 0 ? "up" : "dn") + "'>" + (r.avg >= 0 ? "+" : "") + r.avg.toFixed(2) +
+      "%</td><td>" + r.tp + "/" + r.sl + "</td></tr>").join("") + "</table>";
+}
+document.getElementById("statBtn").addEventListener("click", () => {
+  const p = document.getElementById("statPanel");
+  p.classList.toggle("open");
+  if (p.classList.contains("open")) renderBTStats();
+});
+document.getElementById("statClose").addEventListener("click", () =>
+  document.getElementById("statPanel").classList.remove("open"));
+document.getElementById("markBtn").addEventListener("click", () => {
+  const p = document.getElementById("markPanel");
+  p.classList.toggle("open");
+  if (p.classList.contains("open")) { document.getElementById("statPanel").classList.remove("open"); document.getElementById("proPanel").classList.remove("open"); }
+});
+document.getElementById("markClose").addEventListener("click", () =>
+  document.getElementById("markPanel").classList.remove("open"));
+// 📘 使用说明：新标签打开线上用法说明文档（中文路径自动编码）
+document.getElementById("helpBtn").addEventListener("click", () => {
+  const u = "https://hantu-zh.github.io/vibe-dashboard/king/" + encodeURIComponent("回测平台_用法说明.html");
+  window.open(u, "_blank");
+});
+// 🏷 标注档位：清爽（只留红绿圆点）/ 详细（全部徽标+中文标签+评分角标）
+document.getElementById("labelBtn").addEventListener("click", () => {
+  labelMode = labelMode === "clean" ? "full" : "clean";
+  const t = document.getElementById("labelBtnTxt");
+  t.textContent = labelMode === "clean" ? "清爽" : "详细";
+  t.className = labelMode === "clean" ? "chip-clean" : "";
+  document.getElementById("labelBtn").title = labelMode === "clean"
+    ? "当前清爽：只显红绿圆点，悬停看详情。点击切到详细" : "当前详细：显示全部标注。点击切回清爽";
+  draw();
+});
+// 点工具菜单里的按钮后自动收起下拉，避免遮挡面板
+document.getElementById("toolBox").addEventListener("click", e => {
+  if (e.target.tagName === "BUTTON") document.getElementById("toolBox").open = false;
+});
+
+
+/* ================= 专业回测工作台 DEMO（四层架构压缩实现） ================= */
+const PRO_KEYS = ["proHold","proBuffer","proVol","proConfirm","proAtr","proTrail","proRisk","proSlip","proMinAmt"];
+function proCfg() {
+  const v = id => document.getElementById(id).value;
+  return {
+    hold: Math.max(1, +v("proHold") || 10),
+    buffer: Math.max(0, (+v("proBuffer") || 0) / 100),
+    volMul: Math.max(0, +v("proVol") || 0),
+    confirm: Math.max(0, +v("proConfirm") || 0),
+    atrMul: Math.max(0.5, +v("proAtr") || 1.5),
+    trailMul: Math.max(0, +v("proTrail") || 0),
+    risk: Math.max(0.001, (+v("proRisk") || 1) / 100),
+    slip: v("proSlip"),
+    minAmount: Math.max(0, (+v("proMinAmt") || 0) * 1e8),
+    scope: v("proScope") || "classic",
+    limitPct: proLimitPct(),
+    equity: 100000
+  };
+}
+function proATR(k, n) {
+  const tr = [];
+  for (let i = 0; i < k.length; i++) tr.push(i === 0 ? k[i].h - k[i].l :
+    Math.max(k[i].h - k[i].l, Math.abs(k[i].h - k[i-1].c), Math.abs(k[i].l - k[i-1].c)));
+  const out = []; let s = 0;
+  for (let i = 0; i < tr.length; i++) { s += tr[i]; if (i >= n) s -= tr[i-n]; out.push(i >= n-1 ? s/n : s/(i+1)); }
+  return out;
+}
+function proMA(k, i, n) { if (i < n-1) return null; let s = 0; for (let j = i-n+1; j <= i; j++) s += k[j].c; return s/n; }
+function proRegime(k, i) {
+  const a = proMA(k, i, 20), b = proMA(k, i, 60);
+  if (a === null || b === null) return "未知";
+  return k[i].c > a && a > b ? "牛" : (k[i].c < a && a < b ? "熊" : "震荡");
+}
+function proSlip(amt, mode) {
+  if (mode === "low") return 0.0005;
+  if (mode === "mid") return 0.001;
+  if (mode === "high") return 0.002;
+  return amt > 1e9 ? 0.0005 : (amt > 1e8 ? 0.001 : 0.002);
+}
+function proFee(amount, isSell) {
+  return Math.max(5, amount * 0.00025) + (isSell ? amount * 0.001 : 0) + amount * 0.00001;
+}
+// 第二层：形态过滤与分级。只用信号前数据算箱体代理，确认根用后移收盘价
+function proGrade(s, k, cfg) {
+  const i = s.end;
+  if (i < 21 || i >= k.length) return null;
+  const dir = btDir(s);
+  let hi = -Infinity, lo = Infinity;
+  for (let j = i-20; j < i; j++) { hi = Math.max(hi, k[j].h); lo = Math.min(lo, k[j].l); }
+  const H = s.kind === "box" ? Math.abs(s.top - s.bot) : hi - lo;
+  const base = s.kind === "box" ? (dir > 0 ? s.top : s.bot) : (dir > 0 ? hi : lo);
+  if (!(H > 0) || !(base > 0)) return null;
+  let cn = i, timeOK = true;
+  for (let t = 1; t <= cfg.confirm && i+t < k.length; t++) {
+    cn = i + t;
+    if (dir > 0 ? k[cn].c <= base : k[cn].c >= base) timeOK = false;
+  }
+  const price = k[cn].c;
+  const bufferPct = dir > 0 ? (price - base) / H : (base - price) / H;
+  let vSum = 0; for (let j = i-20; j < i; j++) vSum += k[j].v;
+  const vAvg = vSum / 20;
+  const volMul = vAvg > 0 ? k[i].v / vAvg : 0;
+  // 量能确认项：成交量交叉 + MACD水上水下（替换原1.5倍均量项，不叠加；PIT只用到信号根）
+  const vx = volCrossState(i, dir);
+  let volTerm = 0, volXNote = "无交叉·量比" + volMul.toFixed(1);
+  if (vx) {
+    volTerm = (vx.type === "gold" && vx.tailwind) || (vx.type === "dead" && vx.tailwind) ? 1 : 0;
+    volXNote = vx.note;
+    if (vx.dry && vx.type === "gold") volTerm = 1;   // 地量后首金叉强化
+  } else if (volMul >= cfg.volMul) {
+    volTerm = 1; volXNote = "无交叉·量比" + volMul.toFixed(1) + "达标";
+  }
+  let pass = (bufferPct >= cfg.buffer ? 1 : 0) + volTerm + (timeOK ? 1 : 0);
+  return { dir, H, base, price, bufferPct, volMul, timeOK, pass, volXNote,
+    grade: pass >= 3 ? "强" : (pass === 2 ? "中" : "弱"), confirmIdx: cn };
+}
+// 网上方法论补强：A股涨跌停幅度（科创/创业20%、北交所30%，其余10%，简化不含ST5%）
+function proLimitPct() {
+  const s = (document.getElementById("codeInput").value || "").trim().toLowerCase();
+  if (/^(sh688|sz30)/.test(s)) return 0.195;
+  if (/^(bj8|bj4)/.test(s)) return 0.295;
+  return 0.095;
+}
+// 区间交易：只保留信号确认根落在 [s,e) 内的信号，供 walk-forward 切窗
+function proTradesRange(k, results, cfg, s, e) {
+  const sub = {};
+  for (const def of STRATS) {
+    const r = results[def.id];
+    sub[def.id] = { setups: ((r && r.setups) || []).filter(x => x.end >= s && x.end < e) };
+  }
+  return proTrades(k, sub, cfg);
+}
+// 前进分析：训练窗内选参 → 冻结 → 未见过的测试窗验证，输出 WFE 与参数稳定性
+function proWalkForward(k, results, cfg) {
+  const TRAIN = 120, TEST = 40, STEP = 40;
+  const grid = [];
+  for (const b of [0.02, 0.03, 0.04]) for (const h of [5, 10]) grid.push({ buffer: b, hold: h });
+  const folds = [];
+  let isSum = 0, isN = 0, oosSum = 0, oosN = 0;
+  for (let s = 0; s + TRAIN + TEST <= k.length; s += STEP) {
+    const isEnd = s + TRAIN, osEnd = Math.min(k.length, isEnd + TEST);
+    if (osEnd - isEnd < TEST) break;
+    let best = null;
+    for (const g of grid) {
+      const c = Object.assign({}, cfg, g);
+      const t = proTradesRange(k, results, c, s, isEnd).filter(x => !x.blocked);
+      const exp = t.length ? t.reduce((a, x) => a + x.pnl, 0) / t.length : -Infinity;
+      if (!best || exp > best.exp) best = { buffer: g.buffer, hold: g.hold, exp, n: t.length };
+    }
+    if (!best || !isFinite(best.exp)) continue;
+    const c = Object.assign({}, cfg, { buffer: best.buffer, hold: best.hold });
+    const oos = proTradesRange(k, results, c, isEnd, osEnd).filter(x => !x.blocked);
+    const oosExp = oos.length ? oos.reduce((a, x) => a + x.pnl, 0) / oos.length : 0;
+    folds.push({ isRange: [k[s].d, k[isEnd-1].d], oosRange: [k[isEnd].d, k[osEnd-1].d],
+      buf: best.buffer, hold: best.hold, isN: best.n, isExp: best.exp, oosN: oos.length, oosExp });
+    isSum += best.exp * best.n; isN += best.n;
+    oosSum += oosExp * oos.length; oosN += oos.length;
+  }
+  const isExp = isN ? isSum / isN : 0, oosExp = oosN ? oosSum / oosN : 0;
+  const wfe = isExp > 0 ? oosExp / isExp : null;
+  const pick = {};
+  folds.forEach(f => { const key = f.buf + "/" + f.hold; pick[key] = (pick[key] || 0) + 1; });
+  const stable = folds.length ? Math.max.apply(null, Object.keys(pick).map(x => pick[x])) / folds.length : 0;
+  return { folds, wfe, isExp, oosExp, stable, pick };
+}
+// 筹码分布（PIT：只用到截至第 i 根K线的数据；换手代理 + 三角投影）
+function proChips(k, i, bins) {
+  bins = bins || 48;
+  const upto = Math.max(0, i);
+  let lo = Infinity, hi = -Infinity;
+  for (let t = 0; t <= upto; t++) { lo = Math.min(lo, k[t].l); hi = Math.max(hi, k[t].h); }
+  if (!(hi > lo)) return null;
+  const chips = new Array(bins).fill(0), w = (hi - lo) / bins;
+  let sumV = 0; for (let t = 0; t <= upto; t++) sumV += k[t].v;
+  const avgV = sumV / Math.max(1, upto + 1);
+  for (let t = 0; t <= upto; t++) {
+    const b = k[t];
+    const turn = Math.min(0.5, avgV > 0 ? b.v / (avgV * 8) : 0.05);
+    for (let j = 0; j < bins; j++) chips[j] *= (1 - turn);
+    const mid = (b.h + b.l) / 2, half = (b.h - b.l) / 2 || w;
+    const tmp = new Array(bins).fill(0);
+    let wsum = 0;
+    for (let j = 0; j < bins; j++) {
+      const p = lo + (j + 0.5) * w;
+      if (p < b.l || p > b.h) continue;
+      const wt = 1 - Math.abs(p - mid) / half;
+      tmp[j] = wt; wsum += wt;
+    }
+    if (wsum > 0) for (let j = 0; j < bins; j++) if (tmp[j] > 0) chips[j] += turn * tmp[j] / wsum;
+  }
+  const tot = chips.reduce((a, b) => a + b, 0) || 1;
+  let pocI = 0; for (let j = 1; j < bins; j++) if (chips[j] > chips[pocI]) pocI = j;
+  const price = k[upto].c;
+  let profit = 0, spW = 0, spS = 0, rsW = 0, rsS = 0;
+  for (let j = 0; j < bins; j++) {
+    const p = lo + (j + 0.5) * w;
+    if (p < price) { profit += chips[j]; spW += chips[j]; spS += chips[j] * p; }
+    else { rsW += chips[j]; rsS += chips[j] * p; }
+  }
+  let c = 0, p5 = lo, p95 = hi;
+  for (let j = 0; j < bins; j++) { c += chips[j] / tot; if (c >= 0.05) { p5 = lo + (j + 0.5) * w; break; } }
+  c = 0;
+  for (let j = 0; j < bins; j++) { c += chips[j] / tot; if (c >= 0.95) { p95 = lo + (j + 0.5) * w; break; } }
+  return { poc: lo + (pocI + 0.5) * w, profitRatio: profit / tot * 100,
+    conc: (p95 + p5) > 0 ? (p95 - p5) / (p95 + p5) * 100 : 0,
+    support: spW > 0 ? spS / spW : price, resist: rsW > 0 ? rsS / rsW : price, lo, hi };
+}
+// 第三层：真实成交仿真
+function proTrades(k, results, cfg) {
+  const atr = proATR(k, 14), out = [];
+  for (const def of STRATS) {
+    if (cfg.scope === "classic" && def.id !== "s6cbox") continue;
+    if (cfg.scope === "fib" && def.id !== "s7fib") continue;
+    if (cfg.scope === "cur" && def.id !== curStrat) continue;
+    for (const s of ((results[def.id] && results[def.id].setups) || [])) {
+      if (s.status !== "signal") continue;
+      const g = proGrade(s, k, cfg);
+      if (!g) continue;
+      const i = s.end;
+      const amount = k[i].v * 100 * k[i].c;        // 手→股，估算成交额
+      if (amount < cfg.minAmount) continue;         // 流动性过滤
+      const eIdx = g.confirmIdx + 1;                // 确认后下一根开盘，杜绝偷跑
+      if (eIdx >= k.length) continue;
+      // A股撮合约束：一字涨停买不到、一字跌停卖不出（开=高=低且触及涨跌停）
+      const prevC = eIdx > 0 ? k[eIdx-1].c : k[eIdx].o;
+      const lu = k[eIdx].o >= prevC*(1+cfg.limitPct) && k[eIdx].h===k[eIdx].o && k[eIdx].l===k[eIdx].o;
+      const ld = k[eIdx].o <= prevC*(1-cfg.limitPct) && k[eIdx].h===k[eIdx].o && k[eIdx].l===k[eIdx].o;
+      const blocked = (g.dir > 0 && lu) || (g.dir < 0 && ld);
+      const slip = proSlip(amount, cfg.slip);
+      const rawEntry = k[eIdx].o, entry = rawEntry * (1 + slip);
+      const stopDist = Math.max(atr[eIdx] * cfg.atrMul, rawEntry * 0.01);
+      let stop = g.dir > 0 ? entry - stopDist : entry + stopDist;
+      let shares = Math.floor(cfg.equity * cfg.risk / stopDist / 100) * 100;
+      if (shares < 100) shares = 100;
+      const cap = Math.floor(amount * 0.01 / entry / 100) * 100;  // 单笔≤当日成交额1%
+      if (cap >= 100) shares = Math.min(shares, cap);
+      let exit = null, reason = "持有到期限", hitIdx = eIdx, peak = rawEntry;
+      const lim = Math.min(k.length, eIdx + cfg.hold);
+      for (let t = eIdx; t < lim; t++) {
+        peak = g.dir > 0 ? Math.max(peak, k[t].h) : Math.min(peak, k[t].l);
+        const prof = g.dir > 0 ? peak - entry : entry - peak;
+        if (prof > stopDist && cfg.trailMul > 0) {
+          const ns = g.dir > 0 ? peak - cfg.trailMul*atr[t] : peak + cfg.trailMul*atr[t];
+          if (g.dir > 0) stop = Math.max(stop, ns); else stop = Math.min(stop, ns);
+        }
+        if (g.dir > 0 ? k[t].l <= stop : k[t].h >= stop) {
+          exit = stop * (1 - slip); reason = g.dir > 0 ? "止损/移动止损" : "止盈/移动止损"; hitIdx = t; break;
+        }
+      }
+      if (exit === null) { hitIdx = lim - 1; exit = k[hitIdx].c * (1 - slip); }
+      let bs = false;
+      for (let t = eIdx; t <= hitIdx; t++) {
+        const prev = t > 0 ? k[t-1].c : k[t].c;
+        if (prev > 0 && k[t].c / prev - 1 < -0.07) { bs = true; break; }
+      }
+      const exitRaw = exit / (1 - slip);
+      const fee = proFee(entry*shares, false) + proFee(exit*shares, true);
+      const slipCost = (rawEntry*slip + exitRaw*slip) * shares;
+      const pnl = (exit - entry) * shares * g.dir - fee;
+      const nm = s.flavor === "classic" ? "经典箱体" : s.flavor === "fib" ? "黄金分割" : ({ "123":"123法则", box:"箱体", triple:"三推", chan:"通道", bdiv:"背驰" }[s.kind] || s.kind);
+      out.push({ name: nm + (g.dir > 0 ? "·买" : "·卖"), d: k[i].d, end: i, grade: g.grade,
+        dir: g.dir, eIdx, hitIdx, entry, exit, shares, fee, slipCost, pnl, ret: pnl / cfg.equity * 100,
+        regime: proRegime(k, i), amount, why: reason, blackSwan: bs,
+        buf: g.bufferPct*100, vol: g.volMul, vx: g.volXNote || "", blocked });
+    }
+  }
+  out.sort((a,b) => a.end - b.end);
+  return out;
+}
+// 第四层：归因指标
+function proMetrics(trades, cfg) {
+  const n = trades.length;
+  if (!n) return null;
+  let eq = cfg.equity, peak = cfg.equity, mdd = 0, mddDur = 0, curDur = 0;
+  for (const t of trades) {
+    eq += t.pnl;
+    if (eq >= peak) { peak = eq; curDur = 0; } else { curDur++; mddDur = Math.max(mddDur, curDur); }
+    mdd = Math.max(mdd, (peak - eq) / peak);
+  }
+  const w = trades.filter(t => t.pnl > 0), l = trades.filter(t => t.pnl <= 0);
+  const wr = w.length / n * 100;
+  const aw = w.length ? w.reduce((s,t)=>s+t.pnl,0)/w.length : 0;
+  const al = l.length ? Math.abs(l.reduce((s,t)=>s+t.pnl,0)/l.length) : 0;
+  const total = eq - cfg.equity, years = Math.max(0.25, n * cfg.hold / 250);
+  const annual = (Math.pow(Math.max(0.01, eq/cfg.equity), 1/years) - 1) * 100;
+  const fee = trades.reduce((s,t)=>s+t.fee,0), slip = trades.reduce((s,t)=>s+t.slipCost,0);
+  return { n, total, annual, mar: mdd > 0 ? annual/(mdd*100) : 0, wr,
+    pf: al > 0 ? aw/al : 0, exp: total/n, mdd: mdd*100, mddDur,
+    fee, slip, slipPct: Math.abs(total) > 0 ? slip/Math.abs(total)*100 : 0 };
+}
+function proGroup(trades, key) {
+  const g = {};
+  for (const t of trades) { const k = t[key]; (g[k] = g[k] || []).push(t); }
+  return Object.keys(g).map(k => {
+    const a = g[k], w = a.filter(x=>x.pnl>0).length;
+    return { k, n:a.length, wr:w/a.length*100, avg:a.reduce((s,x)=>s+x.pnl,0)/a.length };
+  }).sort((x,y)=>y.avg-x.avg);
+}
+function proSens(k, results, cfg) {
+  const bufs = [0.02,0.025,0.03,0.035,0.04], holds = [5,10,15], rows = [];
+  for (const h of holds) {
+    const row = [];
+    for (const b of bufs) {
+      const c = Object.assign({}, cfg, {hold:h, buffer:b});
+      const m = proMetrics(proTrades(k, results, c).filter(x => !x.blocked), c);
+      row.push(m ? m.exp : 0);
+    }
+    rows.push(row);
+  }
+  const flatVals = rows.flat().filter(x => isFinite(x));
+  const mx = Math.max(...flatVals), mn = Math.min(...flatVals);
+  const cv = mx > 0 ? (mx-mn)/mx : 0;
+  // 分维度：表格 rows = bufs(行) × holds(列)。
+  // 同一持有跨缓冲求均值 → 缓冲维度的波动；同一缓冲跨持有求均值 → 持有维度的波动。
+  const byBuf = bufs.map((_,ci) => rows.reduce((a,row)=>a+row[ci],0)/rows.length);
+  const byHold = rows.map(row => row.reduce((a,b)=>a+b,0)/row.length);
+  const spread = a => { const hi=Math.max(...a), lo=Math.min(...a); return hi>0?(hi-lo)/hi:0; };
+  return { bufs, holds, rows, cv, bufCv: spread(byBuf), holdCv: spread(byHold),
+    flat: spread(byBuf) < 0.35 && spread(byHold) < 0.35 };
+}
+function proMC(trades, cfg, times) {
+  const arr = [];
+  for (let z = 0; z < (times||400); z++) {
+    const a = trades.slice();
+    for (let i = a.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); const tmp=a[i]; a[i]=a[j]; a[j]=tmp; }
+    let eq = cfg.equity, peak = eq, mdd = 0;
+    for (const x of a) { eq += x.pnl; if (eq > peak) peak = eq; mdd = Math.max(mdd, (peak-eq)/peak); }
+    arr.push(mdd*100);
+  }
+  arr.sort((a,b)=>a-b);
+  const q = p => arr[Math.floor((arr.length-1)*p)];
+  return { p5:q(0.05), p50:q(0.5), p95:q(0.95) };
+}
+function tbl(rows, cols) {
+  return "<table><tr>" + cols.map(c=>"<th>"+c+"</th>").join("") + "</tr>" +
+    rows.map(r=>"<tr>"+r.map((v,i)=>"<td"+(i>0?" class='"+((typeof v==="number" && v<0)?"dn":((typeof v==="number"&&v>0)?"up":""))+"'":"")+">"+v+"</td>").join("")+"</tr>").join("") + "</table>";
+}
+function proExportCSV() {
+  const cfg = proCfg();
+  const cboxDef2 = STRATS.find(s => s.id === "s6cbox");
+  if (cboxDef2) RESULTS.s6cbox = cboxDef2.run(K);
+  const fibDef2 = STRATS.find(s => s.id === "s7fib");
+  if (fibDef2) RESULTS.s7fib = fibDef2.run(K);
+  const tr = proTrades(K, RESULTS, cfg);
+  if (!tr.length) { alert("当前参数下无可导出的信号"); return; }
+  const head = ["信号日期","信号类型","过滤等级","方向","缓冲%","量能倍数","量交叉/MACD","入场价","出场价","股数","盈亏元","收益率%","手续费","滑点成本","市场环境","出场原因","跳空警示","撮合状态"];
+  const rows = tr.map(t => [t.d, t.name, t.grade, t.dir>0?"买":"卖", t.buf.toFixed(2), t.vol.toFixed(2), t.vx || "",
+    t.entry.toFixed(2), t.exit.toFixed(2), t.shares, t.pnl.toFixed(2), t.ret.toFixed(2),
+    t.fee.toFixed(2), t.slipCost.toFixed(2), t.regime, t.why, t.blackSwan?"是":"否", t.blocked?"拒单(一字板)":"成交"]);
+  const csv = "\ufeff" + [head].concat(rows).map(r => r.map(x => "\"" + String(x).replace(/"/g, "\"\"") + "\"").join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
+  a.download = "signals_" + (document.getElementById("codeInput").value||"stock") + "_" + document.getElementById("pSel").value + ".csv";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+// 净值曲线 + 回撤带：用交易明细按日重建权益（策略逐笔叠加 pnl，基准=同期买入持有）
+function drawEquityCharts(k, tr, cfg, idealTr) {
+  const eqC = document.getElementById("eqCv"), ddC = document.getElementById("ddCv");
+  if (!eqC || !ddC || !tr.length) return;
+  const dpr = window.devicePixelRatio || 1, H = 110;
+  const prep = c => { const W = c.clientWidth || 620; c.width = W*dpr; c.height = H*dpr;
+    c.style.height = H+"px"; const g = c.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); return {g,W}; };
+  const A = prep(eqC), B = prep(ddC);
+  const src = idealTr || tr;
+  let s = Infinity, e = -1;
+  for (const t of src) { s = Math.min(s, t.eIdx, t.end); e = Math.max(e, t.hitIdx); }
+  s = Math.max(0, s - 2); e = Math.min(k.length - 1, e + 2);
+  if (e <= s) return;
+  const N = e - s + 1, eq = new Array(N), bh = new Array(N), ideal = new Array(N);
+  const base = k[s].c;
+  eq[0] = cfg.equity; bh[0] = cfg.equity; ideal[0] = cfg.equity;
+  for (let x = 1; x < N; x++) {
+    const i = s + x;
+    bh[x] = cfg.equity * k[i].c / base;
+    let v = cfg.equity;
+    for (const t of tr) {
+      if (t.hitIdx < i) v += t.pnl;                              // 已平仓：累加已实现
+      else if (t.eIdx <= i && i <= t.hitIdx) {                   // 持仓中：按当日收盘估浮动
+        v += (k[i].c - t.entry) * t.shares * t.dir;
+      }
+    }
+    eq[x] = v;
+    let vi = cfg.equity;
+    if (idealTr) for (const t of idealTr) {
+      if (t.hitIdx < i) vi += t.pnl;
+      else if (t.eIdx <= i && i <= t.hitIdx) vi += (k[i].c - t.entry) * t.shares * t.dir;
+    }
+    ideal[x] = vi;
+  }
+  let peak = eq[0], dd = 0, mdd = 0;
+  const ddArr = new Array(N);
+  for (let x = 0; x < N; x++) { peak = Math.max(peak, eq[x]); ddArr[x] = (peak-eq[x])/peak*100; mdd = Math.max(mdd, ddArr[x]); }
+  const px = x => 2 + x/(N-1)*(A.W-4);
+  const all = eq.concat(bh, ideal), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+  const rng = (hi-lo) || 1, pad = rng*0.06;
+  const py = v => H-6 - (v-(lo-pad))/((hi+pad)-(lo-pad))*(H-12);
+  // 净值图：策略=红，基准=青（A股习惯红涨）
+  A.g.strokeStyle = "#e3e8f0"; A.g.lineWidth = 1;
+  for (let j = 1; j <= 3; j++) { const y = H*j/4; A.g.beginPath(); A.g.moveTo(0,y); A.g.lineTo(A.W,y); A.g.stroke(); }
+  A.g.strokeStyle = "#0284c7"; A.g.lineWidth = 1.2; A.g.beginPath();
+  bh.forEach((v,x)=> x ? A.g.lineTo(px(x),py(v)) : A.g.moveTo(px(x),py(v))); A.g.stroke();
+  if (idealTr) { A.g.strokeStyle = "#b45309"; A.g.lineWidth = 1.1; A.g.setLineDash([4,3]); A.g.beginPath();
+    ideal.forEach((v,x)=> x ? A.g.lineTo(px(x),py(v)) : A.g.moveTo(px(x),py(v))); A.g.stroke(); A.g.setLineDash([]); }
+  A.g.strokeStyle = "#dc2f2f"; A.g.lineWidth = 1.8; A.g.beginPath();
+  eq.forEach((v,x)=> x ? A.g.lineTo(px(x),py(v)) : A.g.moveTo(px(x),py(v))); A.g.stroke();
+  // 回撤带：绿=亏损（A股习惯）
+  const dmax = Math.max(mdd, 1), dy = v => H-6 - v/dmax*(H-12);
+  B.g.strokeStyle = "#e3e8f0"; B.g.lineWidth = 1;
+  for (let j = 1; j <= 3; j++) { const y = H*j/4; B.g.beginPath(); B.g.moveTo(0,y); B.g.lineTo(B.W,y); B.g.stroke(); }
+  B.g.beginPath(); B.g.moveTo(px(0), H-6);
+  ddArr.forEach((v,x)=> B.g.lineTo(px(x), dy(v)));
+  B.g.lineTo(px(N-1), H-6); B.g.closePath();
+  B.g.fillStyle = "rgba(5,131,92,.30)"; B.g.fill();
+  B.g.strokeStyle = "#05835c"; B.g.lineWidth = 1.3; B.g.beginPath();
+  ddArr.forEach((v,x)=> x ? B.g.lineTo(px(x),dy(v)) : B.g.moveTo(px(x),dy(v))); B.g.stroke();
+  document.getElementById("eqLegend").innerHTML =
+    "<span style='color:#dc2f2f'>━ 策略净值 " + eq[N-1].toFixed(0) + "</span>　" +
+    "<span style='color:#0284c7'>━ 买入持有 " + bh[N-1].toFixed(0) + "</span>　" +
+    (idealTr ? "<span style='color:#b45309'>┄ 理想成交 " + ideal[N-1].toFixed(0) + "</span>　" : "") +
+    "<span style='color:#5b6779'>区间 " + k[s].d + " → " + k[e].d + "</span>";
+  document.getElementById("ddLegend").innerHTML =
+    "<span style='color:#05835c'>最大回撤 " + mdd.toFixed(2) + "%　·　期末权益 " + eq[N-1].toFixed(0) + " 元</span>";
+}
+function proRender() {
+  const box = document.getElementById("proOut");
+  if (!K.length) { box.textContent = "请先加载数据"; return; }
+  const cfg = proCfg();
+  const cboxDef = STRATS.find(s => s.id === "s6cbox");
+  if (cboxDef) RESULTS.s6cbox = cboxDef.run(K);   // 箱体周期改后即时重算
+  const fibDef = STRATS.find(s => s.id === "s7fib");
+  if (fibDef) RESULTS.s7fib = fibDef.run(K);      // 黄金分割周期改后即时重算
+  const allTr = proTrades(K, RESULTS, cfg);
+  const tr = allTr.filter(t => !t.blocked);          // 严格口径：一字板拒单剔除
+  const rejectedN = allTr.length - tr.length;
+  const fillRate = allTr.length ? tr.length / allTr.length * 100 : 0;
+  const m = proMetrics(tr, cfg);
+  if (!m) { box.textContent = "当前参数下没有可交易信号，试着放宽缓冲/量能/流动性条件。"; return; }
+  const f = (x, d) => (x>=0?"+":"") + x.toFixed(d===undefined?2:d);
+  let h = "<h4>⓪ 净值走势与回撤（策略 vs 同期买入持有）</h4>";
+  h += "<div class='eqbox'><div class='eqhd'>权益曲线</div><canvas class='eqcv' id='eqCv'></canvas><div class='eqlg' id='eqLegend'></div></div>";
+  h += "<div class='eqbox'><div class='eqhd'>回撤带</div><canvas class='eqcv' id='ddCv'></canvas><div class='eqlg' id='ddLegend'></div></div>";
+  h += "<h4>① 核心归因（10万本金 · 单笔风险 " + (cfg.risk*100).toFixed(1) + "%）</h4>";
+  h += "<div class='kpi'>" + [
+    ["总收益", f(m.total)+" 元"], ["期望/笔", f(m.exp)+" 元"], ["胜率", m.wr.toFixed(1)+"%"],
+    ["盈亏比", m.pf.toFixed(2)], ["年化(粗)", f(m.annual,1)+"%"], ["MAR", m.mar.toFixed(2)],
+    ["最大回撤", m.mdd.toFixed(2)+"%"], ["回撤持续", m.mddDur+" 笔"],
+    ["成交率", fillRate.toFixed(0)+"%"], ["一字板拒单", rejectedN+" 笔"],
+    ["手续费", m.fee.toFixed(0)+" 元"], ["滑点损耗", m.slip.toFixed(0)+" 元（占毛利 "+m.slipPct.toFixed(0)+"%）"]
+  ].map(x=>"<div><b>"+x[1]+"</b><span>"+x[0]+"</span></div>").join("") + "</div>";
+  h += "<h4>② 按信号类型 / 等级 / 市场环境拆分</h4>";
+  h += tbl(proGroup(tr,"name").map(r=>[r.k, r.n, r.wr.toFixed(0)+"%", f(r.avg)]), ["信号","样本","胜率","均值/笔"]);
+  h += tbl(proGroup(tr,"grade").map(r=>[r.k+"级", r.n, r.wr.toFixed(0)+"%", f(r.avg)]), ["过滤等级","样本","胜率","均值/笔"]);
+  h += tbl(proGroup(tr,"regime").map(r=>[r.k+"市", r.n, r.wr.toFixed(0)+"%", f(r.avg)]), ["市场环境","样本","胜率","均值/笔"]);
+  h += "<h4>③ 参数敏感性（平顶检测：缓冲 × 持有 → 期望/笔）</h4>";
+  const s = proSens(K, RESULTS, cfg);
+  h += tbl(s.bufs.map((b,ci)=>["缓冲 "+(b*100).toFixed(1)+"%"].concat(s.rows.map(row=>f(row[ci])))), ["缓冲\\持有"].concat(s.holds.map(x=>x+"根")));
+  h += "<div class='"+(s.flat?"":"tip")+"'>" + (s.flat
+    ? "✔ 参数区间相对平坦：缓冲维度波动 "+(s.bufCv*100).toFixed(0)+"%，持有维度波动 "+(s.holdCv*100).toFixed(0)+"%。"
+    : "⚠ 参数敏感：缓冲维度波动 "+(s.bufCv*100).toFixed(0)+"%，持有维度波动 "+(s.holdCv*100).toFixed(0)+"%。收益可能来自特定参数，警惕尖峰过拟合。") + "</div>";
+  h += "<h4>④ 压力测试</h4>";
+  const mc = proMC(tr, cfg);
+  const bs = tr.filter(x=>x.blackSwan);
+  h += tbl([
+    ["蒙特卡洛回撤 P5", mc.p5.toFixed(2)+"%"], ["蒙特卡洛回撤 P50", mc.p50.toFixed(2)+"%"],
+    ["蒙特卡洛回撤 P95", mc.p95.toFixed(2)+"%"], ["黑天鹅暴露", bs.length+" 笔（持仓期单日跌>7%）"]
+  ], ["情景","结果"]);
+  h += "<div class='tip'>注：蒙特卡洛为打乱交易顺序的简化口径，评估顺序运气成分；黑天鹅为持仓期跳空检测；成交率已剔除一字板拒单（严格口径），理想成交对比线见上方净值图。</div>";
+  h += "<h4>⑤ Walk-Forward 前进分析（训练窗内选参 → 冻结 → 样本外检验）</h4>";
+  const wf = proWalkForward(K, RESULTS, cfg);
+  if (!wf.folds.length) {
+    h += "<div class='tip'>数据不足以切出训练窗+测试窗（需 ≥160 根K线），无法做前进分析。</div>";
+  } else {
+    h += tbl(wf.folds.map(x => [x.isRange.join("→"), x.oosRange.join("→"),
+      "缓冲"+(x.buf*100).toFixed(0)+"%/持有"+x.hold+"根", x.isN, f(x.isExp), x.oosN, f(x.oosExp)]),
+      ["训练区间","测试区间","冻结参数","IS笔数","IS期望/笔","OOS笔数","OOS期望/笔"]);
+    const wfeTxt = wf.wfe === null ? "N/A（样本内期望≤0）" : wf.wfe.toFixed(2);
+    const wfeJudge = wf.wfe === null ? "不可判" : (wf.wfe >= 0.5 ? "及格线0.5以上" : (wf.wfe >= 0.3 ? "打折/谨慎" : "疑似过拟合"));
+    const oosTotal = wf.folds.reduce((a, x) => a + x.oosN, 0);
+    h += tbl([
+      ["前进效率 WFE", wfeTxt + "（" + wfeJudge + "）"],
+      ["参数稳定性", (wf.stable*100).toFixed(0)+"% 的折选中同一组参数"],
+      ["样本外总笔数", oosTotal + " 笔"]
+    ], ["指标","结果"]);
+    h += "<div class='tip'>口径：训练窗120根、测试窗40根、步长40根；参数只在训练窗内按期望/笔选优，冻结后到未见过的测试窗验证。每折OOS笔数偏少（理想≥30笔），此处仅演示流程与诚实性检查，不构成显著性结论。</div>";
+  }
+  h += "<h4>⑥ 筹码结构（PIT：仅用信号前K线估算）</h4>";
+  const chip = proChips(K, K.length-1, 48);
+  if (!chip) h += "<div class='tip'>K线不足，无法估算筹码分布。</div>";
+  else {
+    h += tbl([
+      ["筹码峰 POC", chip.poc.toFixed(2)], ["获利比例", chip.profitRatio.toFixed(0)+"%"],
+      ["90%集中度", chip.conc.toFixed(1)+"%（越小越集中）"],
+      ["获利盘重心（支撑参考）", chip.support.toFixed(2)],
+      ["套牢盘重心（压力参考）", chip.resist.toFixed(2)]
+    ], ["指标","数值"]);
+    h += "<div class='tip'>算法：把每根K线成交量按其价格区间做三角投影，并用换手代理对老筹码衰减；POC=筹码最密集价位，获利比例=成本低于现价的筹码占比。不同软件模型不同，仅作辅助线参考。</div>";
+  }
+  h += "<div class='tip'>关于多重检验：敏感性表共扫描 15 组参数。按 Deflated Sharpe Ratio 的思想，搜索次数越多，最优组的表面收益越可能是运气；请结合 WFE 与参数稳定性判断，不要直接采用表内最优值。</div>";
+  box.innerHTML = h;
+  drawEquityCharts(K, tr, cfg, rejectedN ? allTr : null);
+}
+document.getElementById("proBtn").addEventListener("click", () => {
+  const p = document.getElementById("proPanel");
+  p.classList.toggle("open");
+  if (p.classList.contains("open")) proRender();
+});
+document.getElementById("proClose").addEventListener("click", () => document.getElementById("proPanel").classList.remove("open"));
+document.getElementById("proRun").addEventListener("click", proRender);
+document.getElementById("proExport").addEventListener("click", proExportCSV);
+
+/* ================= 加载流程 ================= */
+async function doLoad() {
+  const st = document.getElementById("status");
+  const code = normCode(document.getElementById("codeInput").value);
+  const bars = Math.min(800, Math.max(60, +document.getElementById("barsInput").value || 300));
+  if (!code) { st.textContent = "代码格式不对（6位数字或带 sh/sz 前缀）"; st.className = "err"; return; }
+  st.className = ""; st.textContent = "加载中…";
+  try {
+    const src = document.getElementById("srcSel").value;
+    const period = document.getElementById("pSel").value;
+    const srcLabel = { tx: "腾讯", sina: "新浪", em: "东财" };
+    // 自动 failover：选中源优先，失败后依次尝试其它源，全失败才报错
+    const order = src === "em" ? ["em", "tx", "sina"] : (src === "sina" ? ["sina", "tx", "em"] : ["tx", "sina", "em"]);
+    let data = null, usedSrc = "", errs = [];
+    for (const s of order) {
+      try {
+        st.textContent = "加载中…（" + srcLabel[s] + "）";
+        data = s === "em" ? await loadEM(code, bars, period)
+             : s === "sina" ? await loadSina(code, bars, period)
+             : await loadTX(code, bars, period);
+        usedSrc = s;
+        break;
+      } catch (e) { errs.push(srcLabel[s] + ":" + e.message); }
+    }
+    if (!data) throw new Error("各数据源均失败(" + errs.join("；") + ")");
+    K = data.bars;
+    document.getElementById("stockName").textContent = data.name;
+    const n = +document.getElementById("nSel").value;
+    MACD_DATA = calcMACD(K);
+    MACD_AN = detectMACDAnnot(K);
+    VOLX = calcVolX(K, MACD_DATA);
+    GUBI = calcGubi(K);
+    AUX = calcAux(K);
+    AUX_SIG = detectAuxSignals(K, AUX);
+    RESULTS = {};
+    for (const def of STRATS) RESULTS[def.id] = def.run(K, n);
+    selSetup = null;
+    view = { s: Math.max(0, K.length - 120), e: K.length + FUT };
+    clampView();
+    renderStratList(); renderSigList(); renderDetail(); renderAuxList();
+    st.textContent = "共 " + K.length + " 根K线 · " + srcLabel[usedSrc] + "源 · 当前策略信号 " +
+      curRes().setups.filter(s => s.status === "signal").length + " 个";
+    resize();  // 数据就绪后强制按当前布局重绘一次
+    draw();
+    if (document.getElementById("statPanel").classList.contains("open")) renderBTStats();
+    if (document.getElementById("proPanel").classList.contains("open")) proRender();
+  } catch (err) {
+    st.textContent = "失败：" + err.message + "（可换数据源重试）";
+    st.className = "err";
+  }
+}
+document.getElementById("lgHead").addEventListener("click", () => {
+  const lg = document.getElementById("legend");
+  lg.classList.toggle("closed");
+  document.getElementById("lgArrow").textContent = lg.classList.contains("closed") ? "\u25B8" : "\u25BE";
+});
+document.getElementById("loadBtn").addEventListener("click", doLoad);
+document.getElementById("pSel").addEventListener("change", doLoad);
+document.getElementById("codeInput").addEventListener("keydown", e => { if (e.key === "Enter") doLoad(); });
+document.getElementById("nSel").addEventListener("change", () => {
+  if (K.length) {
+    const n = +document.getElementById("nSel").value;
+    RESULTS = {};
+    for (const def of STRATS) RESULTS[def.id] = def.run(K, n);
+    selSetup = null;
+    renderStratList(); renderSigList(); renderDetail(); draw();
+  }
+});
+resize();
+
+/* ── URL 参数直达：strategy_backtest.html?c=600519 自动填入并载入 ── */
+(function () {
+  const q = new URLSearchParams(location.search);
+  const qc = (q.get("c") || q.get("code") || "").trim();
+  if (qc) {
+    const el = document.getElementById("codeInput");
+    if (el && normCode(qc)) el.value = qc;
+  }
+})();
+
+/* ── 📋 股票列表：拉取4个选股公式结果，选票即载入，不用手动输代码 ── */
+const WL_CACHE = {};
+let wlCat = "fbt", wlRows = [], wlCur = "";
+async function wlLoadCat(cat) {
+  if (WL_CACHE[cat]) return WL_CACHE[cat];
+  const rows = [];
+  if (cat === "abc") {
+    const d = await (await fetch("abc_pool.json?t=" + Date.now(), { cache: "no-store" })).json();
+    (d.members || []).forEach(m => rows.push({
+      code: String(m.code || "").replace(/^[a-z]+/i, ""),
+      name: m.name || "", tag: (m.grade && m.grade !== "-") ? m.grade : ""
+    }));
+  } else if (cat === "dragon") {
+    const d = await (await fetch("../jinlin_dragon.json?t=" + Date.now(), { cache: "no-store" })).json();
+    const day = (d.days || []).filter(x => x && (x.watch || x.premium)).pop();
+    (day ? (day.watch || []).concat(day.premium || []) : []).forEach(r => rows.push({
+      code: String(r.code || "").replace(/^[a-z]+/i, ""),
+      name: r.name || "", tag: r.type || ""
+    }));
+    } else if (cat === "aclass") {
+    /* A类清单：K线弹窗「☆/★」收藏（localStorage vibe_aclass，同源共享，仅本浏览器） */
+    let ac = [];
+    try { ac = JSON.parse(localStorage.getItem("vibe_aclass") || "[]") || []; } catch (e) {}
+    if (!Array.isArray(ac)) ac = [];
+    ac.forEach(s => {
+      const code = String(s && s.code || "").replace(/^[a-z]+/i, "");
+      if (!/^\d{6}$/.test(code)) return;
+      rows.push({ code, name: (s && s.name) || "", tag: "A类" });
+    });
+} else if (cat === "daily") {
+    /* 每日跟踪 V2 管线：直接复用云端生成的 daily.html 行标记（代码/名称/阶段） */
+    const html = await (await fetch("daily.html?t=" + Date.now(), { cache: "no-store" })).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const seen = new Set();
+    doc.querySelectorAll("tr[data-kline-code]").forEach(tr => {
+      const code = tr.getAttribute("data-kline-code");
+      if (!code || seen.has(code)) return;
+      seen.add(code);
+      rows.push({ code, name: tr.getAttribute("data-kline-name") || "", tag: tr.getAttribute("data-tag") || "" });
+    });
+  } else if (cat === "fbt" || cat === "ab") {
+    const url = cat === "fbt" ? "formula_backtest.html?t=" + Date.now() : "ab_signal.html?t=" + Date.now();
+    const html = await (await fetch(url, { cache: "no-store" })).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const seen = new Set();
+    doc.querySelectorAll("tr[data-kline-code]").forEach(tr => {
+      const code = tr.getAttribute("data-kline-code");
+      if (!code || seen.has(code)) return;
+      seen.add(code);
+      const b = tr.querySelector(".b");
+      let tag = b ? b.textContent.trim() : "";
+      if (tag === "\u2014" || tag === "-") tag = "";
+      rows.push({ code, name: tr.getAttribute("data-kline-name") || "", tag });
+    });
+  }
+  const ok = rows.filter(r => /^\d{6}$/.test(r.code));
+  WL_CACHE[cat] = ok;
+  return ok;
+}
+function wlRender() {
+  const box = document.getElementById("wlList");
+  const q = document.getElementById("wlFilter").value.trim().toLowerCase();
+  const list = wlRows.filter(r => !q || r.code.includes(q) || (r.name || "").toLowerCase().includes(q));
+  document.getElementById("wlCount").textContent = "共 " + list.length + " 只" +
+    (q && wlRows.length ? "（筛选自 " + wlRows.length + "）" : "");
+  box.innerHTML = "";
+  if (!list.length) {
+    box.innerHTML = '<div class="wlEmpty">' + (wlRows.length ? "无匹配" : "列表为空") + '</div>';
+    return;
+  }
+  list.forEach(x => {
+    const d = document.createElement("div");
+    d.className = "wlRow" + (x.code === wlCur ? " act" : "");
+    d.innerHTML = '<span class="wcode">' + x.code + '</span><span class="wname">' +
+      (x.tag ? '<i class="wtag">' + x.tag + '</i>' : '') + (x.name || "") + '</span>';
+    d.addEventListener("click", () => {
+      wlCur = x.code;
+      document.getElementById("codeInput").value = x.code;
+      doLoad();
+      box.querySelectorAll(".wlRow").forEach(c => c.classList.remove("act"));
+      d.classList.add("act");
+    });
+    box.appendChild(d);
+  });
+}
+async function wlPick(cat) {
+  wlCat = cat;
+  document.querySelectorAll(".wcat").forEach(b => b.classList.toggle("on", b.dataset.cat === cat));
+  document.getElementById("wlList").innerHTML = '<div class="wlEmpty">加载中…</div>';
+  document.getElementById("wlCount").textContent = "";
+  try {
+    wlRows = await wlLoadCat(cat);
+  } catch (err) {
+    wlRows = [];
+    document.getElementById("wlCount").textContent = "加载失败：" + err.message;
+  }
+  wlRender();
+}
+document.querySelectorAll(".wcat").forEach(b => b.addEventListener("click", () => wlPick(b.dataset.cat)));
+document.getElementById("wlFilter").addEventListener("input", wlRender);
+wlPick(wlCat);
+doLoad();
+</script>
+</body>
+</html>

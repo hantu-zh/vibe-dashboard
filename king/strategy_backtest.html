@@ -24,6 +24,20 @@
   #stockName { color: #7fd6ff; }
   #status { color: #8a97ad; }
   #status.err { color: #ff6b6b; }
+  .toolbox { position: relative; }
+  .toolbox > summary { list-style: none; cursor: pointer; padding: 4px 10px; border: 1px solid #2a3a5f;
+    border-radius: 4px; color: #b9c6e2; background: #0a0e17; font-family: inherit; user-select: none; }
+  .toolbox > summary::-webkit-details-marker { display: none; }
+  .toolbox > summary:hover { border-color: #3d6fd8; color: #eaf1ff; }
+  .toolbox[open] > summary { border-color: #3d6fd8; color: #ffd75f; }
+  .toolbox .pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; min-width: 150px;
+    background: #0d1424; border: 1px solid #2a3a5f; border-radius: 6px; padding: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.55); }
+  .toolbox .pop .nav { display: block; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 1px solid #1c2740; }
+  .toolbox .pop .btn { display: block; width: 100%; margin-top: 4px; text-align: left;
+    background: #16203a; border-color: #2a3a5f; }
+  #labelBtn { color: #cfe0ff; }
+  .chip-clean { color: #7fd6ff; }
   body { display: flex; flex-direction: column; }
   #main { display: flex; flex: 1; min-height: 0; position: relative; }
   #left { width: 230px; background: #0d1322; border-right: 1px solid #1c2740;
@@ -206,7 +220,8 @@
 .nav a.on i{color:#8fb4e0}
 @media(max-width:600px){.nav a{padding:8px 10px;font-size:.8em}}
 </style>
-<nav class="nav">
+<div id="topbar">
+  <details class="toolbox" id="siteBox"><summary>☰ 站点</summary><div class="pop"><nav class="nav">
     <a href="index.html">K线分析</a>
     <a href="sim.html">近似走势<i>找相似</i></a>
     <a href="formula_backtest.html">选股公式<i>回测优化</i></a>
@@ -216,8 +231,7 @@
     <a href="ab_signal.html">A/B 信号<i>筹码回踩</i></a>
     <a href="daily.html">每日跟踪<i>V2管线</i></a>
     <a href="paper.html">模拟盘<i>100万狙击枪</i></a>
-  </nav>
-<div id="topbar">
+  </nav></div></details>
   <span>代码 <input id="codeInput" value="600519" placeholder="如 600519 / 000001"></span>
   <span>根数 <input id="barsInput" value="300"></span>
   <span>数据源 <select id="srcSel"><option value="tx">腾讯</option><option value="sina">新浪</option><option value="em">东财</option></select></span>
@@ -230,10 +244,13 @@
   </select></span>
   <span>分型N <select id="nSel"><option>2</option><option>3</option><option>4</option></select></span>
   <button class="btn" id="loadBtn">加载</button>
+  <button class="btn" id="labelBtn" title="切换图上标注密度">🏷 <span id="labelBtnTxt" class="chip-clean">清爽</span></button>
+  <details class="toolbox" id="toolBox"><summary>🛠 工具</summary><div class="pop">
   <button class="btn" id="statBtn">📊 信号统计</button>
-  <button class="btn" id="proBtn" style="background:linear-gradient(180deg,#6d3fa8,#452675);border-color:#a06ae0">🔬 专业回测</button>
-  <button class="btn" id="markBtn" style="background:linear-gradient(180deg,#2b5f9e,#1b3d6b);border-color:#5a8de0">📖 标记说明</button>
-  <button class="btn" id="helpBtn" style="background:linear-gradient(180deg,#1f7a5c,#134e3a);border-color:#2fd69a">📘 使用说明</button>
+  <button class="btn" id="proBtn">🔬 专业回测</button>
+  <button class="btn" id="markBtn">📖 标记说明</button>
+  <button class="btn" id="helpBtn">📘 使用说明</button>
+  </div></details>
   <span id="stockName"></span>
   <span id="status"></span>
 </div>
@@ -1394,6 +1411,8 @@ let drag = null;
 let mouse = { x: -1, y: -1, in: false };
 const FUT = 6;       // 右侧留白根数
 const ck = id => document.getElementById(id).checked;
+let labelMode = "clean";        // clean=只留红绿圆点；full=显示全部徽标/中文标签/评分角标
+let SIG_PTS = [];               // 当前可见信号点屏幕坐标，供 hover 命中
 // 动态副图栈：勾选即显示，从下往上堆叠（vol最底），价格区吃剩余空间
 function chartRect() {
   const W = cvs.clientWidth, H = cvs.clientHeight;
@@ -1659,6 +1678,7 @@ function draw() {
   ctx.clearRect(0, 0, r.W, r.H);
   ctx.fillStyle = "#0a0e17";
   ctx.fillRect(0, 0, r.W, r.H);
+  SIG_PTS = [];
   if (!K.length) return;
   const bw = Math.max(1, (r.W - r.padL - r.padR) / visibleCount() * 0.72);
   // 价格网格
@@ -1755,12 +1775,14 @@ function draw() {
       ctx.beginPath(); ctx.moveTo(x0, yOf(st.prevLo)); ctx.lineTo(x1, yOf(st.prevLo)); ctx.stroke();
       ctx.shadowBlur = 0; ctx.lineWidth = 1;
       ctx.setLineDash([]);
-      ctx.font = "bold 11px Microsoft YaHei"; ctx.textAlign = "left";
-      ctx.fillStyle = colHi; ctx.shadowColor = colHi; ctx.shadowBlur = 4;
-      ctx.fillText("前高", x0 + 3, yOf(st.prevHi) - 7);
-      ctx.fillStyle = colLo; ctx.shadowColor = colLo;
-      ctx.fillText("前低", x0 + 3, yOf(st.prevLo) + 11);
-      ctx.shadowBlur = 0;
+      if (labelMode === "full") {
+        ctx.font = "bold 11px Microsoft YaHei"; ctx.textAlign = "left";
+        ctx.fillStyle = colHi; ctx.shadowColor = colHi; ctx.shadowBlur = 4;
+        ctx.fillText("前高", x0 + 3, yOf(st.prevHi) - 7);
+        ctx.fillStyle = colLo; ctx.shadowColor = colLo;
+        ctx.fillText("前低", x0 + 3, yOf(st.prevLo) + 11);
+        ctx.shadowBlur = 0;
+      }
     }
     // 步骤标记 ① 破线
     drawStepBadge(st.step1, "1", colLine);
@@ -1805,8 +1827,10 @@ function draw() {
             ctx.fillText(a[1], x1 + 2, yOf(a[0]) + 3); ctx.globalAlpha = 1;
           });
         }
-        ctx.fillStyle = colBand; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
-        ctx.fillText(st.dir === "bot" ? "低吸" : "高抛", (x0 + x1) / 2, Math.min(yT, yB) - 6);
+        if (labelMode === "full") {
+          ctx.fillStyle = colBand; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
+          ctx.fillText(st.dir === "bot" ? "低吸" : "高抛", (x0 + x1) / 2, Math.min(yT, yB) - 6);
+        }
         const colSig = st.dir === "bot" ? "#ff3b3b" : "#00e08a";
         const x = xOf(st.end), y = st.dir === "bot" ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
         ctx.shadowColor = colSig; ctx.shadowBlur = 10; ctx.fillStyle = colSig;
@@ -1828,11 +1852,13 @@ function draw() {
         ctx.strokeRect(x0, Math.min(yT, yB), Math.max(2, x1 - x0), Math.max(2, Math.abs(yB - yT)));
         ctx.shadowBlur = 0; ctx.lineWidth = 1;
         // 箱体K线标记
-        ctx.fillStyle = col; ctx.font = "bold 10px Microsoft YaHei";
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.shadowColor = col; ctx.shadowBlur = 4;
-        ctx.fillText(st.flavor === "classic" ? "箱" : (st.dir === "top" ? "顶" : "底"), xOf(st.boxIdx), Math.min(yT, yB) - 10);
-        ctx.shadowBlur = 0; ctx.textBaseline = "alphabetic";
+        if (labelMode === "full") {
+          ctx.fillStyle = col; ctx.font = "bold 10px Microsoft YaHei";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.shadowColor = col; ctx.shadowBlur = 4;
+          ctx.fillText(st.flavor === "classic" ? "箱" : (st.dir === "top" ? "顶" : "底"), xOf(st.boxIdx), Math.min(yT, yB) - 10);
+          ctx.shadowBlur = 0; ctx.textBaseline = "alphabetic";
+        }
         // 突破信号点
         if (st.status === "signal") {
           const colSig = st.dir === "top" ? "#00e08a" : "#ff3b3b"; // 顶箱跌破=卖点(绿)，底箱升破=买点(红)
@@ -1892,10 +1918,12 @@ function draw() {
           ctx.lineTo(xE, yOf(lineVal(p1.i, p1.p, p2.i, p2.p, iEnd)));
           ctx.stroke();
           ctx.setLineDash([]); ctx.shadowBlur = 0; ctx.lineWidth = 1;
-          ctx.font = "bold 11px Microsoft YaHei"; ctx.textAlign = "left";
-          ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 4;
-          ctx.fillText(lab, xE + 2, yOf(lineVal(p1.i, p1.p, p2.i, p2.p, iEnd)) + 4);
-          ctx.shadowBlur = 0;
+          if (labelMode === "full") {
+            ctx.font = "bold 11px Microsoft YaHei"; ctx.textAlign = "left";
+            ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 4;
+            ctx.fillText(lab, xE + 2, yOf(lineVal(p1.i, p1.p, p2.i, p2.p, iEnd)) + 4);
+            ctx.shadowBlur = 0;
+          }
         }
       };
       chanLine(st.r1, st.r2, "#7ee3ff", "上轨");
@@ -1910,10 +1938,12 @@ function draw() {
         ctx.shadowBlur = 0;
         ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 1;
         // 左/右侧入场标记
-        ctx.fillStyle = colSig; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
-        ctx.shadowColor = colSig; ctx.shadowBlur = 4;
-        ctx.fillText(st.entry === "left" ? "左" : "右", x, y + (bull ? 16 : -10));
-        ctx.shadowBlur = 0;
+        if (labelMode === "full") {
+          ctx.fillStyle = colSig; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
+          ctx.shadowColor = colSig; ctx.shadowBlur = 4;
+          ctx.fillText(st.entry === "left" ? "左" : "右", x, y + (bull ? 16 : -10));
+          ctx.shadowBlur = 0;
+        }
       } else if (inv) {
         const x = xOf(st.end);
         const y = st.type === "bull" ? yOf(K[st.end].l) + 10 : yOf(K[st.end].h) - 10;
@@ -1982,11 +2012,11 @@ function draw() {
     const lab = s.kind === "voldiv" ? (s.type === "warn" ? "量背" : "量背") :
       s.kind === "vrdry" ? "地→放" : s.kind === "vrblast" ? "爆量" :
       s.kind === "trstart" ? "▲换启" : (s.label.includes("派发") ? "派" : "吸");
-    ctx.fillText(lab, x, y);
+    if (labelMode === "full") ctx.fillText(lab, x, y);
     ctx.shadowBlur = 0;
   }
   // ===== 策略信号量能评分角标 =====
-  if (ck("ckScore")) {
+  if (ck("ckScore") && labelMode === "full") {
     ctx.font = "bold 9px Consolas"; ctx.textAlign = "center";
     for (const st of activeSetups()) {
       if (st.status !== "signal") continue;
@@ -2000,6 +2030,15 @@ function draw() {
       ctx.fillText(sc.score + "/" + sc.total, x, y + 3);
       ctx.shadowBlur = 0;
     }
+  }
+  // 收集当前可见确认信号点，供 hover 命中详情
+  for (const st of activeSetups()) {
+    if (st.status !== "signal") continue;
+    const sx = xOf(st.end);
+    if (sx < r.padL - 14 || sx > r.W - r.padR + 14) continue;
+    const isBull = st.kind === "box" ? st.dir === "bot" : st.type === "bull";
+    const sy = isBull ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
+    SIG_PTS.push({ x: sx, y: sy, st });
   }
   // 十字光标
   if (mouse.in) {
@@ -2015,7 +2054,12 @@ function draw() {
       ctx.fillStyle = "#eaf1ff"; ctx.textAlign = "left";
       ctx.fillText(pv.toFixed(2), r.W - r.padR + 4, mouse.y);
     }
-    if (mi >= 0 && mi < K.length) showTip(mi, mouse.x, mouse.y);
+    let hoverSig = null;
+    for (const p of SIG_PTS) {
+      if (Math.abs(p.x - mouse.x) <= 15 && Math.abs(p.y - mouse.y) <= 15) { hoverSig = p.st; break; }
+    }
+    if (mi >= 0 && mi < K.length) showTip(mi, mouse.x, mouse.y, hoverSig);
+    else if (hoverSig) showTip(Math.max(0, Math.min(K.length - 1, hoverSig.end)), mouse.x, mouse.y, hoverSig);
     else tip.style.display = "none";
   } else tip.style.display = "none";
 }
@@ -2248,6 +2292,7 @@ function drawOBV(r, pane, a0, b0) {
 }
 function bwW() { const r = chartRect(); return Math.max(1.5, (r.W - r.padL - r.padR) / visibleCount() * 0.72); }
 function drawStepBadge(i, txt, col, dy) {
+  if (labelMode === "clean") return;
   if (i < 0 || i >= K.length) return;
   const x = xOf(i), y = Math.max(14, yOf(K[i].h) - 22 + (dy || 0));
   ctx.shadowColor = col; ctx.shadowBlur = 7;
@@ -2260,7 +2305,20 @@ function drawStepBadge(i, txt, col, dy) {
   ctx.fillText(txt, x, y + 0.5);
   ctx.textBaseline = "alphabetic";
 }
-function showTip(i, x, y) {
+function sigBrief(s) {
+  if (!s) return "";
+  const bull = s.kind === "box" ? s.dir === "bot" : s.type === "bull";
+  let kind = ({ "123": "123法则", "box": "箱体", "triple": "三推衰竭",
+    "chan": "通道回调", "bdiv": "盘整背驰" })[s.kind] || s.kind;
+  if (s.kind === "box") kind = s.flavor === "fib" ? "黄金分割" : (s.flavor === "classic" ? "经典箱体" : "MACD衰竭箱");
+  const col = bull ? "#ff5b5b" : "#27c993";
+  const d = K[s.end] ? K[s.end].d : "";
+  const sc = (s.status === "signal" && ck("ckScore")) ? volumeScore(s.end, bull) : null;
+  return "<div style='margin-top:6px;padding-top:6px;border-top:1px solid #2a3a5f'>" +
+    "<b style='color:" + col + "'>● " + (bull ? "买入" : "卖出") + " · " + kind + "</b>" +
+    " <span style='color:#8a97ad'>" + d + "</span>" + (sc ? " · 量" + sc.score + "/" + sc.total : "") + "</div>";
+}
+function showTip(i, x, y, sig) {
   const b = K[i], prev = K[Math.max(0, i - 1)];
   const pct = prev.c ? (b.c / prev.c - 1) * 100 : 0;
   let extra = "";
@@ -2288,7 +2346,7 @@ function showTip(i, x, y) {
     "开 " + b.o.toFixed(2) + "&nbsp; 高 " + b.h.toFixed(2) + "<br>" +
     "低 " + b.l.toFixed(2) + "&nbsp; 收 <span style='color:" + (pct >= 0 ? "#ff5b5b" : "#27c993") + "'>" +
     b.c.toFixed(2) + " (" + pct.toFixed(2) + "%)</span><br>" +
-    "量 " + (b.v >= 1e8 ? (b.v / 1e8).toFixed(2) + "亿" : b.v >= 1e4 ? (b.v / 1e4).toFixed(1) + "万" : b.v) + extra;
+    "量 " + (b.v >= 1e8 ? (b.v / 1e8).toFixed(2) + "亿" : b.v >= 1e4 ? (b.v / 1e4).toFixed(1) + "万" : b.v) + extra + sigBrief(sig);
   tip.style.display = "block";
   const tw = tip.offsetWidth;
   tip.style.left = Math.min(x + 14, wrap.clientWidth - tw - 6) + "px";
@@ -2722,6 +2780,20 @@ document.getElementById("markClose").addEventListener("click", () =>
 document.getElementById("helpBtn").addEventListener("click", () => {
   const u = "https://hantu-zh.github.io/vibe-dashboard/king/" + encodeURIComponent("回测平台_用法说明.html");
   window.open(u, "_blank");
+});
+// 🏷 标注档位：清爽（只留红绿圆点）/ 详细（全部徽标+中文标签+评分角标）
+document.getElementById("labelBtn").addEventListener("click", () => {
+  labelMode = labelMode === "clean" ? "full" : "clean";
+  const t = document.getElementById("labelBtnTxt");
+  t.textContent = labelMode === "clean" ? "清爽" : "详细";
+  t.className = labelMode === "clean" ? "chip-clean" : "";
+  document.getElementById("labelBtn").title = labelMode === "clean"
+    ? "当前清爽：只显红绿圆点，悬停看详情。点击切到详细" : "当前详细：显示全部标注。点击切回清爽";
+  draw();
+});
+// 点工具菜单里的按钮后自动收起下拉，避免遮挡面板
+document.getElementById("toolBox").addEventListener("click", e => {
+  if (e.target.tagName === "BUTTON") document.getElementById("toolBox").open = false;
 });
 
 
