@@ -1,0 +1,64 @@
+name: V2每日跟踪看板
+
+# 每个交易日收盘后自动生成 V2 管线看板（首板→回踩→突破状态机），写入 king/daily.html。
+# 北京时间 15:35（UTC 07:35）：收盘数据已固化，且与模拟盘 paper_eod（15:05）错峰，
+# 避免两个任务同时打新浪接口。
+# 引擎内置防重：指数末交易日未变（节假日/重复触发）则跳过全市场拉取；
+# 盘中触发时自动剔除当日未收盘半根K线。force 参数可强制重跑。
+on:
+  schedule:
+    - cron: '35 7 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '忽略防重守卫强制重跑'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-v2
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 生成看板并推送
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 生成 V2 管线看板（全市场现拉新浪日K，约12-15分钟）
+        env:
+          FORCE: ${{ inputs.force && '1' || '' }}
+        run: python lab/daily_engine.py
+
+      - name: 提交并推送（fetch + reset --mixed，避免覆盖并发改动）
+        run: |
+          git config user.email "bot@workbuddy.local"
+          git config user.name "workbuddy-bot"
+          ok=0
+          for i in 1 2 3 4 5; do
+            git fetch origin main || { sleep $((RANDOM % 6 + 3)); continue; }
+            git reset --mixed FETCH_HEAD
+            git add king/daily.html lab/daily_state.json
+            if git diff --cached --quiet; then
+              echo "daily.html 无变化，跳过提交"
+              exit 0
+            fi
+            git commit -m "data: V2每日跟踪看板 ($(date +%F))"
+            if git push; then echo "推送成功 (第 $i 次)"; ok=1; break; fi
+            sleep $((RANDOM % 6 + 3))
+          done
+          if [ $ok -ne 1 ]; then echo "::error::V2看板推送失败（重试 5 次）"; exit 1; fi
