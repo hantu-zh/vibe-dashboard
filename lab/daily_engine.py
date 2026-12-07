@@ -268,13 +268,17 @@ def render(last_date, pipe, sent, idxs, n_universe):
                 note = "买点=次日开盘 · 硬止损线 %s" % _esc(x["t_low"])
             elif "pull_date" in x:
                 note = "回踩日 %s" % _esc(x.get("pull_date", "—"))
+            sym = x["code"]
+            pure = sym[2:] if sym[:2].lower() in ("sh", "sz", "bj") else sym
             rows.append(
-                "<tr><td><b>%s</b></td><td>%s</td><td>%.0f亿</td>"
+                "<tr data-kline-code='%s' data-kline-sym='%s' data-kline-name='%s'>"
+                "<td><b class='stock-name'>%s</b></td><td class='stock-code'>%s</td><td>%.0f亿</td>"
                 "<td>%s</td><td style='color:%s'>%+.2f%%</td>"
                 "<td>%.2f</td><td>%s%%</td>"
                 "<td>%.2f / %.2f</td><td style='color:%s'>%+.2f%%</td>"
                 "<td>%.2f</td><td class='muted'>%s</td></tr>" % (
-                    _esc(x["name"]), _esc(x["code"]), x["nmc"] or 0,
+                    _esc(pure), _esc(sym), _esc(x["name"]),
+                    _esc(x["name"]), _esc(sym), x["nmc"] or 0,
                     _esc(x["t_date"]),
                     "#f85149" if x["t_chg"] > 0 else ("#3fb950" if x["t_chg"] < 0 else "#8b949e"),
                     x["t_chg"],
@@ -322,6 +326,8 @@ th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border)}
 th{color:var(--muted);font-weight:600;background:#0d1117;white-space:nowrap}
 tr:nth-child(even){background:#10161f}
 .red{color:var(--red)} .green{color:var(--green)} .muted{color:var(--muted);font-size:12px}
+tr[data-kline-code] td{cursor:pointer}
+tr[data-kline-code]:hover{background:#1b2431}
 .note{background:#161b22;border:1px dashed var(--gold);border-radius:10px;padding:14px 16px;font-size:13px;color:#c9a86b;margin:14px 0}
 .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:26px}
 </style></head><body><div class="wrap">
@@ -353,6 +359,17 @@ V2 为收盘确认口径：<b>突破日收盘才确认，次日开盘买入</b>�
 失效=收盘跌破首板最低（硬止损线）或窗口超时（回踩T+3内未现、回踩后5日内未突破）。「已突破·信号已过」为历史突破记录（已进入模拟盘持仓/平仓流程），不再跟踪。</div>
 
 <div class="foot">云端引擎 lab/daily_engine.py（GitHub Actions 托管）：交易日 15:35 自动生成并同步本页 ｜ 数据来自新浪公开接口 ｜ 仅供研究，不构成投资建议</div>
+
+<script>
+/* K线弹窗：本页管线表所有股票行可点击，A 版全量副图标签（与 king 全站一致） */
+window.KLINE_CONFIG = {
+  rowSelectors: ['table tr[data-kline-code]'],
+  triggerSelectors: ['table tr[data-kline-code] td'],
+  defaultOpts: { tables: 'all' },
+  forceRealtimeDay: true
+};
+</script>
+<script src="../kline_popup.js?v=20261207a" defer></script>
 
 </div></body></html>""" % {
         "nav_css": NAV_CSS, "nav": NAV,
