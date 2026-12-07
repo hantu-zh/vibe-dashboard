@@ -377,6 +377,15 @@
             <span class="dot" style="background:#00e08a"></span>跌破下沿（卖出信号）</label>
         </div>
       </div>
+      <div class="grp closed" id="gfib">
+        <div class="grpHead"><input type="checkbox" class="gck" checked><span>黄金分割（自动 · N日高低）</span><button type="button" class="fbtn on" data-sid="s7fib" title="点击开/关【本策略】未来方向线">未来?</button><span class="arrow">▼</span></div>
+        <div class="grpBody">
+          <label class="optRow"><input type="checkbox" id="ckFibUp" checked>
+            <span class="dot" style="background:#ff3b3b"></span>低吸区回升 · 站上0.191（买入信号）</label>
+          <label class="optRow"><input type="checkbox" id="ckFibDn" checked>
+            <span class="dot" style="background:#00e08a"></span>风险区回落 · 跌破0.809（卖出信号）</label>
+        </div>
+      </div>
       <div class="grp closed" id="gaux">
         <div class="grpHead"><input type="checkbox" class="gck" checked><span>量能信号（独立提示）</span><span class="arrow">▼</span></div>
         <div class="grpBody">
@@ -423,7 +432,7 @@
     <div class="ph"><b>🔬 专业回测工作台 · DEMO</b><button class="btn" id="proClose">关闭</button></div>
     <div class="pnote">四层架构压缩演示：① 数据地基（前复权+PIT+流动性） ② 形态过滤（幅度缓冲/量能/时间确认→强中弱）
       ③ 真实摩擦（次日开盘+动态滑点+A股税费+ATR止损/移动止损+一字板拒单） ④ 归因风控（MAR/回撤持续期/环境拆分/平顶检测/WFE前进分析/蒙卡/筹码结构）。
-      <b>DEMO 口径已简化，仅用于验证设计方向，不构成投资建议。</b>回测范围选「仅经典箱体」即可单独跑不带123法则的纯箱体策略；改箱体周期 N 后点运行即时重算。</div>
+      <b>DEMO 口径已简化，仅用于验证设计方向，不构成投资建议。</b>回测范围选「仅经典箱体」或「仅黄金分割」可单独跑纯策略；改对应周期 N 后点运行即时重算。</div>
     <div id="proWrap">
       <div id="proCfgBox">
         <div class="ct">参数（可改后重跑）</div>
@@ -437,8 +446,10 @@
         <label>滑点档位</label><select id="proSlip"><option value="auto">按流动性自动</option><option value="low">大盘 0.05%</option><option value="mid">中盘 0.10%</option><option value="high">小盘 0.20%</option></select>
         <label>流动性下限（亿元成交额）</label><input id="proMinAmt" type="number" value="0.5" min="0" max="100" step="0.1">
         <label>经典箱体周期 N（根）</label><input id="proBoxN" type="number" value="20" min="5" max="120" step="1">
+        <label>黄金分割周期 N（根）</label><input id="proFibN" type="number" value="120" min="30" max="250" step="5">
         <label>回测范围</label><select id="proScope">
           <option value="classic">仅经典箱体（纯箱体·单策略）</option>
+          <option value="fib">仅黄金分割（0.191/0.809·单策略）</option>
           <option value="all">全部策略叠加</option>
           <option value="cur">仅左侧当前策略</option></select>
         <button class="btn" id="proRun">▶ 运行专业回测</button>
@@ -815,6 +826,44 @@ function detectClassicBox(k, period) {
     last = i;
     out.push({ kind: "box", flavor: "classic", period: N, dir, boxIdx: i - N,
       top: hi, bot: lo, end: i, status: "signal", sigPrice: c });
+  }
+  return { setups: out };
+}
+/* ================= 策略七：自动黄金分割（通达信 GSPT 移植 · PIT） ================= */
+// 原指标：GSPT_N=120，取区间最高/最低，画 0.191/0.382/0.5/0.618/0.809 分割位；
+// 原版用 CONST+ISLASTBAR 把"最新区间"回填到历史K线，是未来函数，回测必须改造。
+// 策略化口径（只用信号根之前的 K 线，收盘确认，下一根开盘成交）：
+//   买：前一根收盘落在【低吸区】(<=0.191位) → 当根收盘重新站上 0.191 位（支撑收复）
+//   卖：前一根收盘落在【风险区】(>=0.809位) → 当根收盘跌破 0.809 位（压力失守）
+// 区间高低 = 信号根之前 N 根的 HHV/LLV（不含信号根）；同向信号冷却 N/4 根防重复。
+// top/bot 用"被穿越的分割位 ↔ 区间极值"表示低吸带/风险带，复用箱体引擎的缓冲、分级与撮合。
+function detectGoldenFib(k, period) {
+  const N = Math.max(30, Math.min(250, period || 120));
+  const out = [];
+  let last = -999;
+  const cool = Math.max(10, Math.floor(N / 4));
+  for (let i = N; i < k.length; i++) {
+    if (i - last < cool) continue;
+    let hi = -Infinity, lo = Infinity;
+    for (let j = i - N; j < i; j++) {           // PIT：严格不含信号根
+      if (k[j].h > hi) hi = k[j].h;
+      if (k[j].l < lo) lo = k[j].l;
+    }
+    const KJ = hi - lo;
+    if (!(KJ > 0) || !(lo > 0)) continue;
+    const lv = { low: lo, high: hi,
+      s191: lo + KJ * 0.191, s382: lo + KJ * 0.382, s500: lo + KJ * 0.5,
+      s618: lo + KJ * 0.618, s809: lo + KJ * 0.809 };
+    const prev = k[i - 1].c, c = k[i].c;
+    let dir = null, cross = null;
+    if (prev <= lv.s191 && c > lv.s191) { dir = "bot"; cross = lv.s191; }
+    else if (prev >= lv.s809 && c < lv.s809) { dir = "top"; cross = lv.s809; }
+    if (!dir) continue;
+    last = i;
+    out.push({ kind: "box", flavor: "fib", period: N, dir, boxIdx: i - N,
+      top: dir === "bot" ? cross : hi,          // 买=低吸带(低~0.191)；卖=风险带(0.809~高)
+      bot: dir === "bot" ? lo : cross,
+      cross, lv, end: i, status: "signal", sigPrice: c });
   }
   return { setups: out };
 }
@@ -1312,7 +1361,10 @@ const STRATS = [
     filter: st => document.getElementById(st.type === "bull" ? "ckBdivBull" : "ckBdivBear").checked },
   { id: "s6cbox", name: "经典箱体突破", tag: "N日高低点 · PIT · 参数可调",
     run: k => detectClassicBox(k, +(document.getElementById("proBoxN") || {}).value || 20),
-    filter: st => document.getElementById(st.dir === "bot" ? "ckClsUp" : "ckClsDn").checked }
+    filter: st => document.getElementById(st.dir === "bot" ? "ckClsUp" : "ckClsDn").checked },
+  { id: "s7fib", name: "黄金分割", tag: "自动黄金分割 · 0.191/0.809 · PIT",
+    run: k => detectGoldenFib(k, +(document.getElementById("proFibN") || {}).value || 120),
+    filter: st => document.getElementById(st.dir === "bot" ? "ckFibUp" : "ckFibDn").checked }
 ];
 // 形态起点索引（用于定位与排序）
 function anchorOf(st) {
@@ -1733,6 +1785,33 @@ function draw() {
       ctx.beginPath(); ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4);
       ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke();
     }
+    } else if (st.kind === "box" && st.flavor === "fib") {
+      // ===== 黄金分割：低吸带/风险带 + 分割位参考线 + 信号点 =====
+      const colBand = st.dir === "bot" ? "#ff6e6e" : "#57d6a0";
+      const x0 = Math.max(xOf(st.boxIdx), r.padL), x1 = Math.min(xOf(st.end) + bw * 4, r.W - r.padR);
+      if (x1 > x0) {
+        const yT = yOf(st.top), yB = yOf(st.bot);
+        ctx.fillStyle = st.dir === "bot" ? "rgba(255,110,110,.10)" : "rgba(87,214,160,.10)";
+        ctx.fillRect(x0, Math.min(yT, yB), x1 - x0, Math.max(2, Math.abs(yB - yT)));
+        if (isSel && st.lv) {                  // 仅选中信号画全套分割位，避免多信号堆叠
+          ctx.font = "9px Consolas"; ctx.textAlign = "left";
+          [[st.lv.s191, "0.191", "#ffd75f"], [st.lv.s382, "0.382", "#ff9a72"],
+           [st.lv.s500, "0.500", "#c8d2e6"], [st.lv.s618, "0.618", "#8fe0c0"],
+           [st.lv.s809, "0.809", "#7ee3ff"]].forEach(a => {
+            ctx.strokeStyle = a[2]; ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.moveTo(x0, yOf(a[0])); ctx.lineTo(x1, yOf(a[0])); ctx.stroke();
+            ctx.setLineDash([]); ctx.fillStyle = a[2]; ctx.globalAlpha = 0.9;
+            ctx.fillText(a[1], x1 + 2, yOf(a[0]) + 3); ctx.globalAlpha = 1;
+          });
+        }
+        ctx.fillStyle = colBand; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
+        ctx.fillText(st.dir === "bot" ? "低吸" : "高抛", (x0 + x1) / 2, Math.min(yT, yB) - 6);
+        const colSig = st.dir === "bot" ? "#ff3b3b" : "#00e08a";
+        const x = xOf(st.end), y = st.dir === "bot" ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
+        ctx.shadowColor = colSig; ctx.shadowBlur = 10; ctx.fillStyle = colSig;
+        ctx.beginPath(); ctx.arc(x, y, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 1.6; ctx.stroke(); ctx.lineWidth = 1;
+      }
     } else if (st.kind === "box") {
       // ===== MACD衰竭箱体：箱体K线矩形框 + 突破信号 =====
       const col = st.dir === "top" ? "#ff9552" : "#2fd69a";
@@ -2346,7 +2425,7 @@ function renderStratList() {
       curStrat = el.dataset.id;
       selSetup = null;
       // 自动展开当前策略的开关分组
-      const gmap = { s123: "g123", s2box: "gbox", s3tri: "gtri", s4chan: "gchan", s5bdiv: "gbdiv", s6cbox: "gcls" };
+      const gmap = { s123: "g123", s2box: "gbox", s3tri: "gtri", s4chan: "gchan", s5bdiv: "gbdiv", s6cbox: "gcls", s7fib: "gfib" };
       const g = document.getElementById(gmap[curStrat]);
       if (g) g.classList.remove("closed");
       renderStratList(); renderSigList(); renderDetail(); draw();
@@ -2375,6 +2454,11 @@ function renderSigList() {
         return "<span class='tag-inv'>" + (s.kind === "box" ? (s.dir === "top" ? "顶箱" : "底箱") : KINDNAME[s.kind]) + " · 监控中</span>";
       const why = s.invWhy || (s.type === "bull" ? "跌破前低" : "升破前高");
       return "<span class='tag-inv'>" + KINDNAME[s.kind] + " · 失效（" + why + "）</span>";
+    }
+    if (s.kind === "box" && s.flavor === "fib") {
+      return s.dir === "bot"
+        ? "<span style='color:#ff3b3b'>黄金分割·低吸买</span>"
+        : "<span style='color:#00e08a'>黄金分割·高抛卖</span>";
     }
     if (s.kind === "box") {
       if (s.flavor === "classic") {
@@ -2448,6 +2532,20 @@ function renderDetail() {
     return;
   }
   const s = selSetup;
+  if (s.kind === "box" && s.flavor === "fib") {
+    const lv = s.lv, f = x => x.toFixed(2);
+    box.innerHTML = "<div class='h'>信号详情（二级）</div>" +
+      "策略：<b>黄金分割（自动 · " + (s.period || 120) + "日高低 · PIT）</b><br>" +
+      "区间：<b>" + K[s.boxIdx].d + " → " + K[s.end - 1].d + "</b>　高 <b style='color:#3fc6ff'>" + f(lv.high) +
+      "</b>　低 <b style='color:#ff6ae2'>" + f(lv.low) + "</b><br>" +
+      "分割位：0.191 <b>" + f(lv.s191) + "</b> · 0.382 <b>" + f(lv.s382) + "</b> · 0.5 <b>" + f(lv.s500) +
+      "</b> · 0.618 <b>" + f(lv.s618) + "</b> · 0.809 <b>" + f(lv.s809) + "</b><br>" +
+      "方向：<b style='color:" + (s.dir === "bot" ? "#ff3b3b" : "#00e08a") + "'>" +
+      (s.dir === "bot" ? "低吸区回升 · 站上0.191 → 买" : "风险区回落 · 跌破0.809 → 卖") + "</b><br>" +
+      "状态：<span style='color:" + (s.dir === "bot" ? "#ff3b3b" : "#00e08a") + "'>✔ 收盘确认触发</span>" +
+      "<br>信号日：<b>" + K[s.end].d + "</b>　价 <b style='color:#ffd75f'>" + s.sigPrice.toFixed(2) + "</b>" + scoreBlock(s);
+    return;
+  }
   if (s.kind === "box") {
     const top = s.dir === "top";
     const stTxt = s.status === "signal"
@@ -2576,7 +2674,8 @@ function btTrade(s, K) {
 }
 function btLabel(s) {
   const m = { "123": "123法则", box: "MACD箱体", triple: "三推衰竭", chan: "通道回调", bdiv: "背驰回调" };
-  return (m[s.kind] || s.kind) + (btDir(s) > 0 ? "·买" : "·卖");
+  const nm = s.flavor === "classic" ? "经典箱体" : s.flavor === "fib" ? "黄金分割" : (m[s.kind] || s.kind);
+  return nm + (btDir(s) > 0 ? "·买" : "·卖");
 }
 function renderBTStats() {
   const box = document.getElementById("statBody");
@@ -2797,6 +2896,7 @@ function proTrades(k, results, cfg) {
   const atr = proATR(k, 14), out = [];
   for (const def of STRATS) {
     if (cfg.scope === "classic" && def.id !== "s6cbox") continue;
+    if (cfg.scope === "fib" && def.id !== "s7fib") continue;
     if (cfg.scope === "cur" && def.id !== curStrat) continue;
     for (const s of ((results[def.id] && results[def.id].setups) || [])) {
       if (s.status !== "signal") continue;
@@ -2843,7 +2943,7 @@ function proTrades(k, results, cfg) {
       const fee = proFee(entry*shares, false) + proFee(exit*shares, true);
       const slipCost = (rawEntry*slip + exitRaw*slip) * shares;
       const pnl = (exit - entry) * shares * g.dir - fee;
-      const nm = s.flavor === "classic" ? "经典箱体" : ({ "123":"123法则", box:"箱体", triple:"三推", chan:"通道", bdiv:"背驰" }[s.kind] || s.kind);
+      const nm = s.flavor === "classic" ? "经典箱体" : s.flavor === "fib" ? "黄金分割" : ({ "123":"123法则", box:"箱体", triple:"三推", chan:"通道", bdiv:"背驰" }[s.kind] || s.kind);
       out.push({ name: nm + (g.dir > 0 ? "·买" : "·卖"), d: k[i].d, end: i, grade: g.grade,
         dir: g.dir, eIdx, hitIdx, entry, exit, shares, fee, slipCost, pnl, ret: pnl / cfg.equity * 100,
         regime: proRegime(k, i), amount, why: reason, blackSwan: bs,
@@ -2925,6 +3025,8 @@ function proExportCSV() {
   const cfg = proCfg();
   const cboxDef2 = STRATS.find(s => s.id === "s6cbox");
   if (cboxDef2) RESULTS.s6cbox = cboxDef2.run(K);
+  const fibDef2 = STRATS.find(s => s.id === "s7fib");
+  if (fibDef2) RESULTS.s7fib = fibDef2.run(K);
   const tr = proTrades(K, RESULTS, cfg);
   if (!tr.length) { alert("当前参数下无可导出的信号"); return; }
   const head = ["信号日期","信号类型","过滤等级","方向","缓冲%","量能倍数","量交叉/MACD","入场价","出场价","股数","盈亏元","收益率%","手续费","滑点成本","市场环境","出场原因","跳空警示","撮合状态"];
@@ -3012,6 +3114,8 @@ function proRender() {
   const cfg = proCfg();
   const cboxDef = STRATS.find(s => s.id === "s6cbox");
   if (cboxDef) RESULTS.s6cbox = cboxDef.run(K);   // 箱体周期改后即时重算
+  const fibDef = STRATS.find(s => s.id === "s7fib");
+  if (fibDef) RESULTS.s7fib = fibDef.run(K);      // 黄金分割周期改后即时重算
   const allTr = proTrades(K, RESULTS, cfg);
   const tr = allTr.filter(t => !t.blocked);          // 严格口径：一字板拒单剔除
   const rejectedN = allTr.length - tr.length;
