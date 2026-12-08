@@ -2063,7 +2063,10 @@ let GS_CACHE = null, GS_KEY = "";
 function ensureGS() {
   const nEl = document.getElementById("proFibN");
   const N = Math.max(30, Math.min(250, +(nEl && nEl.value) || 120));
-  const key = K.length + "|" + N + "|" + K[K.length - 1].d;
+  // key 必须含股票代码与首根价格指纹：否则列表里多只票同为300根/同日结束时会命中旧缓存，
+  // 用旧股票价位画新股票K线 → 信号柱竖线被拉满全图（刷屏）
+  const code = (document.getElementById("codeInput") || {}).value || "";
+  const key = code + "|" + K.length + "|" + N + "|" + K[0].d + "|" + K[K.length - 1].d + "|" + K[0].c;
   if (GS_CACHE && GS_KEY === key) return GS_CACHE;
   const C = K.map(b => b.c);
   const end = K.length - 1, start = Math.max(0, end - N);
@@ -4706,6 +4709,8 @@ async function doLoad() {
     }
     if (!data) throw new Error("各数据源均失败(" + errs.join("；") + ")");
     K = data.bars;
+    // 换股票/周期必须清空 GSPT 展示层缓存（key 含代码，但主动清更稳，防同码换周期残留）
+    GS_CACHE = null; GS_KEY = "";
     document.getElementById("stockName").textContent = data.name;
     const n = +document.getElementById("nSel").value;
     MACD_DATA = calcMACD(K);
