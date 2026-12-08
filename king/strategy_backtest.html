@@ -535,7 +535,7 @@
     --cx525: #4ade80;
     --cx526: #4aa8ff;
     --cx527: #21b573;
-    --cx528: #c084fc;
+    --cx528: #ff69b4;
     --cx529: #ff9f43;
     --cx530: #ff4d4d;
     --cx531: #35c2ff;
@@ -1074,7 +1074,7 @@
     --cx525: #0f8f63;
     --cx526: #1d4ed8;
     --cx527: #0f8f63;
-    --cx528: #7c3aed;
+    --cx528: #db2777;
     --cx529: #c2410c;
     --cx530: #dc2626;
     --cx531: #0f8f63;
@@ -2077,7 +2077,7 @@ function ensureGS() {
   const longEs = [30, 35, 40, 45, 50, 60].map(emaOf);
   const longLine = longEs[0].map((_, i) => longEs.reduce((s, a) => s + a[i], 0) / longEs.length);
   const zig = zigArr(C, 0.15);
-  // 龙凤呈祥：龙线 / 凤线 + 紫(多)/蓝(空)粗K线信号
+  // 龙凤呈祥：龙线 / 凤线 + 粉(多)/蓝(空)粗K线信号
   const prevMid = C.map((_, i) => i > 0 ? (K[i - 1].o + K[i - 1].c) / 2 : (K[i].o + K[i].c) / 2);
   const g3 = C.map((_, i) => Math.max(K[i].h, prevMid[i]));
   const g4 = C.map((_, i) => Math.min(K[i].l, prevMid[i]));
@@ -3022,7 +3022,7 @@ function drawGSPTMain(r, a0, b0, bw) {
   cross(M.vlI, yOf(M.vl), "var(--cx516)");
   ctx.textAlign = "left";
 }
-/* 龙凤呈祥粗K线：紫实心 / 蓝空心，叠在普通K线之上（对应公式末尾 STICKLINE） */
+/* 龙凤呈祥粗K线：粉实心 / 蓝空心，叠在普通K线之上（对应公式末尾 STICKLINE） */
 function drawGSPTTF(r, a0, b0, bw) {
   const M = ensureGS().main;
   const w = Math.max(3, Math.min(9, bw * 1.15));
@@ -3140,7 +3140,7 @@ function draw() {
       ctx.textAlign = "left";
     }
   }
-  if (gsView && GS) drawGSPTTF(r, a0, b0, bw);   // 龙凤呈祥紫/蓝粗K线（叠在普通K线之上）
+  if (gsView && GS) drawGSPTTF(r, a0, b0, bw);   // 龙凤呈祥粉/蓝粗K线（叠在普通K线之上）
   drawVolX(r, a0, b0, vmax);   // 成交量交叉/带宽/背离标记
   if (!gsView) drawGubi(r, a0, b0);   // 通达信视图不叠加顾比均线（原公式无此线）
   // ===== 策略叠加 =====
