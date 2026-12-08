@@ -1439,6 +1439,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <button type="button" class="wcat" data-cat="ab">A/B信号</button>
         <button type="button" class="wcat" data-cat="daily">V2管线</button>
         <button type="button" class="wcat" data-cat="aclass">A类</button>
+        <button type="button" class="wcat" data-cat="surge">逆推选股</button>
       </div>
       <input id="wlFilter" type="text" placeholder="筛选：代码 / 名称">
       <div id="wlList"><div class="wlEmpty">加载中…</div></div>
@@ -4804,7 +4805,26 @@ async function wlLoadCat(cat) {
       if (!/^\d{6}$/.test(code)) return;
       rows.push({ code, name: (s && s.name) || "", tag: "A类" });
     });
-} else if (cat === "daily") {
+} else if (cat === "surge") {
+    /* 逆推选股：pick_result.json 最新交易日，启动型优先、埋伏型随后；点击仍走 doLoad 载主图 */
+    const d = await (await fetch("pick_result.json?t=" + Date.now(), { cache: "no-store" })).json();
+    const day = (d.days || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    if (day) {
+      const seen = new Set();
+      (day.launch || []).forEach(r => {
+        const code = String(r.code || "").replace(/^[a-z]+/i, "");
+        if (!/^\d{6}$/.test(code) || seen.has(code)) return;
+        seen.add(code);
+        rows.push({ code, name: r.name || "", tag: "启动" });
+      });
+      (day.ambush || []).forEach(r => {
+        const code = String(r.code || "").replace(/^[a-z]+/i, "");
+        if (!/^\d{6}$/.test(code) || seen.has(code)) return;
+        seen.add(code);
+        rows.push({ code, name: r.name || "", tag: r.zone || "埋伏" });
+      });
+    }
+  } else if (cat === "daily") {
     /* 每日跟踪 V2 管线：直接复用云端生成的 daily.html 行标记（代码/名称/阶段） */
     const html = await (await fetch("daily.html?t=" + Date.now(), { cache: "no-store" })).text();
     const doc = new DOMParser().parseFromString(html, "text/html");

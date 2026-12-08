@@ -1,0 +1,92 @@
+name: surge_pick_daily
+
+# 逆推选股每日重算：king/pick_result.json（days 结构，保留最近 5 个交易日）
+# 供 king/surge_pick.html 与 king/strategy_backtest.html「逆推选股」分类共用。
+# 收盘后抓腾讯 newfqkline（老 fqkline 已被 WAF 拦），按暴涨股规律逆推扫描。
+
+on:
+  schedule:
+    # 北京时间 16:30（UTC 08:30）——收盘后日线稳定；19:50（UTC 11:50）兜底防抖动
+    - cron: '30 8 * * 1-5'
+    - cron: '50 11 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: surge-pick-daily
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 备份旧数据用于防重比对
+        run: cp king/pick_result.json /tmp/pick_old.json 2>/dev/null || echo '{}' > /tmp/pick_old.json
+
+      - name: 重算逆推选股
+        run: python surge_pick_daily.py
+
+      - name: 交易日未变则跳过提交
+        id: gate
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+          new = json.loads(pathlib.Path('king/pick_result.json').read_text(encoding='utf-8'))
+          nd = (new.get('days') or [{}])[-1].get('date')
+          try:
+              old = json.loads(pathlib.Path('/tmp/pick_old.json').read_text(encoding='utf-8'))
+              od = (old.get('days') or [{}])[-1].get('date')
+          except Exception:
+              od = None
+          changed = nd != od
+          print('data_date old=%s new=%s changed=%s' % (od, nd, changed))
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as f:
+              f.write('changed=%s\n' % ('true' if changed else 'false'))
+          PY
+
+      - name: 还原无变化文件
+        if: steps.gate.outputs.changed != 'true'
+        run: git checkout -- king/pick_result.json || true
+
+      - name: 提交并推送（fetch+reset+重试，规避并发）
+        if: steps.gate.outputs.changed == 'true'
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ok=0
+          for i in 1 2 3 4 5; do
+            git fetch origin main || { sleep $((RANDOM % 6 + 3)); continue; }
+            git reset --mixed FETCH_HEAD
+            git add king/pick_result.json
+            if git diff --cached --quiet; then echo "无变化，跳过"; ok=1; break; fi
+            git commit -m "data: 逆推选股每日刷新 ($(date -u +%F))"
+            if git push origin HEAD:main; then echo "pushed"; ok=1; break; fi
+            echo "push 冲突，第 $i 次重试"
+            sleep $((RANDOM % 6 + 3))
+          done
+          [ "$ok" = "1" ] || { echo "::error::push 失败（重试5次）"; exit 1; }
+
+      - name: 摘要
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          d = json.loads(pathlib.Path('king/pick_result.json').read_text(encoding='utf-8'))
+          t = d['days'][-1]
+          print('数据日 %s ｜ 扫描 %d ｜ 启动型 %d ｜ 埋伏型 %d ｜ 保留 %d 天'
+                % (t['date'], t['total'], len(t['launch']), len(t['ambush']), len(d['days'])))
+          print('启动型: %s' % ' '.join(r['code'] + ':' + r['name'] for r in t['launch'][:10]))
+          PY

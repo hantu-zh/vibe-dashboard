@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>逆推选股 · 每日扫描</title>
+<style>
+:root{--bg:#0b1020;--card:#141b2e;--card2:#1b2740;--line:#2b3a5c;--txt:#e6edf7;--sub:#93a4c0;
+--up:#ff4d4f;--down:#22c55e;--pink:#ff69b4;--blue:#4aa8ff;--gold:#ffd75f;--cyan:#22d3ee}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--txt);font-family:"Microsoft YaHei",Consolas,sans-serif;font-size:14px;line-height:1.6;padding:24px}
+.wrap{max-width:1400px;margin:0 auto}
+h1{font-size:24px;margin-bottom:6px;background:linear-gradient(90deg,var(--pink),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--sub);font-size:13px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:18px}
+h2{font-size:17px;margin-bottom:8px;padding-left:10px;border-left:3px solid var(--pink)}
+.hint{color:var(--sub);font-size:12px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:18px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.stat .v{font-size:26px;font-weight:700;color:var(--pink)}
+.stat .l{font-size:12px;color:var(--sub);margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:7px 9px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--sub);font-weight:600;position:sticky;top:0;background:var(--card);z-index:2}
+tbody tr:hover{background:var(--card2)}
+.up{color:var(--up);font-weight:700}.yes{color:var(--pink);font-weight:700}.no{color:var(--sub)}
+.klink{color:var(--cyan);cursor:pointer;border-bottom:1px dashed var(--cyan)}
+.klink:hover{color:#fff;background:rgba(34,211,238,.15)}
+.tag{display:inline-block;padding:1px 7px;border-radius:4px;font-size:11px}
+.tag.r{background:rgba(255,77,79,.15);color:var(--up)}.tag.p{background:rgba(255,105,180,.15);color:var(--pink)}
+.tag.b{background:rgba(74,168,255,.15);color:var(--blue)}.tag.g{background:rgba(34,197,94,.15);color:var(--down)}
+.rule{background:var(--card2);border-left:3px solid var(--gold);padding:11px 15px;margin:9px 0;border-radius:0 8px 8px 0;font-size:13px}
+.rule b{color:var(--gold)}
+.note{color:var(--sub);font-size:12px;margin-top:10px;padding:10px 14px;background:rgba(255,215,95,.06);border:1px dashed var(--gold);border-radius:8px}
+.scroll{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tab{padding:6px 16px;border-radius:6px;background:var(--card2);border:1px solid var(--line);cursor:pointer;color:var(--sub)}
+.tab.on{background:var(--pink);color:#111;border-color:var(--pink);font-weight:700}
+.dateTab{background:var(--card2);border:1px solid var(--line)}
+.dateTab.on{background:var(--cyan);color:#06202a;border-color:var(--cyan);font-weight:700}
+.empty{color:var(--sub);padding:14px;text-align:center}
+a{color:var(--cyan);text-decoration:none}
+</style>
+<!-- A版弹窗：全量副图 tables:'all'；行点击弹 K 线，弹窗内可 ☆ 收藏 A 类 -->
+<script>window.KLINE_CONFIG={triggerSelectors:['td.klink'],rowSelectors:['tr[data-kline-code]'],defaultOpts:{tables:'all'}};</script>
+<script src="../kline_popup.js?v=20261207a" defer></script>
+</head>
+<body>
+<div class="wrap">
+<h1>逆推选股 · 每日扫描</h1>
+<div class="sub" id="subInfo">加载中… ｜ 数据来源：近半年 27 只暴涨股（10 日涨幅&gt;50%）规律逆推 ｜ <a href="strategy_backtest.html">回测平台</a></div>
+
+<div class="card">
+<h2>逆推逻辑</h2>
+<div class="rule"><b>启动型（激进）</b>：位置 &lt;0.5 + 近 3 日 GSPT18 粉柱 + 短期顾比均线站上长期 + 10 日涨幅 &lt;25%。"已启动但未透支"。</div>
+<div class="rule"><b>埋伏型（稳健）</b>：位置 &lt;0.382（低吸/关注区）+ MA5/25/30 收敛 &lt;8% + 10 日涨幅 &lt;20% + 未出现"粉柱+3日暴涨15%"。"低位横盘蓄势"。</div>
+<div class="note">⚠️ 粉柱是同步指标（暴涨达标日 100% 出现、启动日仅 24%），追粉柱必须叠加低位条件。点击表格<span style="color:var(--cyan)">代码</span>弹 A 版完整 K 线（含全部副图），弹窗内点 ☆ 可收藏进 A 类清单（回测平台「A类」tab 同源共享）。</div>
+</div>
+
+<div class="card">
+<h2>扫描日期（保留最近 5 个交易日）</h2>
+<div class="tabs" id="dateTabs"></div>
+<div class="stats" id="stats"></div>
+</div>
+
+<div class="card">
+<div class="tabs" id="launchTabs">
+<div class="tab on" data-lt="all">全部启动型</div>
+</div>
+<h2>① 启动型名单</h2>
+<div class="scroll"><table><thead><tr><th>代码</th><th>名称</th><th>收盘</th><th>位置</th><th>分区</th><th>10日涨幅</th><th>3日涨幅</th><th>粉柱今日</th><th>短&gt;长</th><th>量比</th><th>收敛度</th></tr></thead><tbody id="launch"></tbody></table></div>
+</div>
+
+<div class="card">
+<div class="tabs" id="ambushTabs">
+<div class="tab on" data-at="all">全部埋伏型</div>
+<div class="tab" data-at="low">低吸区 &lt;0.191</div>
+<div class="tab" data-at="mid">关注区 0.191~0.382</div>
+<div class="tab" data-at="gold">均线已金叉</div>
+</div>
+<h2>② 埋伏型名单（按收敛度排序，越靠前越"黏合"）</h2>
+<div class="scroll"><table><thead><tr><th>代码</th><th>名称</th><th>收盘</th><th>位置</th><th>分区</th><th>10日涨幅</th><th>收敛度</th><th>短&gt;长</th><th>距0.191</th><th>量比</th></tr></thead><tbody id="ambush"></tbody></table></div>
+</div>
+
+<div class="card">
+<h2>通达信选股公式源码</h2>
+<div class="hint">复制到通达信「公式管理器 → 条件选股公式」新建；日线、收盘后执行。共 3 套：启动型 / 埋伏型 / 综合打分。</div>
+<pre id="formula"></pre>
+</div>
+</div>
+
+<script>
+const FORMULA = `{============================================================}
+{ 逆推选股公式：基于近半年暴涨股规律（右侧股票池样本）        }
+{ 规律：26/27 启动位置<0.382；27/27 达标日 GSPT18 粉柱；      }
+{       启动日仅14/27均线已金叉（金叉多为同步确认）           }
+{ 用法：日线周期，选股周期建议收盘后执行                       }
+{============================================================}
+
+{---------------- 公式一：启动型（激进，今日确认） ----------------}
+{ 条件：黄金分割位置<0.5 + 近3日粉柱 + 短期顾比>长期顾比 + 10日涨幅<25% }
+
+N1:=120;
+K1:=BARSLAST(CURRBARSCOUNT=N1);
+GD:=CONST(IF(ISLASTBAR=1,HHV(H,K1),0));
+DD:=CONST(IF(ISLASTBAR=1,LLV(L,K1),0));
+KJ:=GD-DD;
+POS:=(C-DD)/KJ;
+
+{ 短期/长期顾比均线 }
+E3:=EMA(C,3); E5:=EMA(C,5); E8:=EMA(C,8);
+E10:=EMA(C,10); E12:=EMA(C,12); E15:=EMA(C,15);
+E30:=EMA(C,30); E35:=EMA(C,35); E40:=EMA(C,40);
+E45:=EMA(C,45); E50:=EMA(C,50); E60:=EMA(C,60);
+SHORT:=(E3+E5+E8+E10+E12+E15)/6;
+LONG:=(E30+E35+E40+E45+E50+E60)/6;
+
+{ 龙凤呈祥 GSPT18 粉柱 }
+PM:=(REF(O,1)+REF(C,1))/2;
+G3:=MAX(H,PM); G4:=MIN(L,PM);
+R5:=MA(G3-G4,5); M13:=MA(C,13);
+DRAGON:=M13+R5/2; PHOENIX:=M13-R5/2;
+C6:=CROSS(C,DRAGON); C7:=CROSS(PHOENIX,C);
+B6:=BARSLAST(C6); B7:=BARSLAST(C7);
+TF18:=C>PM AND B6<B7;
+
+RET10:=C/REF(C,10)-1;
+启动型: POS<0.5 AND (TF18 OR REF(TF18,1) OR REF(TF18,2))
+        AND SHORT>LONG AND RET10<0.25;
+
+{---------------- 公式二：埋伏型（稳健，提前潜伏） ----------------}
+{ 条件：位置<0.382 + 均线收敛(<8%) + 10日涨幅<20% + 未大幅拉升 }
+
+MA5:=MA(C,5); MA25:=MA(C,25); MA30:=MA(C,30);
+MAXMA:=MAX(MAX(MA5,MA25),MA30);
+MINMA:=MIN(MIN(MA5,MA25),MA30);
+CONV:=(MAXMA-MINMA)/MINMA;
+
+埋伏型: POS<0.382 AND CONV<0.08 AND RET10<0.20
+        AND NOT(TF18 AND C/REF(C,3)-1>0.15);
+
+{---------------- 公式三：综合打分（可按分数排序） ----------------}
+{ 分数越高越接近暴涨启动形态 }
+S1:=IF(POS<0.191,3,IF(POS<0.382,2,IF(POS<0.5,1,0)));
+S2:=IF(TF18,2,0);
+S3:=IF(SHORT>LONG,1,0);
+S4:=IF(CONV<0.05,2,IF(CONV<0.10,1,0));
+S5:=IF(RET10>0 AND RET10<0.15,1,0);
+形态分: S1+S2+S3+S4+S5;
+选股: 形态分>=5 AND POS<0.5;
+
+{============================================================}
+{ 使用说明与风险提示                                           }
+{ 1. 粉柱(TF18)为同步指标——27/27暴涨股达标日都出现，但启动日   }
+{    仅9/37出现，单独追粉柱等于追涨，务必叠加"位置<0.382"。    }
+{ 2. 埋伏型会选出较多票(今日65只)，需结合基本面/题材二次筛选。  }
+{ 3. 样本来自选股池(已筛过一遍)且暴涨集中6-10月，非全市场规律。 }
+{ 4. 本公式仅作辅助参考，不构成任何投资建议。                  }
+{============================================================}
+`;
+document.getElementById('formula').textContent = FORMULA;
+
+let DATA = null, curDay = 0;
+const zoneTag = p => p<19.1?'<span class="tag b">低吸</span>':p<38.2?'<span class="tag g">关注</span>':p<50?'<span class="tag p">突破</span>':p<61.8?'<span class="tag r">警示</span>':'<span class="tag r">压力</span>';
+const codeCell = r => `<td class="klink" data-kline-code="${r.code}" data-kline-name="${r.name}">${r.code}</td>`;
+
+function renderStats(t){
+  const low=t.ambush.filter(r=>r.pos<19.1).length;
+  const mid=t.ambush.filter(r=>r.pos>=19.1&&r.pos<38.2).length;
+  const gold=t.ambush.filter(r=>r.short_up).length;
+  const st=[[t.date,'数据日'],[t.total,'扫描股票'],[t.launch.length,'启动型命中'],
+            [t.ambush.length,'埋伏型命中'],[low,'低吸区'],[mid,'关注区'],[gold,'均线已金叉']];
+  document.getElementById('stats').innerHTML=st.map(([v,l])=>`<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+}
+function renderLaunch(list){
+  document.getElementById('launch').innerHTML = list.length ? list.map(r=>`<tr data-kline-code="${r.code}">
+${codeCell(r)}<td>${r.name}</td><td>${r.close}</td><td>${r.pos}%</td><td>${zoneTag(r.pos)}</td>
+<td class="${r.ret10>0?'up':''}">${r.ret10>0?'+':''}${r.ret10}%</td><td>${r.ret3>0?'+':''}${r.ret3}%</td>
+<td class="${r.tf18_today?'yes':'no'}">${r.tf18_today?'粉柱':'—'}</td>
+<td class="${r.short_up?'yes':'no'}">${r.short_up?'是':'否'}</td><td>${r.volratio}</td><td>${r.conv}%</td></tr>`).join('')
+    : '<tr><td colspan="11" class="empty">无</td></tr>';
+}
+function renderAmbush(list){
+  document.getElementById('ambush').innerHTML = list.length ? list.map(r=>`<tr data-kline-code="${r.code}">
+${codeCell(r)}<td>${r.name}</td><td>${r.close}</td><td>${r.pos}%</td><td>${zoneTag(r.pos)}</td>
+<td class="${r.ret10>0?'up':''}">${r.ret10>0?'+':''}${r.ret10}%</td><td>${r.conv}%</td>
+<td class="${r.short_up?'yes':'no'}">${r.short_up?'是':'否'}</td>
+<td class="${r.near191<0?'up':''}">${r.near191>0?'+':''}${r.near191}%</td><td>${r.volratio}</td></tr>`).join('')
+    : '<tr><td colspan="10" class="empty">无</td></tr>';
+}
+function renderDay(i){
+  curDay=i;
+  const t=DATA.days[i];
+  document.querySelectorAll('#dateTabs .tab').forEach((el,j)=>el.classList.toggle('on',j===i));
+  document.getElementById('subInfo').innerHTML=`扫描日期 ${t.date} ｜ 股票池 ${t.total} 只 ｜ 规律来源：近半年 27 只暴涨股（10 日涨幅&gt;50%）逆推 ｜ <a href="strategy_backtest.html">回测平台</a>`;
+  renderStats(t);
+  renderLaunch(t.launch);
+  renderAmbush(t.ambush);
+  // 重置子 tab
+  document.querySelectorAll('#ambushTabs .tab').forEach((el,j)=>el.classList.toggle('on',j===0));
+}
+function setActive(container,el){
+  container.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+}
+document.getElementById('ambushTabs').addEventListener('click',e=>{
+  const el=e.target.closest('[data-at]'); if(!el) return;
+  setActive(document.getElementById('ambushTabs'),el);
+  const a=DATA.days[curDay].ambush, k=el.dataset.at;
+  const f=k==='low'?a.filter(r=>r.pos<19.1):k==='mid'?a.filter(r=>r.pos>=19.1&&r.pos<38.2)
+        :k==='gold'?a.filter(r=>r.short_up):a;
+  renderAmbush(f);
+});
+document.getElementById('launchTabs').addEventListener('click',e=>{
+  const el=e.target.closest('[data-lt]'); if(!el) return;
+  setActive(document.getElementById('launchTabs'),el);
+  renderLaunch(DATA.days[curDay].launch);
+});
+fetch('pick_result.json?t='+Date.now(),{cache:'no-store'})
+  .then(r=>r.json())
+  .then(d=>{
+    DATA=d;
+    if(!d.days||!d.days.length) throw new Error('无数据');
+    document.getElementById('dateTabs').innerHTML=d.days.map((x,i)=>`<div class="tab dateTab${i===d.days.length-1?' on':''}" data-di="${i}">${x.date}</div>`).join('');
+    document.getElementById('dateTabs').addEventListener('click',e=>{
+      const el=e.target.closest('[data-di]'); if(!el) return; renderDay(+el.dataset.di);
+    });
+    renderDay(d.days.length-1);
+  })
+  .catch(err=>{
+    document.getElementById('subInfo').textContent='数据加载失败：'+err.message+'（请确认 pick_result.json 存在）';
+  });
+</script>
+</body>
+</html>
