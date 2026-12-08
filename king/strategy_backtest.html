@@ -519,6 +519,30 @@
     --cx510: #ffb84d;
     --cx511: #8a97ad;
     --cx512: #27c993;
+    /* GSPT 黄金分割主图 + 动能副图（通达信配色） */
+    --cx513: #ff4d4d;
+    --cx514: #26d07c;
+    --cx515: #00e5ff;
+    --cx516: #d580ff;
+    --cx517: #5b9cff;
+    --cx518: #00e5ff;
+    --cx519: #4ade80;
+    --cx520: #ff8a8a;
+    --cx521: #7dd3fc;
+    --cx522: #ffffff;
+    --cx523: #ffe066;
+    --cx524: #4de0c0;
+    --cx525: #4ade80;
+    --cx526: #4aa8ff;
+    --cx527: #21b573;
+    --cx528: #c084fc;
+    --cx529: #ff9f43;
+    --cx530: #ff4d4d;
+    --cx531: #35c2ff;
+    --cx532: #ffd75f;
+    --cx533: #ababab;
+    --cx534: #ff0080;
+    --cx535: #9aff02;
   }
   body.light {
     --cx0: #ffffff;
@@ -1034,6 +1058,30 @@
     --cx510: #b45309;
     --cx511: #5b6779;
     --cx512: #05835c;
+    /* GSPT 黄金分割主图 + 动能副图（白底降饱和） */
+    --cx513: #dc2626;
+    --cx514: #0f8f63;
+    --cx515: #0c8ac0;
+    --cx516: #7c3aed;
+    --cx517: #2563eb;
+    --cx518: #0c8ac0;
+    --cx519: #0f8f63;
+    --cx520: #dc2626;
+    --cx521: #0369a1;
+    --cx522: #1e293b;
+    --cx523: #a16207;
+    --cx524: #0f766e;
+    --cx525: #0f8f63;
+    --cx526: #1d4ed8;
+    --cx527: #0f8f63;
+    --cx528: #7c3aed;
+    --cx529: #c2410c;
+    --cx530: #dc2626;
+    --cx531: #0f8f63;
+    --cx532: #b8860b;
+    --cx533: #64748b;
+    --cx534: #be185d;
+    --cx535: #4d7c0f;
   }
   </style>
 <style>
@@ -1245,7 +1293,7 @@
 /* ===== 单页双主题引擎：CSS变量 + Canvas颜色拦截 ===== */
 window.__THEME = {
   light: false,
-  N: 513,
+  N: 536,
   V: {},
   refresh: function () {
     var cs = getComputedStyle(document.body);
@@ -1489,6 +1537,8 @@ document.addEventListener('DOMContentLoaded', function () {
             <span class="dot" style="background:var(--cx222)"></span>低吸区回升 · 站上0.191（买入信号）</label>
           <label class="optRow"><input type="checkbox" id="ckFibDn" checked>
             <span class="dot" style="background:var(--cx223)"></span>风险区回落 · 跌破0.809（卖出信号）</label>
+          <label class="optRow"><input type="checkbox" id="ckGSPTView" checked>
+            <span class="dot" style="background:var(--cx513)"></span>通达信式主图（黄金分割 / 短长期线 / 龙凤呈祥）</label>
         </div>
       </div>
       <div class="grp closed" id="gaux">
@@ -1515,6 +1565,7 @@ document.addEventListener('DOMContentLoaded', function () {
           <label class="optRow"><input type="checkbox" id="ckTR">换手率副图（需东财源）</label>
           <label class="optRow"><input type="checkbox" id="ckCCI">CCI副图（N=14）</label>
           <label class="optRow"><input type="checkbox" id="ckOBV">OBV副图（含MA20）</label>
+          <label class="optRow"><input type="checkbox" id="ckGSPTMom" checked>动能副图（GSPT · 黄金分割联动显示）</label>
           <label class="optRow" style="margin-top:6px;border-top:1px solid var(--cx229);padding-top:6px"><input type="checkbox" id="ckMACDCross" checked>MACD标注：金叉/死叉编号</label>
           <label class="optRow"><input type="checkbox" id="ckMACDGrade" checked>MACD增强：离0轴可信度(强中弱)</label>
           <label class="optRow"><input type="checkbox" id="ckMACDDiv" checked>MACD标注：顶/底背离</label>
@@ -1971,6 +2022,113 @@ function detectGoldenFib(k, period) {
       cross, lv, end: i, status: "signal", sigPrice: c });
   }
   return { setups: out };
+}
+/* ================= 通达信 GSPT 展示层（主图 + 动能副图，不进回测） =================
+   主图：GSPT_N=120 区间高低 → 0.191/0.382/0.5/0.618/0.809 分割位 + 分区文字 +
+         多空K线着色(EMA3/8/21) + 攻击线(20日加权MID) + 趋势线(MA6)。
+   副图：12根多空量能差 × (C/MA30) → EMA3-EMA13 动能线，DNX=HHV(动能线,23)。
+   注意：通达信原版 CONST+ISLASTBAR 是未来函数，这里仅用于展示，不做任何信号判定。 */
+function emaArr(a, n) {
+  const out = [], k = 2 / (n + 1);
+  let prev = a.length ? a[0] : 0;
+  for (let i = 0; i < a.length; i++) { prev = i ? a[i] * k + prev * (1 - k) : a[i]; out.push(prev); }
+  return out;
+}
+function smaArr(a, n) {
+  const out = []; let sum = 0;
+  for (let i = 0; i < a.length; i++) { sum += a[i]; if (i >= n) sum -= a[i - n]; out.push(sum / Math.min(i + 1, n)); }
+  return out;
+}
+// ZIG(3,15)：之字转向（收盘价，15% 反转阈值），线性插值成逐根序列，仅用于长期线方向染色
+function zigArr(a, pct) {
+  const n = a.length, out = new Array(n);
+  if (!n) return out;
+  let dir = 0, pk = 0, pv = a[0];
+  const piv = [{ i: 0, v: a[0] }];
+  for (let i = 1; i < n; i++) {
+    const v = a[i];
+    if (dir >= 0 && v >= pv) { pv = v; pk = i; }
+    else if (dir <= 0 && v <= pv) { pv = v; pk = i; }
+    if (dir >= 0 && v <= pv * (1 - pct)) { piv.push({ i: pk, v: pv }); dir = -1; pv = v; pk = i; }
+    else if (dir <= 0 && v >= pv * (1 + pct)) { piv.push({ i: pk, v: pv }); dir = 1; pv = v; pk = i; }
+  }
+  piv.push({ i: n - 1, v: pv });
+  for (let s = 0; s < piv.length - 1; s++) {
+    const p1 = piv[s], p2 = piv[s + 1], span = Math.max(1, p2.i - p1.i);
+    for (let i = p1.i; i <= p2.i; i++) out[i] = p1.v + (p2.v - p1.v) * (i - p1.i) / span;
+  }
+  return out;
+}
+let GS_CACHE = null, GS_KEY = "";
+function ensureGS() {
+  const nEl = document.getElementById("proFibN");
+  const N = Math.max(30, Math.min(250, +(nEl && nEl.value) || 120));
+  const key = K.length + "|" + N + "|" + K[K.length - 1].d;
+  if (GS_CACHE && GS_KEY === key) return GS_CACHE;
+  const C = K.map(b => b.c);
+  const end = K.length - 1, start = Math.max(0, end - N);
+  let hi = -Infinity, lo = Infinity;
+  for (let i = start; i <= end; i++) { if (K[i].h > hi) hi = K[i].h; if (K[i].l < lo) lo = K[i].l; }
+  const KJ = hi - lo || 1;
+  // 短期线 / 长期线（EMA 均值）+ ZIG(3,15) 方向（仅染色，不进回测）
+  const emaOf = p => emaArr(C, p);
+  const shortEs = [3, 5, 8, 10, 12, 15].map(emaOf);
+  const shortLine = shortEs[0].map((_, i) => shortEs.reduce((s, a) => s + a[i], 0) / shortEs.length);
+  const longEs = [30, 35, 40, 45, 50, 60].map(emaOf);
+  const longLine = longEs[0].map((_, i) => longEs.reduce((s, a) => s + a[i], 0) / longEs.length);
+  const zig = zigArr(C, 0.15);
+  // 龙凤呈祥：龙线 / 凤线 + 紫(多)/蓝(空)粗K线信号
+  const prevMid = C.map((_, i) => i > 0 ? (K[i - 1].o + K[i - 1].c) / 2 : (K[i].o + K[i].c) / 2);
+  const g3 = C.map((_, i) => Math.max(K[i].h, prevMid[i]));
+  const g4 = C.map((_, i) => Math.min(K[i].l, prevMid[i]));
+  const g5 = smaArr(g3.map((v, i) => v - g4[i]), 5);
+  const ma13 = smaArr(C, 13);
+  const dragon = ma13.map((v, i) => v + g5[i] / 2);
+  const phoenix = ma13.map((v, i) => v - g5[i] / 2);
+  let last6 = -1e9, last7 = -1e9;
+  const g8 = new Array(K.length), g9 = new Array(K.length), tf18 = new Array(K.length), tf19 = new Array(K.length);
+  for (let i = 0; i < K.length; i++) {
+    if (C[i] > dragon[i] && (i === 0 || C[i - 1] <= dragon[i - 1])) last6 = i;
+    if (phoenix[i] < C[i] && (i === 0 || phoenix[i - 1] >= C[i - 1])) last7 = i;
+    g8[i] = i - last6; g9[i] = i - last7;
+    tf18[i] = C[i] > prevMid[i] && g8[i] < g9[i];
+    tf19[i] = C[i] <= prevMid[i] && g8[i] < g9[i];
+  }
+  let vh = -Infinity, vl = Infinity, vhI = start, vlI = start;
+  for (let i = Math.max(0, end - 59); i <= end; i++) {
+    if (K[i].h > vh) { vh = K[i].h; vhI = i; }
+    if (K[i].l < vl) { vl = K[i].l; vlI = i; }
+  }
+  const main = { N, hi, lo, KJ, start, end, vh, vl, vhI, vlI,
+    lv: { s191: lo + KJ * 0.191, s382: lo + KJ * 0.382, s500: lo + KJ * 0.5,
+          s618: lo + KJ * 0.618, s809: lo + KJ * 0.809 },
+    shortLine, longLine, zig, dragon, phoenix, prevMid, tf18, tf19 };
+  // 动能副图：多量/空量/总量(12) → 引力*动能 → EMA3-EMA13
+  const ma5 = smaArr(C, 5), ma25 = smaArr(C, 25), ma30 = smaArr(C, 30);
+  let su = 0, sd = 0, st = 0;
+  const synth = new Array(K.length);
+  for (let i = 0; i < K.length; i++) {
+    su += K[i].c > K[i].o ? K[i].v : 0;
+    sd += K[i].c < K[i].o ? K[i].v : 0;
+    st += K[i].v;
+    if (i >= 12) {
+      su -= K[i - 12].c > K[i - 12].o ? K[i - 12].v : 0;
+      sd -= K[i - 12].c < K[i - 12].o ? K[i - 12].v : 0;
+      st -= K[i - 12].v;
+    }
+    const base = st ? (su - sd) / st : 0;
+    synth[i] = (ma30[i] ? C[i] / ma30[i] : 1) * base;
+  }
+  const fast = emaArr(synth, 3), slow = emaArr(synth, 13);
+  const line = fast.map((v, i) => v - slow[i]);
+  let dnx = -Infinity;
+  for (let i = Math.max(0, line.length - 23); i < line.length; i++) dnx = Math.max(dnx, line[i]);
+  if (!isFinite(dnx) || dnx === 0) dnx = 1e-6;
+  const ok = new Array(K.length);
+  for (let i = 0; i < K.length; i++) ok[i] = ma5[i] > ma25[i] && ma30[i] >= (i > 0 ? ma30[i - 1] : ma30[i]) && C[i] > ma30[i];
+  GS_CACHE = { main, mom: { line, dnx, ok } };
+  GS_KEY = key;
+  return GS_CACHE;
 }
 // MACD增强：离0轴距离→可信度(强/中/弱)（纯展示层，不进回测）
 //   可信度：|DIF| 在最近120根里的分位，>70%=强、30~70%=中、<30%=弱；越远离0轴越可信
@@ -2510,6 +2668,7 @@ function chartRect() {
   if (ck("ckTR")) ids.push("tr");
   if (ck("ckCCI")) ids.push("cci");
   if (ck("ckOBV")) ids.push("obv");
+  if (curStrat === "s7fib" && ck("ckGSPTMom")) ids.push("gsptmom");
   const n = ids.length;
   const each = n ? Math.max(46, Math.min(H * 0.16, (H - 60) / n)) : 0;
   let bot = H - 16;
@@ -2518,7 +2677,8 @@ function chartRect() {
     panes.push({ id: ids[i], top: bot - each, h: each });
     bot -= each;
   }
-  const priceBottom = n ? panes[0].top - 4 : H - 16;
+  // 黄金分割视图：价格区避让全部副图（其它策略保持原有布局）
+  const priceBottom = n ? (curStrat === "s7fib" ? panes[panes.length - 1].top : panes[0].top) - 4 : H - 16;
   return { W, H, panes, priceH: priceBottom, padL: 8, padR: 58, padT: 26 };
 }
 function paneOf(id) { const p = chartRect().panes.find(p => p.id === id); return p || null; }
@@ -2760,6 +2920,162 @@ function drawGubi(r, a0, b0) {
   ctx.lineWidth = 1;
 }
 
+/* 通达信式「自动黄金分割」主图：高低区 + 分割位 + 分区文字 + 短长期线/ZIG + 龙凤线，纯展示不进回测 */
+function drawGSPTMain(r, a0, b0, bw) {
+  const M = ensureGS().main, L = M.lv, KJ = M.KJ;
+  const xL = r.padL, xR = r.W - r.padR, last = K.length - 1;
+  const xN = Math.max(xL, xOf(Math.max(0, last - M.N)));
+  const xHalf = Math.max(xL, xOf(Math.max(0, last - Math.floor(M.N / 2))));
+  const xZone = Math.max(xL + 6, Math.min(xR - 160, xOf(Math.max(0, last - Math.floor(M.N / 4) - 35))));
+  const xLab = Math.max(xN + 4, Math.min(xR - 84, xOf(Math.max(0, last - 10))));
+  const yHi = Math.max(r.padT + 2, yOf(M.hi)), yLo = Math.min(r.priceH - 2, yOf(M.lo));
+  // 高区(红)/低区(绿)：贯穿可见全图
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "var(--cx513)";
+  ctx.beginPath(); ctx.moveTo(xL, yHi); ctx.lineTo(xR, yHi); ctx.stroke();
+  ctx.strokeStyle = "var(--cx514)";
+  ctx.beginPath(); ctx.moveTo(xL, yLo); ctx.lineTo(xR, yLo); ctx.stroke();
+  ctx.lineWidth = 1;
+  // 五条分割位：仅右半段（CURRBARSCOUNT<=N/2），实线宽2；标签色按公式（红/黄/白/青/绿）
+  ctx.font = "10px Consolas"; ctx.textAlign = "left";
+  [[L.s191, "支撑-0.191", "var(--cx522)", "var(--cx519)"],
+   [L.s382, "强势-0.382", "var(--cx522)", "var(--cx515)"],
+   [L.s500, "突破-0.500", "var(--cx533)", "var(--cx522)"],
+   [L.s618, "警示-0.618", "var(--cx515)", "var(--cx523)"],
+   [L.s809, "压力-0.809", "var(--cx515)", "var(--cx513)"]].forEach(a => {
+    const y = yOf(a[0]);
+    if (y < r.padT || y > r.priceH) return;
+    ctx.strokeStyle = a[2]; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(xHalf, y); ctx.lineTo(xR - 4, y); ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.fillStyle = a[3]; ctx.fillText(a[1], xLab, y - 3);
+  });
+  // 三条竖向分隔：N / N/2 / 最新一根
+  ctx.strokeStyle = "var(--cx403)"; ctx.globalAlpha = 0.5; ctx.setLineDash([2, 3]);
+  [xN, xHalf, xOf(last)].forEach(x => {
+    if (x < xL || x > xR) return;
+    ctx.beginPath(); ctx.moveTo(x, yHi); ctx.lineTo(x, yLo); ctx.stroke();
+  });
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+  // 分区文字：按 y 排序后错行，避免标签重叠
+  const zones = [
+    [M.hi - KJ * 0.09, "【风险区】--高抛避险", "var(--cx513)"],
+    [M.hi - KJ * 0.30, "【警示区】--逢高减仓", "var(--cx521)"],
+    [M.hi - KJ * 0.45, "【突破区】--主力拉升", "var(--cx522)"],
+    [M.hi - KJ * 0.55, "【拉升区】--强势畜锐", "var(--cx519)"],
+    [M.lo + KJ / 3, "【关注区】--逢低买入", "var(--cx523)"],
+    [M.lo + KJ / 10, "【低吸区】--大胆买入", "var(--cx519)"]
+  ].map(a => ({ y: yOf(a[0]), t: a[1], c: a[2] }))
+   .filter(a => a.y >= r.padT + 8 && a.y <= r.priceH - 2)
+   .sort((a, b) => a.y - b.y);
+  ctx.font = "bold 10px Microsoft YaHei";
+  let prevY = -99;
+  zones.forEach(a => {
+    const y = Math.max(a.y, prevY + 17);
+    if (y > r.priceH - 2) return;
+    ctx.fillStyle = a.c; ctx.fillText(a.t, xZone, y - 2);
+    prevY = y;
+  });
+  // 画线工具
+  const plot = (arr, col, w, dash) => {
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath();
+    let started = false;
+    for (let i = a0; i <= b0; i++) {
+      const x = xOf(i), y = yOf(arr[i]);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+  };
+  // 短期线(白虚线) / 长期线(浅蓝虚线)
+  plot(M.shortLine, "var(--cx522)", 1, [3, 3]);
+  plot(M.longLine, "var(--cx502)", 1, [3, 3]);
+  // ZIG 方向染色：上升洋红粗线 / 下降黄绿粗线（覆盖长期线）
+  const segColor = i => (i > 0 && M.zig[i] > M.zig[i - 1]) ? "var(--cx534)" : "var(--cx535)";
+  let si = a0;
+  while (si <= b0) {
+    const col = segColor(si);
+    let sj = si;
+    while (sj + 1 <= b0 && segColor(sj + 1) === col) sj++;
+    ctx.strokeStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = si; i <= sj; i++) {
+      const x = xOf(i), y = yOf(M.longLine[i]);
+      if (i === si) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke(); ctx.lineWidth = 1;
+    si = sj + 1;
+  }
+  // 龙线(灰虚线) / 凤线(黄实线)
+  plot(M.dragon, "var(--cx511)", 1, [4, 4]);
+  plot(M.phoenix, "var(--cx532)", 1.2);
+  // 顶点/低点十字标记（最近60根）
+  const cross = (i, y, col) => {
+    const x = xOf(i);
+    if (x < xL || x > xR) return;
+    ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y);
+    ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke(); ctx.lineWidth = 1;
+  };
+  cross(M.vhI, yOf(M.vh), "var(--cx513)");
+  cross(M.vlI, yOf(M.vl), "var(--cx516)");
+  ctx.textAlign = "left";
+}
+/* 龙凤呈祥粗K线：紫实心 / 蓝空心，叠在普通K线之上（对应公式末尾 STICKLINE） */
+function drawGSPTTF(r, a0, b0, bw) {
+  const M = ensureGS().main;
+  const w = Math.max(3, Math.min(9, bw * 1.15));
+  for (let i = a0; i <= b0; i++) {
+    const kind = M.tf18[i] ? 1 : (M.tf19[i] ? 2 : 0);
+    if (!kind) continue;
+    const xc = Math.round(xOf(i)) + 0.5;
+    const col = kind === 1 ? "var(--cx528)" : "var(--cx526)";
+    const yC = yOf(K[i].c), yMid = yOf(M.prevMid[i]);
+    const hi = Math.max(K[i].h, M.prevMid[i]), lo = Math.min(K[i].l, M.prevMid[i]);
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(xc, yOf(hi)); ctx.lineTo(xc, yOf(lo)); ctx.stroke();
+    ctx.lineWidth = 1;
+    const top = Math.min(yC, yMid), hgt = Math.max(1.5, Math.abs(yMid - yC));
+    if (kind === 1) { ctx.fillStyle = col; ctx.fillRect(xc - w / 2, top, w, hgt); }
+    else { ctx.strokeRect(xc - w / 2, top, w, hgt); }
+  }
+}
+/* 动能副图：STICKLINE 四色 + DNX 灰虚线 + 均线多头共振时 DNX 红色加粗 */
+function drawGSPTMom(r, pane, a0, b0, barW) {
+  const D = ensureGS().mom, top = pane.top, xR = r.W - r.padR;
+  ctx.strokeStyle = "var(--cx308)";
+  ctx.beginPath(); ctx.moveTo(r.padL, top); ctx.lineTo(xR, top); ctx.stroke();
+  ctx.fillStyle = "var(--cx309)"; ctx.font = "10px Consolas"; ctx.textAlign = "left";
+  ctx.fillText("动能", xR + 6, top + 10);
+  let m = 1e-9;
+  for (let i = a0; i <= b0; i++) m = Math.max(m, Math.abs(D.line[i] || 0));
+  const mid = top + pane.h / 2 + 3, half = Math.max(4, pane.h / 2 - 11);
+  ctx.strokeStyle = "var(--cx393)"; ctx.setLineDash([2, 3]);
+  ctx.beginPath(); ctx.moveTo(r.padL, mid); ctx.lineTo(xR, mid); ctx.stroke();
+  ctx.setLineDash([]);
+  const yD = mid - Math.min(D.dnx / m, 1.4) * half;
+  ctx.strokeStyle = "var(--cx388)"; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(r.padL, yD); ctx.lineTo(xR, yD); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "var(--cx389)"; ctx.font = "9px Consolas";
+  ctx.fillText("DNX " + D.dnx.toFixed(3), r.padL + 4, top + 10);
+  for (let i = a0; i <= b0; i++) {
+    const v = D.line[i], prev = i > 0 ? D.line[i - 1] : 0;
+    if (!v) continue;
+    let col = v > 0 ? "var(--cx385)" : "var(--cx405)";
+    if (v > 0 && v < prev) col = "var(--cx516)";       // 0上柱缩短 紫
+    if (v < 0 && v > prev) col = "var(--cx532)";       // 0下柱缩短 黄
+    const y = mid - v / m * half;
+    ctx.fillStyle = col;
+    ctx.fillRect(xOf(i) - barW / 2, Math.min(mid, y), barW, Math.max(1, Math.abs(y - mid)));
+    if (D.ok[i]) {                                    // MA5>MA25 且 MA30向上 且 C>MA30
+      ctx.strokeStyle = "var(--cx513)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(xOf(i), yD); ctx.lineTo(xOf(i) + barW, yD); ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+  }
+}
 function draw() {
   const r = chartRect();
   ctx.clearRect(0, 0, r.W, r.H);
@@ -2767,6 +3083,8 @@ function draw() {
   ctx.fillRect(0, 0, r.W, r.H);
   SIG_PTS = [];
   if (!K.length) return;
+  const gsView = curStrat === "s7fib" && ck("ckGSPTView") && K.length > 30;
+  const GS = gsView ? ensureGS() : null;
   const bw = Math.max(1, (r.W - r.padL - r.padR) / visibleCount() * 0.72);
   // 价格网格
   const [plo, phi] = priceRange();
@@ -2790,22 +3108,25 @@ function draw() {
     ctx.fillStyle = "var(--cx309)"; ctx.font = "10px Consolas"; ctx.textAlign = "left";
     ctx.fillText("VOL", r.W - r.padR + 6, volPane.top + 10);
   }
-  // K线 + 量
+  // 通达信主图作为背景先画（分割线/分区文字/攻击线在K线之下，符合 DRAWKLINE 之后再画彩色K线的顺序）
+  if (gsView && GS) drawGSPTMain(r, a0, b0, bw);
+  // K线 + 量：通达信视图下只画信号K柱(由 drawGSPTTF 单独绘制)，普通K线不显示；其它策略红涨绿跌
   for (let i = a0; i <= b0; i++) {
     const b = K[i], x = xOf(i);
-    const up = b.c >= b.o;
-    const col = up ? "var(--cx310)" : "var(--cx311)";
-    ctx.strokeStyle = col; ctx.fillStyle = col;
     const xc = Math.round(x) + 0.5;
-    // 影线
-    ctx.beginPath();
-    ctx.moveTo(xc, yOf(b.h)); ctx.lineTo(xc, yOf(b.l));
-    ctx.stroke();
-    // 实体
-    const yO = yOf(b.o), yC = yOf(b.c);
-    const top = Math.min(yO, yC), hgt = Math.max(1, Math.abs(yC - yO));
-    if (bw <= 2) { ctx.fillRect(xc - 0.5, top, 1.5, hgt); }
-    else { ctx.fillRect(xc - bw / 2, top, bw, hgt); }
+    if (!gsView) {
+      const up = b.c >= b.o;
+      const col = up ? "var(--cx310)" : "var(--cx311)";
+      const yO = yOf(b.o), yC = yOf(b.c);
+      const top = Math.min(yO, yC), hgt = Math.max(1, Math.abs(yC - yO));
+      ctx.strokeStyle = col; ctx.fillStyle = col;
+      // 影线
+      ctx.beginPath();
+      ctx.moveTo(xc, yOf(b.h)); ctx.lineTo(xc, yOf(b.l));
+      ctx.stroke();
+      if (bw <= 2) { ctx.fillRect(xc - 0.5, top, 1.5, hgt); }
+      else { ctx.fillRect(xc - bw / 2, top, bw, hgt); }
+    }
     if (volPane) {
       const vh = vmax > 0 ? b.v / vmax * (volPane.h - 6) : 0;
       ctx.globalAlpha = 0.5;
@@ -2819,8 +3140,9 @@ function draw() {
       ctx.textAlign = "left";
     }
   }
+  if (gsView && GS) drawGSPTTF(r, a0, b0, bw);   // 龙凤呈祥紫/蓝粗K线（叠在普通K线之上）
   drawVolX(r, a0, b0, vmax);   // 成交量交叉/带宽/背离标记
-  drawGubi(r, a0, b0);         // 顾比均线 + 价格金叉（借鉴资料图布局，纯前端叠加）
+  if (!gsView) drawGubi(r, a0, b0);   // 通达信视图不叠加顾比均线（原公式无此线）
   // ===== 策略叠加 =====
   for (const st of activeSetups()) {
     const bull = st.type === "bull";
@@ -2896,27 +3218,29 @@ function draw() {
       ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); ctx.stroke();
     }
     } else if (st.kind === "box" && st.flavor === "fib") {
-      // ===== 黄金分割：低吸带/风险带 + 分割位参考线 + 信号点 =====
+      // ===== 黄金分割：通达信主图开启时只保留信号点，避免与全图分割线重复 =====
       const colBand = st.dir === "bot" ? "var(--cx322)" : "var(--cx323)";
       const x0 = Math.max(xOf(st.boxIdx), r.padL), x1 = Math.min(xOf(st.end) + bw * 4, r.W - r.padR);
       if (x1 > x0) {
-        const yT = yOf(st.top), yB = yOf(st.bot);
-        ctx.fillStyle = st.dir === "bot" ? "var(--cx324)" : "var(--cx325)";
-        ctx.fillRect(x0, Math.min(yT, yB), x1 - x0, Math.max(2, Math.abs(yB - yT)));
-        if (isSel && st.lv) {                  // 仅选中信号画全套分割位，避免多信号堆叠
-          ctx.font = "9px Consolas"; ctx.textAlign = "left";
-          [[st.lv.s191, "0.191", "var(--cx326)"], [st.lv.s382, "0.382", "var(--cx327)"],
-           [st.lv.s500, "0.500", "var(--cx328)"], [st.lv.s618, "0.618", "var(--cx329)"],
-           [st.lv.s809, "0.809", "var(--cx330)"]].forEach(a => {
-            ctx.strokeStyle = a[2]; ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
-            ctx.beginPath(); ctx.moveTo(x0, yOf(a[0])); ctx.lineTo(x1, yOf(a[0])); ctx.stroke();
-            ctx.setLineDash([]); ctx.fillStyle = a[2]; ctx.globalAlpha = 0.9;
-            ctx.fillText(a[1], x1 + 2, yOf(a[0]) + 3); ctx.globalAlpha = 1;
-          });
-        }
-        if (labelMode === "full") {
-          ctx.fillStyle = colBand; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
-          ctx.fillText(st.dir === "bot" ? "低吸" : "高抛", (x0 + x1) / 2, Math.min(yT, yB) - 6);
+        if (!gsView) {
+          const yT = yOf(st.top), yB = yOf(st.bot);
+          ctx.fillStyle = st.dir === "bot" ? "var(--cx324)" : "var(--cx325)";
+          ctx.fillRect(x0, Math.min(yT, yB), x1 - x0, Math.max(2, Math.abs(yB - yT)));
+          if (isSel && st.lv) {                  // 仅选中信号画全套分割位，避免多信号堆叠
+            ctx.font = "9px Consolas"; ctx.textAlign = "left";
+            [[st.lv.s191, "0.191", "var(--cx326)"], [st.lv.s382, "0.382", "var(--cx327)"],
+             [st.lv.s500, "0.500", "var(--cx328)"], [st.lv.s618, "0.618", "var(--cx329)"],
+             [st.lv.s809, "0.809", "var(--cx330)"]].forEach(a => {
+              ctx.strokeStyle = a[2]; ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+              ctx.beginPath(); ctx.moveTo(x0, yOf(a[0])); ctx.lineTo(x1, yOf(a[0])); ctx.stroke();
+              ctx.setLineDash([]); ctx.fillStyle = a[2]; ctx.globalAlpha = 0.9;
+              ctx.fillText(a[1], x1 + 2, yOf(a[0]) + 3); ctx.globalAlpha = 1;
+            });
+          }
+          if (labelMode === "full") {
+            ctx.fillStyle = colBand; ctx.font = "bold 10px Microsoft YaHei"; ctx.textAlign = "center";
+            ctx.fillText(st.dir === "bot" ? "低吸" : "高抛", (x0 + x1) / 2, Math.min(yT, yB) - 6);
+          }
         }
         const colSig = st.dir === "bot" ? "var(--cx331)" : "var(--cx332)";
         const x = xOf(st.end), y = st.dir === "bot" ? yOf(K[st.end].l) + 14 : yOf(K[st.end].h) - 14;
@@ -3075,7 +3399,7 @@ function draw() {
     }
     ctx.globalAlpha = 1;
   }
-  drawFutureGuides();   // 未来方向线（进行中形态，方向示意，不进回测）
+  if (!gsView) drawFutureGuides();   // 通达信黄金分割视图不叠加未来方向线，保持画面干净
   // ===== 副图栈：MACD / 量比 / 换手率 / CCI / OBV =====
   for (const p of r.panes) {
     if (p.id === "macd") { if (MACD_DATA) drawMACD(r, p, a0, b0, bw); continue; }
@@ -3083,6 +3407,7 @@ function draw() {
     if (p.id === "tr") { if (AUX) drawTR(r, p, a0, b0); continue; }
     if (p.id === "cci") { if (AUX) drawCCI(r, p, a0, b0); continue; }
     if (p.id === "obv") { if (AUX) drawOBV(r, p, a0, b0); continue; }
+    if (p.id === "gsptmom") { drawGSPTMom(r, p, a0, b0, bw); continue; }
   }
   // ===== 独立量能信号标记（主图小标签） =====
   const auxCkMap = { voldiv: "ckAuxVol", vrdry: "ckAuxVR", vrblast: "ckAuxVR", trstart: "ckAuxTR", cci: null, obv: "ckAuxOBV" };
@@ -4423,6 +4748,15 @@ document.getElementById("nSel").addEventListener("change", () => {
     renderStratList(); renderSigList(); renderDetail(); draw();
   }
 });
+/* ── GSPT 展示层：周期/开关联动，即时重绘（不触发回测） ── */
+(function () {
+  const n = document.getElementById("proFibN");
+  if (n) n.addEventListener("change", () => { GS_KEY = ""; GS_CACHE = null; draw(); });
+  ["ckGSPTView", "ckGSPTMom"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", () => { GS_KEY = ""; draw(); });
+  });
+})();
 window.__THEME.refresh();
 resize();
 
