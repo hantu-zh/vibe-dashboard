@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Vibe Dashboard v0.0.51 (modular build) | site build 20261210a -->
+<!-- Vibe Dashboard v0.0.52 (modular build) | site build 20261210b -->
 <html lang="zh-CN">
 <head>
   <link rel="preconnect" href="https://qt.gtimg.cn" crossorigin>
@@ -6184,10 +6184,10 @@ function updateSectors(sectors) {
       try { /* left gauge removed: sentiment split into breadth mini-panel */ } catch(e) {}
 
       try {
-        if (currentTab === 'slowrise') updateSlowRise(slowRise);
-        else if (currentTab === 'concept') updateConcepts(concepts);
-        else updateSectors(sectors);
-      } catch(e) { console.error('[VIBE] updateSectors:', e); }
+        if (currentTab === 'slowrise') { sectorGridHeatType = null; updateSlowRise(slowRise); }
+        else if (currentTab === 'concept') renderSectorGridHeat('concept');
+        else renderSectorGridHeat('industry');
+      } catch(e) { console.error('[VIBE] sector grid render:', e); }
 
       try { updateStocks(stocks); } catch(e) { console.error('[VIBE] updateStocks:', e); }
 
@@ -6252,6 +6252,45 @@ function updateSectors(sectors) {
     })();
 
 
+    /* ===== 板块热度追踪：行业 / 概念 tab 改用热力图（treemap） =====
+       用 market_heat.js 的独立入口 renderBoardGrid——它不碰组件单例，
+       不会和「市场异动 → 成分股弹窗」互相顶掉状态。慢热 tab 仍走原表格。 */
+    var sectorGridHeatType = null;      // 当前热力图口径：industry / concept / null(表格)
+    var sectorGridHeatWait = null;      // 等待 defer 脚本就绪的轮询句柄
+
+    function renderSectorGridHeat(type) {
+      var grid = document.getElementById('sector-grid');
+      if (!grid) return;
+      sectorGridHeatType = type;
+      var paint = function () {
+        if (sectorGridHeatType !== type) return;   // 期间用户已切到别的 tab，放弃这次渲染
+        try {
+          window.VibeMarketHeat.renderBoardGrid(grid, {
+            type: type,
+            onPick: function (code, name, t) {
+              try {
+                if (typeof window.openSectorHeat === 'function') window.openSectorHeat(code, name, t);
+                else if (window.vibeToast) window.vibeToast('成分股热力图组件未就绪，请刷新页面');
+              } catch (e) { console.warn('[VIBE] heat drill:', e); }
+            }
+          });
+        } catch (e) { console.error('[VIBE] renderSectorGridHeat:', e); }
+      };
+      if (window.VibeMarketHeat && window.VibeMarketHeat.renderBoardGrid) { paint(); return; }
+      /* 首屏 refreshAll 早于 defer 脚本执行：轮询等待（最多 ~6s），期间保留现有内容不闪 */
+      if (sectorGridHeatWait) return;
+      var tries = 0;
+      sectorGridHeatWait = setInterval(function () {
+        tries++;
+        if (window.VibeMarketHeat && window.VibeMarketHeat.renderBoardGrid) {
+          clearInterval(sectorGridHeatWait); sectorGridHeatWait = null; paint();
+        } else if (tries > 40) {
+          clearInterval(sectorGridHeatWait); sectorGridHeatWait = null;
+          console.warn('[VIBE] 热力图组件加载超时，板块热度追踪暂用原表格');
+        }
+      }, 150);
+    }
+
     // Tab switching
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -6270,15 +6309,16 @@ function updateSectors(sectors) {
 
           if (currentTab === 'slowrise') {
 
+            sectorGridHeatType = null;
             updateSlowRise(cachedData?.slowRise ?? []);
 
           } else if (currentTab === 'concept') {
 
-            updateConcepts(cachedData?.concepts ?? []);
+            renderSectorGridHeat('concept');
 
           } else {
 
-            updateSectors(cachedData?.sectors ?? []);
+            renderSectorGridHeat('industry');
 
           }
 
@@ -8835,7 +8875,7 @@ tant; }
     <script src="kline_popup.js?v=20261207a" defer></script>
 
     <!-- MODULE: sector-heat-modal (市场异动板块 → 成分股热力图，复用 market_heat.js) -->
-    <script src="market_heat.js?v=20261210a" defer></script>
+    <script src="market_heat.js?v=20261210b" defer></script>
 
     <!-- 市场异动板块 → 成分股热力图 弹窗 -->
     <style>
@@ -8955,6 +8995,9 @@ tant; }
         openSectorHeat(code, name, item.getAttribute('data-type') || 'industry');
       });
     }
+
+    /* 暴露给首页「板块热度追踪」热力图：点方块下钻到成分股热力图 */
+    window.openSectorHeat = openSectorHeat;
 
     if (closeBtn) closeBtn.addEventListener('click', closeSectorHeat);
     // 点击遮罩（卡片外侧）关闭
