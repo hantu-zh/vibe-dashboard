@@ -1,8 +1,8 @@
 # 每日市场语音简报 · 全自动生成并发布到 GitHub Pages 的 /brief/
 #
-# 流程：抓线上数据(含外围速览) -> 规则模板写文案 -> 面板截图(可选) -> edge-tts 合成语音 -> 生成网页 ->
+# 流程：前置重算当日 ETF 快照/信号(本地产物) -> 抓数据(ETF 读本地,其余线上) -> 规则模板写文案 -> 面板截图(可选) -> edge-tts 合成语音 -> 生成网页 ->
 #       按日期归档（保留半年）-> git commit 推回 main -> Pages 自动发布
-# 触发：数据交易日 T 的次日 T+1 北京 09:00 主 + 09:20/09:40 备（UTC 01:00/01:20/01:40，周二至周六）；
+# 触发：数据交易日 T 的次日 T+1 北京 07:00 主 + 07:20/07:40 备（UTC 23:00/23:20/23:40 前一日，周一至周五）；
 #       另由 sync.yml 自续循环在 09-13 点 watchdog 兜底 dispatch（绕开 GitHub schedule 丢调度）。
 # 期号：数据交易日 T = expected_trade_day(run_time)，与 fetch_brief_data.py 同源；T+1 早上发布 T 期。
 # 生成时点守卫：仅当「运行日 > 数据交易日」才出稿；当天深夜误触发一律跳过，杜绝数据未齐就生成。
@@ -14,10 +14,10 @@ name: daily voice brief
 on:
   schedule:
     # 错峰冗余：GitHub 高峰整分钟会丢调度，多点触发 + 防重复闸兜底
-    # UTC 01:xx = 北京 09:xx（T+1 早上发布数据交易日 T 的期号）；周二至周六 = 覆盖周一至周五数据
-    - cron: '0 1 * * 2-6'     # 北京 09:00 主触发（ETF 份额等核心源 T+1 清晨已落地）
-    - cron: '20 1 * * 2-6'    # 北京 09:20 备用
-    - cron: '40 1 * * 2-6'    # 北京 09:40 备用
+    # UTC 23:xx(前一日) = 北京 07:xx（T+1 早上发布数据交易日 T 的期号）；周一至周五 UTC = 北京周二至周六，覆盖周一至周五数据
+    - cron: '0 23 * * 1-5'    # 北京 07:00 主触发（前置采集 T+1 凌晨份额已落地）
+    - cron: '20 23 * * 1-5'   # 北京 07:20 备用
+    - cron: '40 23 * * 1-5'   # 北京 07:40 备用
   workflow_dispatch:
     inputs:
       force:
@@ -35,7 +35,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -101,9 +101,32 @@ jobs:
           npm install playwright-core --no-audit --no-fund
           npx --yes playwright@latest install --with-deps chromium
 
+      - name: Refresh ETF snapshot locally (T+1 shares)
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          ETF_CONFIG: etf_flow/universe.json
+          ETF_OUT: etf/data/snapshot.json
+          ETF_SIGNAL: etf/data/signal.json
+          ETF_CACHE_DIR: /tmp/etf-flow-cache
+          ETF_SCRIPTS: etf_flow
+          PACING: "0.12"
+        run: |
+          python etf_flow/collect.py --days 1500
+          python etf_flow/gen_signal.py
+          python - <<'PY'
+          import json
+          d=json.load(open('etf/data/snapshot.json',encoding='utf-8'))
+          s=json.load(open('etf/data/signal.json',encoding='utf-8'))
+          print('snapshot trade_date',d.get('trade_date'),'signal',(s.get('now') or {}).get('date'))
+          assert d.get('fund_count',0)>=100,'ETF 采集数量异常'
+          assert (s.get('now') or {}).get('date')==d.get('trade_date'),'signal/snapshot 日期不一致'
+          PY
+
       - name: Fetch data (digest)
         if: steps.gate.outputs.skip != 'true'
         working-directory: brief_src
+        env:
+          BRIEF_LOCAL_ETF: "1"
         run: python fetch_brief_data.py
 
       - name: Guard - data fresh

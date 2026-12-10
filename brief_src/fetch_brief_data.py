@@ -10,6 +10,7 @@
 输出: 同目录 digest.json / digest.md
 """
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -17,6 +18,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE = "https://hantu-zh.github.io/vibe-dashboard/"
+# 方案B：简报 workflow 前置重算 ETF 快照/信号到工作区后，用 BRIEF_LOCAL_ETF=1
+# 让本脚本直接读本地产物，避免依赖 Pages 发布延迟（早间 Pages 上可能还是隔夜版）。
+# 仅覆盖两个核心 ETF 源；其余源仍走线上公开 URL。
+LOCAL_ETF = os.environ.get("BRIEF_LOCAL_ETF", "").strip() == "1"
 SOURCES = {
     "etf_snapshot": "etf/data/snapshot.json",
     "etf_signal": "etf/data/signal.json",
@@ -89,6 +94,12 @@ def expected_trade_day(n):
 
 
 def fetch(path):
+    # 方案B：前置采集已把当日 ETF 快照/信号写到工作区，优先读本地，
+    # 避免早间 Pages 仍是隔夜版导致简报用错配数据；仅覆盖两个核心 ETF 源。
+    if LOCAL_ETF and path in ("etf/data/snapshot.json", "etf/data/signal.json"):
+        local = HERE.parent / path
+        if local.exists():
+            return json.loads(local.read_text(encoding="utf-8"))
     req = urllib.request.Request(BASE + path, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8"))
