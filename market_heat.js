@@ -12,7 +12,7 @@
 
    挂载：
      <div id="marketHeat"></div>
-     <script src="market_heat.js?v=20261011a" defer></script>
+     <script src="market_heat.js?v=20261210a" defer></script>
 
    可选配置（在脚本加载前定义 window.MARKET_HEAT_OPTIONS）：
      defaultView : 'sectors' | 'stocks'     默认 'sectors'
@@ -51,7 +51,14 @@
     ".vmh-loading{grid-column:1/-1;padding:30px;text-align:center;color:var(--vmh-dim);font-size:13px;}",
     ".vmh-err{grid-column:1/-1;padding:26px;text-align:center;color:var(--vmh-dim);font-size:13px;line-height:2;}",
     ".vmh-tip{position:fixed;z-index:9999;pointer-events:none;display:none;background:#1e1e26;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:9px 12px;font-size:12px;line-height:1.65;color:#e6e7eb;box-shadow:0 6px 22px rgba(0,0,0,.55);white-space:nowrap;}",
-    ".vmh-tip b{font-size:13px;color:#fff;}"
+    ".vmh-tip b{font-size:13px;color:#fff;}",
+    ".vmh-legend{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--vmh-dim);white-space:nowrap;}",
+    ".vmh-legend-bar{display:inline-block;width:88px;height:9px;border-radius:3px;border:1px solid var(--vmh-line);}",
+    ".vmh-box.sz-l .tn{font-size:15px}.vmh-box.sz-l .tp{font-size:13px;margin-top:4px}",
+    ".vmh-box.sz-m .tn{font-size:12px}.vmh-box.sz-m .tp{font-size:12px}",
+    ".vmh-box.sz-s .tn{font-size:10px}.vmh-box.sz-s .tp{font-size:10px;margin-top:0}",
+    ".vmh-box.glow-up{box-shadow:0 0 12px 2px rgba(255,196,54,.72);outline:1px solid rgba(255,211,92,.85);outline-offset:-1px;z-index:3;}",
+    ".vmh-box.glow-up::after{content:'★';position:absolute;top:2px;right:3px;font-size:10px;color:#ffd35c;text-shadow:0 0 4px rgba(255,211,92,.9);}"
   ].join("");
 
   function injectCss() {
@@ -94,27 +101,29 @@
     if (/^(0|2|3)/.test(c)) return "sz" + c;
     return "sh" + c;
   }
-  /* 单色深浅渐变（A股口径）：涨=红(浅→深)，跌=绿(浅→深)，幅度封顶 5%；
-     红绿只表达涨跌，不用于其他维度；平盘中性灰。 */
+  /* 柔和分档色阶（A股口径）：涨=暖红(暗→亮)，跌=冷绿(深→翠)，幅度封顶 5%；
+     红绿只表达涨跌；平盘/无数据用深灰偏蓝，避免长时间盯盘的视觉疲劳。
+     四档离散而非连续渐变：微(0~1)/小(1~3)/中(3~5)/强(>5)，微跌与深跌区分度更明显。 */
   function tmColor(pct) {
     var v = Number(pct) || 0;
-    if (Math.abs(v) < 0.005) return "rgba(110,118,132,0.42)";
-    var a = Math.min(Math.abs(v) / 5, 1);          // 0..1 强度
-    var light = 78 - a * 42;                        // 亮度 78%→36%，浅到深
-    var sat = 55 + a * 25;                          // 饱和度随强度升
-    var hue = v > 0 ? 4 : 152;                      // 红 / 绿
-    return "hsla(" + hue + "," + sat + "%," + light + "%,0.92)";
+    if (Math.abs(v) < 0.005) return "rgba(40,52,72,0.72)";   // 深灰偏蓝
+    var a = Math.abs(v);
+    var step = a < 1 ? 0 : (a < 3 ? 1 : (a < 5 ? 2 : 3));    // 四档
+    var hue = v > 0 ? 6 : 158;                                 // 暖红 / 冷绿
+    var sat = [36, 50, 64, 76][step];                          // 饱和度温和递增
+    var light = [72, 60, 47, 38][step];                        // 明度递减
+    return "hsla(" + hue + "," + sat + "%," + light + "%,0.90)";
   }
 
   /* RPS 分位色阶（与 rps.html 的 rpsTone 同一套 hue）：红=强主线，灰=中性，青/蓝=弱 */
   function rpsFill(v) {
-    if (v === null || v === undefined || isNaN(v)) return "rgba(120,130,145,0.55)";
-    if (v >= 90) return "rgba(255,45,45,0.88)";
-    if (v >= 80) return "rgba(255,107,53,0.78)";
-    if (v >= 70) return "rgba(255,179,51,0.68)";
-    if (v >= 50) return "rgba(118,132,148,0.50)";
-    if (v >= 40) return "rgba(34,187,170,0.55)";
-    return "rgba(68,136,204,0.62)";
+    if (v === null || v === undefined || isNaN(v)) return "rgba(40,52,72,0.62)"; // 深灰偏蓝
+    if (v >= 90) return "rgba(214,48,49,0.82)";   // 暖红·强主线
+    if (v >= 80) return "rgba(224,102,52,0.76)";
+    if (v >= 70) return "rgba(198,148,60,0.70)";
+    if (v >= 50) return "rgba(118,132,148,0.48)"; // 中性
+    if (v >= 40) return "rgba(38,150,142,0.60)";
+    return "rgba(52,112,164,0.66)";               // 冷蓝·弱
   }
   function rpsText(v) {
     if (v === null || v === undefined || isNaN(v)) return "#8b95a5";
@@ -198,7 +207,8 @@
   var snapIssue = null;
   var STOCK_BOX_MAX = 60;            // 单个板块热力图最多画多少个方块（太多名字挤成一团）
   var boardCloseFn = null;           // 单板块弹窗模式下的「关闭」回调（替代「返回全部板块」）
-  var colorMode = "rps";             // 板块上色口径：'rps'=RPS60 分位 / 'pct'=当日涨跌幅
+  var colorMode = "rps";             // 板块上色口径：'rps'=RPS 分位 / 'pct'=当日涨跌幅
+  var rpsPeriod = 60;                // RPS 上色周期：5 / 20 / 60 / 120
   var rpsMap = null;                 // { codeLower: {n,r60,r20,r5,r120,f} }，由宿主页面内联
   var rpsNameIdx = null;             // 名称 → 条目（新浪源的板块代码与东财不同，按名称兜底）
   var rpsAsOf = "";                  // RPS 基准日（仅用于标注）
@@ -535,18 +545,25 @@
     }
     var srcLabel = src === "sina" ? "新浪" : (src === "tx" ? "腾讯" : "东财");
     var colorLabel = useRps
-      ? ("RPS60 强弱" + (rpsAsOf ? "（基准 " + rpsAsOf + "）" : "")
+      ? ("RPS" + rpsPeriod + " 强弱" + (rpsAsOf ? "（基准 " + rpsAsOf + "）" : "")
         + (matched < items.length * 0.6 && src !== "em"
           ? " · 板块源=" + srcLabel + "，仅名称匹配 " + matched + "/" + items.length + "，尝试东财源中…"
           : (matched < items.length ? " · RPS 已匹配 " + matched + "/" + items.length : "")))
       : "当日涨跌幅";
+    var periodBtns = [5, 20, 60, 120].map(function (p) {
+      return '<button data-cm="rps" data-p="' + p + '"' + (useRps && rpsPeriod === p ? ' class="on"' : '') +
+        (rpsMap ? '' : ' disabled title="未内联 RPS 数据"') + '>' + p + '日</button>';
+    }).join("");
+    var legend = useRps
+      ? '<span class="vmh-legend">弱<span class="vmh-legend-bar" style="background:linear-gradient(90deg,#346ca4,#26968e,#768494,#c6943c,#d66634,#d63031)"></span>强</span>'
+      : '<span class="vmh-legend">跌<span class="vmh-legend-bar" style="background:linear-gradient(90deg,hsl(158,76%,38%),hsl(158,50%,60%),#283448,hsl(6,50%,60%),hsl(6,76%,38%))"></span>涨</span>';
     elWrap.innerHTML =
       '<div class="vmh-group" style="grid-column:1/-1">' +
       '<div class="vmh-title"><span>' + (sectorType === "industry" ? "行业" : "概念") + '板块 · ' + items.length +
       '个 · 方块大小=' + mvLabel + ' / 颜色=' + colorLabel + '</span>' +
-      '<span style="display:flex;align-items:center;gap:8px;margin-left:auto">' +
+      '<span style="display:flex;align-items:center;gap:8px;margin-left:auto">' + legend +
       '<span class="vmh-seg" style="display:inline-flex;border:1px solid var(--vmh-line);border-radius:7px;overflow:hidden">' +
-      '<button data-cm="rps"' + (useRps ? ' class="on"' : '') + (rpsMap ? '' : ' disabled title="未内联 RPS 数据"') + '>RPS60</button>' +
+      periodBtns +
       '<button data-cm="pct"' + (useRps ? '' : ' class="on"') + '>当日涨幅</button></span>' +
       '<span class="vmh-src">点击板块 → 成分股</span></span></div>' +
       '<div class="vmh-canvas big"></div></div>';
@@ -554,25 +571,36 @@
     var W = cv.clientWidth || 900, H = cv.clientHeight || 340;
     var rects = tmLayout(items, W, H);
     cv.innerHTML = rects.map(function (r) {
-      var show = r.w > 36 && r.h > 28;
       var ri = rpsOf(r.code, r.name);
-      var bg = useRps ? rpsFill(ri && ri.r60) : tmColor(r.pct);
+      var rpv = ri ? ri["r" + rpsPeriod] : null;
+      var sel = rpv != null ? rpv : null;
+      /* 三档字号 + 名称宽度守卫：窄块放不下中文名就只留数值，靠 hover 看全名 */
+      var nameFit = r.name.length * (r.w > 48 && r.h > 30 ? 12 : 10) < r.w - 8;
+      var showVal = r.w > 34 && r.h > 20;
+      var showName = showVal && nameFit;
+      var sz = (r.w > 92 && r.h > 52) ? "sz-l" : ((r.w > 48 && r.h > 30) ? "sz-m" : "sz-s");
+      /* RPS 缺失兜底：用当日涨跌幅着色，不再一片灰 */
+      var bg = useRps ? (sel != null ? rpsFill(sel) : tmColor(r.pct)) : tmColor(r.pct);
       var txt = useRps
-        ? ("RPS " + ((ri && ri.r60 != null) ? ri.r60 : "—"))
+        ? (sel != null ? ("RPS " + sel) : (r.pct != null ? sign(r.pct) + fmt(r.pct) + "%" : "—"))
         : (sign(r.pct) + fmt(r.pct) + "%");
       var tipPlain = r.name + "  " + txt
         + (useRps && ri && ri.r20 != null ? ("  (20日 " + ri.r20 + (ri.f != null ? "  动能 " + (ri.f > 0 ? "+" : "") + ri.f : "") + ")") : "")
         + "  " + mvLabel + ":" + (r.mv ? (r.mv / 1e8).toFixed(0) + "亿" : "—") + "  点击看成分股";
-      var pctLine = !useRps && r.pct != null
+      var pctLine = (r.pct != null)
         ? '<div>当日涨跌 <b style="color:' + (r.pct > 0 ? "var(--vmh-up)" : "var(--vmh-down)") + '">' + sign(r.pct) + fmt(r.pct) + '%</b></div>' : '';
-      var rpsLine = useRps && ri && ri.r60 != null
-        ? '<div>RPS60 <b>' + ri.r60 + '</b>' + (ri.f != null ? ' · 动能 <b>' + (ri.f > 0 ? "+" : "") + ri.f + '</b>' : '') + '</div>' : '';
+      var rpsLine = useRps && ri
+        ? '<div>5/20/60/120日 <b>' + [ri.r5, ri.r20, ri.r60, ri.r120].map(function (x) { return x == null ? "—" : x; }).join(' / ') + '</b>'
+          + (ri.f != null ? ' · 动能 <b>' + (ri.f > 0 ? "+" : "") + ri.f + '</b>' : '')
+          + (sel == null ? ' <span style="color:var(--vmh-dim)">(本板块无RPS，按涨跌着色)</span>' : '') + '</div>' : '';
       var tipRich = '<b>' + r.name + '</b>' + pctLine + rpsLine
         + '<div>' + mvLabel + ' ' + (r.mv ? (r.mv / 1e8).toFixed(0) + '亿' : '—') + '</div>'
+        + (useRps && rpsAsOf ? '<div style="color:var(--vmh-dim)">RPS 基准 ' + rpsAsOf + '</div>' : '')
         + '<div style="color:var(--vmh-dim);margin-top:3px">点击看成分股</div>';
-      return '<div class="vmh-box" style="left:' + (r.x / W * 100) + '%;top:' + (r.y / H * 100) + '%;width:' + (r.w / W * 100) +
+      var glow = (!useRps && r.pct != null && r.pct >= 9.8) ? ' glow-up' : '';   // 涨停/接近涨停发光
+      return '<div class="vmh-box ' + sz + glow + '" style="left:' + (r.x / W * 100) + '%;top:' + (r.y / H * 100) + '%;width:' + (r.w / W * 100) +
         '%;height:' + (r.h / H * 100) + '%;background:' + bg + '" title="' + tipPlain + '" data-code="' + r.code + '" data-name="' + r.name + '" data-tip="' + tipRich.replace(/"/g, "&quot;") + '">' +
-        (show ? '<div class="tn">' + r.name + '</div><div class="tp">' + txt + '</div>' : "") + '</div>';
+        (showName ? '<div class="tn">' + r.name + '</div>' : "") + (showVal ? '<div class="tp">' + txt + '</div>' : "") + '</div>';
     }).join("");
     Array.prototype.forEach.call(cv.querySelectorAll(".vmh-box"), function (el) {
       el.onclick = function () {
@@ -588,6 +616,10 @@
         ev.stopPropagation();
         if (btn.disabled) return;
         colorMode = btn.dataset.cm;
+        if (colorMode === "rps" && btn.dataset.p) {
+          var p = parseInt(btn.dataset.p, 10);
+          if (p) rpsPeriod = p;                    // 切换 5/20/60/120 日周期
+        }
         renderBoardTreemap();
       };
     });
@@ -738,15 +770,19 @@
       items.sort(function (a, b) { return b.v - a.v; });
       var rects = tmLayout(items, W, H);
       cv.innerHTML = rects.map(function (r) {
-        var show = r.w > 14 && r.h > 24;
+        var sz = (r.w > 84 && r.h > 48) ? "sz-l" : ((r.w > 42 && r.h > 26) ? "sz-m" : "sz-s");
+        var nameFit = r.name.length * (sz === "sz-m" ? 12 : 10) < r.w - 6;
+        var showVal = r.w > 20 && r.h > 16;
+        var showName = showVal && nameFit;
         var tipPlain = r.name + ' ' + r.code + '  ' + sign(r.pct) + fmt(r.pct) + '%  流通市值:' + (r.mv / 1e8).toFixed(0) + '亿  点击看K线';
         var tipRich = '<b>' + r.name + '</b> <span style="color:var(--vmh-dim)">' + r.code + '</span>'
           + '<div>当日涨跌 <b style="color:' + (r.pct > 0 ? "var(--vmh-up)" : "var(--vmh-down)") + '">' + sign(r.pct) + fmt(r.pct) + '%</b></div>'
           + '<div>流通市值 ' + (r.mv / 1e8).toFixed(0) + '亿</div>'
           + '<div style="color:var(--vmh-dim);margin-top:3px">点击看K线</div>';
-        return '<div class="vmh-box" style="left:' + (r.x / W * 100) + '%;top:' + (r.y / H * 100) + '%;width:' + (r.w / W * 100) +
+        var glow = (r.pct >= 9.8) ? ' glow-up' : '';                 // 涨停发光 + 星标
+        return '<div class="vmh-box ' + sz + glow + '" style="left:' + (r.x / W * 100) + '%;top:' + (r.y / H * 100) + '%;width:' + (r.w / W * 100) +
           '%;height:' + (r.h / H * 100) + '%;background:' + tmColor(r.pct) + '" title="' + tipPlain + '" data-code="' + r.code + '" data-name="' + r.name + '" data-tip="' + tipRich.replace(/"/g, "&quot;") + '">' +
-          (show ? '<div class="tn">' + r.name + '</div><div class="tp">' + sign(r.pct) + fmt(r.pct) + '%</div>' : "") + '</div>';
+          (showName ? '<div class="tn">' + r.name + '</div>' : "") + (showVal ? '<div class="tp">' + sign(r.pct) + fmt(r.pct) + '%</div>' : "") + '</div>';
       }).join("");
       Array.prototype.forEach.call(cv.querySelectorAll(".vmh-box"), function (el) {
         if (el.dataset.tip) bindTip(el, el.dataset.tip);
