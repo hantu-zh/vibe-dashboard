@@ -1,8 +1,12 @@
-/* review_tabs.js v1 — 给每日自动重写的 ai_analysis.html / research.html 注入「原报告 ↔ 复盘页」Tab 壳
+/* review_tabs.js v2 — 给每日自动重写的 ai_analysis.html / research.html 注入多 Tab 壳
  * 设计要点：
  *  1. iframe 内不注入（?embed=1），防自我递归
  *  2. 原页 .container 搬到顶层 wrapper（不进 iframe），B 版 K 线弹窗 position:fixed 照常工作
  *  3. 站点根前缀由 boot 脚本算好（兼容 research.html 的 vibe-dashboard/ 镜像副本）
+ *  v2 变更：
+ *  - 支持 N 个扩展 Tab（TABS 配置），不再固定 1 个
+ *  - research.html 首个标签由「原报告」改为「投研信息」；其它页面仍为「原报告」
+ *  - 子页通过 postMessage({type:'rt-height'}) 上报高度，Tab 高度自适应
  */
 (function () {
   'use strict';
@@ -13,43 +17,91 @@
   var label = root.getAttribute('data-label') || '复盘页';
   var base = window.__SR__ || location.pathname.substring(0, location.pathname.lastIndexOf('/') + 1);
 
+  // 按页面文件名的 Tab 配置；未匹配的页面退化为「原报告 + data-label 单页」
+  var TABS = {
+    'research.html': {
+      originLabel: '投研信息',
+      extra: [
+        { label: '5步执行闸门', page: 'review_checklist.html' },
+        { label: '板块资金', page: 'sector_flow.html' }
+      ]
+    }
+  };
+
+  function currentFile() {
+    var p = location.pathname;
+    return p.substring(p.lastIndexOf('/') + 1) || 'index.html';
+  }
+
   function init() {
     var container = document.querySelector('.container');
     if (!container) return;
 
+    var cfg = TABS[currentFile()] || null;
+    var items = cfg
+      ? [{ label: cfg.originLabel, page: '' }].concat(
+          cfg.extra.filter(function (t) { return t && t.page; })
+        )
+      : [{ label: '原报告', page: '' }, { label: label, page: page }];
+
     var bar = document.createElement('div');
     bar.className = 'review-tabbar';
-    bar.innerHTML =
-      '<button type="button" class="rt-tab on" data-rt="origin">原报告</button>' +
-      '<button type="button" class="rt-tab" data-rt="extra">' + label + '</button>';
+    items.forEach(function (it, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rt-tab' + (i === 0 ? ' on' : '');
+      b.setAttribute('data-rt', String(i));
+      b.textContent = it.label;
+      bar.appendChild(b);
+    });
 
-    // Tab1：把原容器整体搬进 wrapper（仍在顶层 DOM，弹窗不受影响）
+    // Tab0：把原容器整体搬进 wrapper（仍在顶层 DOM，弹窗不受影响）
     var wrap = document.createElement('div');
     wrap.className = 'rt-pane rt-origin';
     container.parentNode.insertBefore(bar, container);
     container.parentNode.insertBefore(wrap, container);
     wrap.appendChild(container);
 
-    // Tab2：iframe 载入独立复盘页（永不覆盖）
-    var extra = document.createElement('div');
-    extra.className = 'rt-pane rt-extra';
-    extra.style.display = 'none';
-    var f = document.createElement('iframe');
-    f.className = 'rt-frame';
-    f.setAttribute('src', base + page + (page.indexOf('?') >= 0 ? '&' : '?') + 'embed=1');
-    f.setAttribute('loading', 'lazy');
-    extra.appendChild(f);
-    document.body.appendChild(extra);
+    // 其余 Tab：各自一个 iframe pane
+    var panes = [wrap], frames = [];
+    for (var i = 1; i < items.length; i++) {
+      if (!items[i].page) continue;
+      var pe = document.createElement('div');
+      pe.className = 'rt-pane rt-extra';
+      pe.style.display = 'none';
+      var f = document.createElement('iframe');
+      f.className = 'rt-frame';
+      f.setAttribute('src', base + items[i].page +
+        (items[i].page.indexOf('?') >= 0 ? '&' : '?') + 'embed=1');
+      f.setAttribute('loading', 'lazy');
+      pe.appendChild(f);
+      document.body.appendChild(pe);
+      panes.push(pe);
+      frames.push(f);
+    }
 
     bar.addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('.rt-tab') : null;
       if (!btn) return;
-      var which = btn.getAttribute('data-rt');
+      var idx = parseInt(btn.getAttribute('data-rt'), 10) || 0;
       var tabs = bar.querySelectorAll('.rt-tab');
-      for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i] === btn);
-      wrap.style.display = (which === 'origin') ? '' : 'none';
-      extra.style.display = (which === 'extra') ? '' : 'none';
-      if (which === 'extra' && !f.dataset.loaded) { f.dataset.loaded = '1'; }
+      for (var k = 0; k < tabs.length; k++) tabs[k].classList.toggle('on', tabs[k] === btn);
+      for (var j = 0; j < panes.length; j++) panes[j].style.display = (j === idx) ? '' : 'none';
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) { window.scrollTo(0, 0); }
+    });
+
+    // 子页高度上报 -> 自适应（避免 iframe 内部再套一层滚动条）
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (!d || d.type !== 'rt-height' || typeof d.h !== 'number') return;
+      for (var n = 0; n < frames.length; n++) {
+        if (frames[n].contentWindow === e.source) {
+          var h = Math.max(600, Math.min(24000, Math.round(d.h)));
+          if (Math.abs(h - (parseInt(frames[n].style.height, 10) || 0)) < 8) return;
+          frames[n].style.height = h + 'px';
+          return;
+        }
+      }
     });
   }
 

@@ -1,0 +1,91 @@
+# 板块主力资金 · 收盘快照 + 周度成分股
+#
+# 数据源：同花顺数据中心（data.10jqka.com.cn/funds/hyzjl）90 个一级行业
+# 产物：
+#   sector_flow.json                    当日最新快照（页面读这个）
+#   sector_flow_history/YYYY-MM-DD.json 每日收盘归档（算「连续流入天数」）
+#   sector_members.json                 90 行业成分股（含流通市值/涨跌幅，热力图用）
+# 触发：
+#   北京 15:12 / 15:32（UTC 07:12 / 07:32，周一至周五）—— 收盘快照，第二次为丢调度兜底
+#   北京 周日 20:00（UTC 周日 12:00）—— 刷新成分股（新股上市/调样）
+# 说明：当日快照文件已存在时自动跳过，避免两次触发重复提交。
+name: sector fund flow
+
+on:
+  schedule:
+    - cron: '12 7 * * 1-5'
+    - cron: '32 7 * * 1-5'
+    - cron: '0 12 * * 0'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'snap（仅资金快照）| members（仅成分股）| both'
+        required: false
+        default: 'both'
+      force:
+        description: '强制重跑（忽略当日已存在检查）'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sector-fund-flow
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Resolve mode
+        id: m
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "$MODE" ]; then
+            echo "mode=$MODE" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event.schedule }}" = "0 12 * * 0" ]; then
+            echo "mode=members" >> $GITHUB_OUTPUT
+          else
+            echo "mode=snap" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Collect sector flow (snapshot)
+        if: steps.m.outputs.mode != 'members'
+        run: |
+          TODAY=$(TZ=Asia/Shanghai date +%F)
+          if [ -f "sector_flow_history/$TODAY.json" ] && [ "${{ github.event.inputs.force }}" != "true" ]; then
+            echo "::notice::今日快照 $TODAY 已存在，跳过采集"
+            exit 0
+          fi
+          python sector_flow.py
+
+      - name: Collect sector members (weekly)
+        if: steps.m.outputs.mode != 'snap'
+        run: |
+          if [ ! -f sector_flow.json ]; then echo "::error::缺 sector_flow.json"; exit 1; fi
+          python sector_members.py --workers 4
+
+      - name: Commit & push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5; do
+            git rebase --abort >/dev/null 2>&1 || true
+            git fetch origin main || { sleep 5; continue; }
+            git reset --mixed FETCH_HEAD
+            git add sector_flow.json sector_members.json sector_flow_history 2>/dev/null || true
+            if git diff --cached --quiet; then echo "无变化，跳过提交"; exit 0; fi
+            TS=$(TZ=Asia/Shanghai date +"%Y-%m-%d %H:%M")
+            git commit -m "chore: sector fund flow $TS"
+            if git push origin HEAD:main; then echo "推送成功（第 $i 次）"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::板块资金推送失败（重试 5 次）"; exit 1
