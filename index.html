@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Vibe Dashboard v0.0.52 (modular build) | site build 20261210b -->
+<!-- Vibe Dashboard v0.0.53 (modular build) | site build 20261210c -->
 <html lang="zh-CN">
 <head>
   <link rel="preconnect" href="https://qt.gtimg.cn" crossorigin>
@@ -5673,19 +5673,36 @@ function processConcepts(stockData) {
         .replace(/&/g, '&amp;').replace(/</g, '&lt;')
         .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
-    // 板块名点击 -> 站内 K 线弹窗（底层 push2his 90.BKxxxx，不依赖东财营销页 URL）
-    // 东财外链降级为名字后的 ↗ 小图标（见 normSectorRows 的 unify/cr 链接）
+    // 板块名点击 -> 成分股热力图（treemap）-> 热力图内点个股 -> 具体 K 线
+    // 入口只在行业/概念表格的 .sector-link 上（慢热行用 .sector-name，不命中）。
+    // code 可能为空（兜底数据源），按名字现查 BK 码再弹，避免「点了没反应」。
+    // 弹窗内个股点击由 market_heat.js mountBoard 默认走 window.openKline（kline_popup.js），已具备。
     function bindSectorKline() {
       const grid = document.getElementById('sector-grid');
       if (!grid || grid.__klineBound__) return;
       grid.__klineBound__ = true;
-      grid.addEventListener('click', function (e) {
+      grid.addEventListener('click', async function (e) {
         const el = e.target && e.target.closest ? e.target.closest('.sector-link') : null;
         if (!el) return;
-        const code = el.getAttribute('data-code');
-        const name = el.getAttribute('data-name') || el.textContent;
-        if (code && code !== 'undefined' && typeof window.openKlineModal === 'function') {
-          window.openKlineModal(code, name);
+        let code = String(el.getAttribute('data-code') || '').trim();
+        const name = el.getAttribute('data-name') || el.textContent || '';
+        const type = currentTab === 'concept' ? 'concept' : 'industry';
+        if (!code || code === 'undefined' || code === 'null') {
+          if (el.getAttribute('data-resolving') === '1') return;
+          el.setAttribute('data-resolving', '1');
+          try { if (window.vibeToast) window.vibeToast('正在解析「' + name + '」板块代码…'); } catch (err) {}
+          try { code = await window.resolveBoardCode(name); } catch (err) { code = ''; }
+          el.removeAttribute('data-resolving');
+          if (!code) {
+            try { if (window.vibeToast) window.vibeToast('未找到「' + name + '」的板块代码，暂时无法打开热力图'); } catch (err) {}
+            return;
+          }
+          el.setAttribute('data-code', code);
+        }
+        if (typeof window.openSectorHeat === 'function') {
+          window.openSectorHeat(code, name, type);
+        } else if (typeof window.vibeToast === 'function') {
+          window.vibeToast('成分股热力图组件未就绪，请刷新后重试');
         }
       });
     }
@@ -6184,10 +6201,10 @@ function updateSectors(sectors) {
       try { /* left gauge removed: sentiment split into breadth mini-panel */ } catch(e) {}
 
       try {
-        if (currentTab === 'slowrise') { sectorGridHeatType = null; updateSlowRise(slowRise); }
-        else if (currentTab === 'concept') renderSectorGridHeat('concept');
-        else renderSectorGridHeat('industry');
-      } catch(e) { console.error('[VIBE] sector grid render:', e); }
+        if (currentTab === 'slowrise') updateSlowRise(slowRise);
+        else if (currentTab === 'concept') updateConcepts(concepts);
+        else updateSectors(sectors);
+      } catch(e) { console.error('[VIBE] updateSectors:', e); }
 
       try { updateStocks(stocks); } catch(e) { console.error('[VIBE] updateStocks:', e); }
 
@@ -6252,45 +6269,6 @@ function updateSectors(sectors) {
     })();
 
 
-    /* ===== 板块热度追踪：行业 / 概念 tab 改用热力图（treemap） =====
-       用 market_heat.js 的独立入口 renderBoardGrid——它不碰组件单例，
-       不会和「市场异动 → 成分股弹窗」互相顶掉状态。慢热 tab 仍走原表格。 */
-    var sectorGridHeatType = null;      // 当前热力图口径：industry / concept / null(表格)
-    var sectorGridHeatWait = null;      // 等待 defer 脚本就绪的轮询句柄
-
-    function renderSectorGridHeat(type) {
-      var grid = document.getElementById('sector-grid');
-      if (!grid) return;
-      sectorGridHeatType = type;
-      var paint = function () {
-        if (sectorGridHeatType !== type) return;   // 期间用户已切到别的 tab，放弃这次渲染
-        try {
-          window.VibeMarketHeat.renderBoardGrid(grid, {
-            type: type,
-            onPick: function (code, name, t) {
-              try {
-                if (typeof window.openSectorHeat === 'function') window.openSectorHeat(code, name, t);
-                else if (window.vibeToast) window.vibeToast('成分股热力图组件未就绪，请刷新页面');
-              } catch (e) { console.warn('[VIBE] heat drill:', e); }
-            }
-          });
-        } catch (e) { console.error('[VIBE] renderSectorGridHeat:', e); }
-      };
-      if (window.VibeMarketHeat && window.VibeMarketHeat.renderBoardGrid) { paint(); return; }
-      /* 首屏 refreshAll 早于 defer 脚本执行：轮询等待（最多 ~6s），期间保留现有内容不闪 */
-      if (sectorGridHeatWait) return;
-      var tries = 0;
-      sectorGridHeatWait = setInterval(function () {
-        tries++;
-        if (window.VibeMarketHeat && window.VibeMarketHeat.renderBoardGrid) {
-          clearInterval(sectorGridHeatWait); sectorGridHeatWait = null; paint();
-        } else if (tries > 40) {
-          clearInterval(sectorGridHeatWait); sectorGridHeatWait = null;
-          console.warn('[VIBE] 热力图组件加载超时，板块热度追踪暂用原表格');
-        }
-      }, 150);
-    }
-
     // Tab switching
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -6309,16 +6287,15 @@ function updateSectors(sectors) {
 
           if (currentTab === 'slowrise') {
 
-            sectorGridHeatType = null;
             updateSlowRise(cachedData?.slowRise ?? []);
 
           } else if (currentTab === 'concept') {
 
-            renderSectorGridHeat('concept');
+            updateConcepts(cachedData?.concepts ?? []);
 
           } else {
 
-            renderSectorGridHeat('industry');
+            updateSectors(cachedData?.sectors ?? []);
 
           }
 
@@ -7227,7 +7204,7 @@ const SLOWRISE_SEED = {"2026-08-03":{"其他种植业":1,"综合电力设备商"
   <!-- MODULE: etf-embed -->
 <script id="etf-embed" type="application/json">
 {
-  "generated_at": "2026-12-11 08:48:53",
+  "generated_at": "2026-12-11 00:03:48",
   "count": 47,
   "etfs": [
     {
@@ -7886,7 +7863,7 @@ tant; }
     <script src="kline_popup.js?v=20261207a" defer></script>
 
     <!-- MODULE: sector-heat-modal (市场异动板块 → 成分股热力图，复用 market_heat.js) -->
-    <script src="market_heat.js?v=20261210b" defer></script>
+    <script src="market_heat.js?v=20261210c" defer></script>
 
     <!-- 市场异动板块 → 成分股热力图 弹窗 -->
     <style>

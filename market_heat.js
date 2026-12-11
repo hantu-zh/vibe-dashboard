@@ -859,89 +859,9 @@
     return api;
   }
 
-  /* ---------------------------- 独立渲染入口（宿主页局部挂载，如首页「板块热度追踪」） ----------------------------
-     与 mount / mountBoard 完全隔离：不写 elWrap / focusBoard / heatView / sectorType / sectorCache / timers 等单例，
-     避免与首页已有的「市场异动 → 成分股热力图」弹窗互相顶掉状态。
-     数据三源串行（东财→新浪→腾讯）；宿主页未内联 RPS，故只用当日涨跌幅配色。
-     opts: { type:'industry'|'concept', onPick(code,name,type), onStatus(msg) } */
-  function renderBoardGrid(host, opts) {
-    opts = opts || {};
-    if (typeof host === "string") host = document.getElementById(host);
-    if (!host) return Promise.resolve(null);
-    var type = opts.type === "concept" ? "concept" : "industry";
-    injectCss();
-    /* 静默刷新：已有画布时不先清空（避免 30s 定时重绘闪一下），数据回来后整块替换 */
-    var hadCanvas = !!host.querySelector(".vmh-canvas");
-    if (!hadCanvas) {
-      host.innerHTML = '<div class="vmh"><div class="vmh-wrap" style="display:block">' +
-        '<div class="vmh-group"><div class="vmh-title"><span>加载板块数据中…</span></div>' +
-        '<div class="vmh-canvas" style="height:300px"></div></div></div></div>';
-    }
-
-    var tries = [
-      function () { return fetchSectors(type).then(function (d) { return d && d.length ? { src: "em", d: d } : null; }); },
-      function () { return fetchSinaBoards(type).then(function (d) { return d && d.length ? { src: "sina", d: d } : null; }); },
-      function () { return fetchTencentBoards(type).then(function (d) { return d && d.length ? { src: "tx", d: d } : null; }); }
-    ];
-    function step(i) {
-      if (i >= tries.length) return Promise.resolve(null);
-      return tries[i]().then(function (r) { return r || step(i + 1); });
-    }
-    return step(0).then(function (r) {
-      if (!r) {
-        host.innerHTML = '<div class="vmh"><div class="vmh-loading">板块数据源不可达（东财/新浪/腾讯均未返回）' +
-          '<br><button class="vmh-back" style="margin-top:8px">↻ 重试</button></div></div>';
-        var rb = host.querySelector(".vmh-back");
-        if (rb) rb.onclick = function () { renderBoardGrid(host, opts); };
-        if (typeof opts.onStatus === "function") opts.onStatus("数据源不可达");
-        return null;
-      }
-      var mvLabel = r.src === "sina" ? "成交额(新浪源)" : (r.src === "tx" ? "等大(腾讯源)" : "流通市值");
-      var srcLabel = r.src === "sina" ? "新浪" : (r.src === "tx" ? "腾讯" : "东财");
-      var items = r.d.map(function (s) { return { code: s.code, name: s.name, pct: s.pct, mv: s.mv || 0, v: s.mv || 1 }; })
-        .sort(function (a, b) { return b.v - a.v; });
-      var legend = '<span class="vmh-legend">跌<span class="vmh-legend-bar" style="background:linear-gradient(90deg,hsl(158,76%,38%),hsl(158,50%,60%),#283448,hsl(6,50%,60%),hsl(6,76%,38%))"></span>涨</span>';
-      host.innerHTML = '<div class="vmh"><div class="vmh-wrap" style="display:block">' +
-        '<div class="vmh-group"><div class="vmh-title"><span>' + (type === "industry" ? "行业" : "概念") + '板块 · ' + items.length +
-        '个 · 方块大小=' + mvLabel + ' / 颜色=当日涨跌幅</span>' +
-        '<span style="display:flex;align-items:center;gap:8px;margin-left:auto">' + legend +
-        '<span class="vmh-src">' + srcLabel + ' · 点击看成分股</span></span></div>' +
-        '<div class="vmh-canvas" style="height:300px"></div></div></div></div>';
-      var cv = host.querySelector(".vmh-canvas");
-      var W = cv.clientWidth || 640, H = cv.clientHeight || 300;
-      var rects = tmLayout(items, W, H);
-      cv.innerHTML = rects.map(function (b) {
-        var nameFit = b.name.length * (b.w > 48 && b.h > 30 ? 12 : 10) < b.w - 8;
-        var showVal = b.w > 34 && b.h > 20;
-        var showName = showVal && nameFit;
-        var sz = (b.w > 92 && b.h > 52) ? "sz-l" : ((b.w > 48 && b.h > 30) ? "sz-m" : "sz-s");
-        var bg = tmColor(b.pct);
-        var txt = (b.pct != null) ? sign(b.pct) + fmt(b.pct) + "%" : "—";
-        var tip = '<b>' + b.name + '</b>' +
-          '<div>当日涨跌 <b style="color:' + (b.pct > 0 ? "var(--vmh-up)" : "var(--vmh-down)") + '">' + txt + '</b></div>' +
-          '<div>' + mvLabel + ' ' + (b.mv ? (b.mv / 1e8).toFixed(0) + '亿' : '—') + '</div>' +
-          '<div style="color:var(--vmh-dim);margin-top:3px">点击查看成分股热力图</div>';
-        var glow = (b.pct != null && b.pct >= 9.8) ? ' glow-up' : '';
-        return '<div class="vmh-box ' + sz + glow + '" style="left:' + (b.x / W * 100) + '%;top:' + (b.y / H * 100) +
-          '%;width:' + (b.w / W * 100) + '%;height:' + (b.h / H * 100) + '%;background:' + bg + '"' +
-          ' data-code="' + b.code + '" data-name="' + b.name + '" data-tip="' + tip.replace(/"/g, "&quot;") + '">' +
-          (showName ? '<div class="tn">' + b.name + '</div>' : "") + (showVal ? '<div class="tp">' + txt + '</div>' : "") + '</div>';
-      }).join("");
-      Array.prototype.forEach.call(cv.querySelectorAll(".vmh-box"), function (el) {
-        if (el.dataset.tip) bindTip(el, el.dataset.tip);
-        el.onclick = function () {
-          if (typeof opts.onPick === "function") opts.onPick(el.dataset.code, el.dataset.name, type);
-        };
-      });
-      if (typeof opts.onStatus === "function") opts.onStatus("OK " + items.length + "个 · " + srcLabel);
-      return r;
-    });
-  }
-
   /* ---------------------------- 对外 API ---------------------------- */
   var api = {
     mount: mount,
-    renderBoardGrid: renderBoardGrid,
     refresh: function () { return refreshSectors(); },
     setView: setHeatView,
     setType: function (t) { sectorType = t === "concept" ? "concept" : "industry"; },
