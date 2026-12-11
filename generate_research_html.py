@@ -81,8 +81,8 @@ REVIEW_TAB_BOOT = '''<div id="review-root" data-page="review_checklist.html" dat
 (function(){
   var p = location.pathname, key = '/vibe-dashboard/', i = p.indexOf(key);
   window.__SR__ = (i >= 0) ? p.substring(0, i + key.length) : (p.substring(0, p.lastIndexOf('/') + 1));
-  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = window.__SR__ + 'review_tabs.css?v=20261211b'; document.head.appendChild(l);
-  var s = document.createElement('script'); s.src = window.__SR__ + 'review_tabs.js?v=20261211b'; document.body.appendChild(s);
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = window.__SR__ + 'review_tabs.css?v=20261211c'; document.head.appendChild(l);
+  var s = document.createElement('script'); s.src = window.__SR__ + 'review_tabs.js?v=20261211c'; document.body.appendChild(s);
 })();
 </script>'''
 

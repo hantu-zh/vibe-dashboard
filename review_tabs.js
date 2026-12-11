@@ -18,7 +18,7 @@
   var page = root.getAttribute('data-page') || '';
   var label = root.getAttribute('data-label') || '复盘页';
   var base = window.__SR__ || location.pathname.substring(0, location.pathname.lastIndexOf('/') + 1);
-  var ASSET_VERSION = '20261211b';
+  var ASSET_VERSION = '20261211c';
 
   // 按页面文件名的 Tab 配置；未匹配的页面退化为「原报告 + data-label 单页」
   var TABS = {

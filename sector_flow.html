@@ -80,6 +80,12 @@
   .exp-x{margin-left:auto;background:none;border:1px solid rgba(255,255,255,.12);color:#8b93a1;font-size:11px;
     padding:2px 10px;border-radius:7px;cursor:pointer;font-family:inherit}
   .exp-x:hover{color:#fff;border-color:rgba(184,41,255,.5)}
+  .exp-toggle{margin-left:auto;background:rgba(34,199,224,.08);border:1px solid rgba(34,199,224,.28);color:#8fe8f5;
+    padding:3px 10px;border-radius:7px;font-size:11px;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .exp-toggle:hover{background:rgba(34,199,224,.16);border-color:rgba(34,199,224,.5)}
+  .exp-toggle.on{background:rgba(255,45,106,.14);border-color:rgba(255,45,106,.42);color:#ff9db5}
+  .exp-toggle.loading{opacity:.6;cursor:progress}
+  .exp-x{margin-left:0}
   .expmap{position:relative;height:360px;overflow:hidden;padding:4px}
   .tm{position:absolute;border-radius:3px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;
     cursor:pointer;border:1px solid rgba(0,0,0,.58);box-shadow:inset 0 0 0 1px rgba(255,255,255,.035);transition:filter .12s;color:#fff}
@@ -129,13 +135,15 @@
 <script>
 (function(){
 'use strict';
-var ASSET_VERSION = '20261211b';
+var ASSET_VERSION = '20261211c';
 var FLOW_CALIBER = '口径：主动买−主动卖（全单），非大单主力，与东财口径数值有差异，方向一致。';
 var BAR_CAP = 20; // 亿元：固定满格刻度，超过时截断并标记，避免顶部数值全部顶格
 var FLOW_URL = 'sector_flow.json';
 var MEM_URL  = 'sector_members.json';
 var state = { data:null, sortKey:'net', sortDir:-1 };
 var members = null, membersLoading = false;
+var flowOn = false, fundCache = {}, fundLoading = false;
+var FUND_TTL = 10 * 60 * 1000;
 
 function fmt(v, d){
   if (v === null || v === undefined || isNaN(v)) return '—';
@@ -239,6 +247,77 @@ document.querySelectorAll('thead th[data-k]').forEach(function(th){
   });
 });
 
+/* ---------- 个股资金色（新浪 JSONP，复用个股热力图同源） ---------- */
+function toTCode(code){
+  code = String(code || '');
+  if (/^6/.test(code)) return 'sh' + code;
+  if (/^[48]/.test(code)) return 'bj' + code;
+  return 'sz' + code;
+}
+function fetchFundFlow(code){
+  return new Promise(function(resolve){
+    var vn = '__sfff' + Date.now() + Math.floor(Math.random() * 1e5);
+    var s = document.createElement('script');
+    var done = false;
+    var cleanup = function(){ try { window[vn] = undefined; } catch(e){} s.remove(); clearTimeout(timer); };
+    var timer = setTimeout(function(){ if (done) return; done = true; cleanup(); resolve(null); }, 5000);
+    s.onload = function(){
+      if (done) return; done = true;
+      try {
+        var d = window[vn];
+        var rows = d && d.length ? d.map(function(x){
+          return { date:String(x.opendate || ''), net:parseFloat(x.r0_net) || 0, ratio:parseFloat(x.r0_ratio) || 0 };
+        }).filter(function(x){ return x.date; }).sort(function(a,b){ return a.date < b.date ? -1 : 1; }) : [];
+        cleanup();
+        resolve(rows.length ? rows[rows.length - 1] : null);
+      } catch(e){ cleanup(); resolve(null); }
+    };
+    s.onerror = function(){ if (done) return; done = true; cleanup(); resolve(null); };
+    s.src = 'https://vip.stock.finance.sina.com.cn/quotes_service/api/jsonp_v2.php/var%20' + vn
+      + '=/MoneyFlow.ssl_qsfx_zjlrqs?daima=' + encodeURIComponent(toTCode(code)) + '&r=' + Date.now();
+    document.head.appendChild(s);
+  });
+}
+function ensureFundBatch(stocks){
+  var need = stocks.filter(function(s){
+    var f = fundCache[s.code];
+    return !f || (Date.now() - f.at > FUND_TTL);
+  });
+  if (!need.length || fundLoading) return Promise.resolve(0);
+  fundLoading = true;
+  var idx = 0, got = 0;
+  function next(){
+    if (idx >= need.length){ fundLoading = false; return Promise.resolve(got); }
+    var batch = need.slice(idx, idx + 6); idx += 6;
+    return Promise.all(batch.map(function(s){
+      return fetchFundFlow(s.code).then(function(f){
+        if (f){ fundCache[s.code] = { net:f.net, ratio:f.ratio, at:Date.now() }; got++; }
+      });
+    })).then(next);
+  }
+  return next();
+}
+function flowBase(sec){
+  var vals = [];
+  (sec && sec.members || []).forEach(function(s){
+    var f = fundCache[s.code];
+    if (f) vals.push(Math.abs(f.ratio));
+  });
+  vals.sort(function(a,b){ return a - b; });
+  var v = vals.length ? vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.95))] : 0;
+  return v > 0 ? v : 0.02;
+}
+function fundColor(ratio, base){
+  if (ratio === null || ratio === undefined || !isFinite(ratio)) return 'rgba(74,82,98,.62)';
+  var n = Math.max(-1, Math.min(1, ratio / (base || 0.02)));
+  var a = Math.abs(n);
+  if (a < 0.06) return 'rgba(48,57,74,.78)';
+  var hue = n > 0 ? 348 : 189;
+  var sat = 42 + Math.round(a * 40);
+  var light = 48 - Math.round(a * 16);
+  return 'hsl(' + hue + ',' + sat + '%,' + light + '%)';
+}
+
 /* ---------- 热力图 ---------- */
 function chgColor(c){
   if (c === null || c === undefined) return 'rgba(110,116,128,.45)';
@@ -302,7 +381,9 @@ function drawMap(map, sec){
     return;
   }
   var m = sec.members.slice().sort(function(a,b){ return (b.mcap||0) - (a.mcap||0); });
+  var base = flowBase(sec);
   map.innerHTML = '';
+  map.setAttribute('data-color-mode', flowOn ? 'fund' : 'chg');
   var W = map.clientWidth, H = map.clientHeight;
   if (W < 50 || H < 50) return;
   var pad = 1.5;
@@ -316,8 +397,10 @@ function drawMap(map, sec){
     if (bw < 2 || bh < 2) return;
     var el = document.createElement('div');
     el.className = 'tm';
+    var ff = fundCache[s.code];
+    var color = flowOn ? fundColor(ff ? ff.ratio : null, base) : chgColor(s.chg);
     el.style.cssText = 'left:' + (c.x + pad) + 'px;top:' + (c.y + pad) + 'px;width:' + bw
-      + 'px;height:' + bh + 'px;background:' + chgColor(s.chg);
+      + 'px;height:' + bh + 'px;background:' + color;
     var area = bw * bh;
     var share = area / (W * H);
     var fs = Math.max(8.5, Math.min(15, Math.sqrt(area) / (share < 0.03 ? 4.2 : 3.4)));
@@ -325,12 +408,16 @@ function drawMap(map, sec){
     var nameTxt = s.name;
     if (maxChars < 2) nameTxt = '';
     else if (nameTxt.length > maxChars) nameTxt = nameTxt.slice(0, maxChars);
-    // 占全图面积 <3% 的方块只显示股票名，完整涨跌幅放 hover；避免小方块文字互相挤压。
-    var showChg = share >= 0.03 && (bh > fs * 2.5) && maxChars >= 3;
+    // 占全图面积 <3% 的方块只显示股票名，完整数值放 hover；避免小方块文字互相挤压。
+    var shownVal = flowOn ? (ff ? ff.ratio * 100 : null) : s.chg;
+    var showChg = share >= 0.03 && (bh > fs * 2.5) && maxChars >= 3 && (!flowOn || !!ff);
     el.innerHTML = (nameTxt ? '<div class="tm-n" style="font-size:' + fs.toFixed(1) + 'px">' + esc(nameTxt) + '</div>' : '')
-      + (showChg ? '<div class="tm-c" style="font-size:' + (fs * 0.85).toFixed(1) + 'px">' + fmt(s.chg) + '%</div>' : '');
-    el.setAttribute('aria-label', s.name + ' ' + s.code + '，涨跌 ' + fmt(s.chg) + '%，点击查看 K 线');
-    el.title = s.name + ' ' + s.code + '\n涨跌 ' + fmt(s.chg) + '%\n流通市值 '
+      + (showChg ? '<div class="tm-c" style="font-size:' + (fs * 0.85).toFixed(1) + 'px">' + fmt(shownVal) + '%</div>' : '');
+    var fundTip = flowOn ? ('\n主力净占比 ' + (ff ? fmt(ff.ratio * 100) + '%' : '—')
+      + (ff ? '\n主力净额 ' + fmt(ff.net / 10000, 2) + ' 亿' : '')) : '';
+    el.setAttribute('aria-label', s.name + ' ' + s.code + '，涨跌 ' + fmt(s.chg) + '%'
+      + (flowOn ? '，主力净占比 ' + (ff ? fmt(ff.ratio * 100) + '%' : '—') : '') + '，点击查看 K 线');
+    el.title = s.name + ' ' + s.code + '\n涨跌 ' + fmt(s.chg) + '%' + fundTip + '\n流通市值 '
       + (s.mcap == null ? '—' : s.mcap.toFixed(1)) + ' 亿\n成交额 '
       + (s.amount == null ? '—' : s.amount.toFixed(2)) + ' 亿\n点击查看 K 线';
     el.addEventListener('click', function(ev){
@@ -359,13 +446,42 @@ function toggleExpand(tr, code, name){
     + '<div class="exp-h"><span class="exp-t">' + esc(name) + '</span>'
     + '<span class="exp-s">净流入 ' + fmt(row.net) + ' 亿 · 涨跌 ' + fmt(row.chg) + '% · 成交 '
     + (row.amount == null ? '—' : row.amount.toFixed(1)) + ' 亿'
-    + ' · 方块面积 = 流通市值，颜色 = 涨跌幅，点方块看 K 线</span>'
+    + ' · 方块面积 = 流通市值，颜色 = ' + (flowOn ? '主力净占比（红流入 / 青流出）' : '涨跌幅') + '，点方块看 K 线'
+    + '<span id="fundStatus"></span></span>'
+    + '<button class="exp-toggle' + (flowOn ? ' on' : '') + '" type="button" aria-pressed="' + (flowOn ? 'true' : 'false') + '">资金色 ' + (flowOn ? '开' : '关') + '</button>'
     + '<button class="exp-x" type="button">收起</button></div>'
     + '<div class="expmap"><div class="sf-empty">成分股加载中…</div></div></div></td>';
   tr.parentNode.insertBefore(ex, tr.nextSibling);
   setTimeout(postHeight, 0);
 
   var map = ex.querySelector('.expmap');
+  var toggle = ex.querySelector('.exp-toggle');
+  var fundStatus = ex.querySelector('#fundStatus');
+  function paintToggle(){
+    toggle.textContent = '资金色 ' + (flowOn ? '开' : '关');
+    toggle.classList.toggle('on', flowOn);
+    toggle.setAttribute('aria-pressed', flowOn ? 'true' : 'false');
+  }
+  function loadFunds(all){
+    if (expandedCode !== code) return;
+    var sec = all && all.sectors ? all.sectors[code] : null;
+    drawMap(map, sec);
+    if (!flowOn || !sec || !sec.members || !sec.members.length) return;
+    toggle.classList.add('loading');
+    fundStatus.textContent = ' · 资金加载中…';
+    ensureFundBatch(sec.members).then(function(got){
+      if (expandedCode !== code) return;
+      toggle.classList.remove('loading');
+      fundStatus.textContent = got ? (' · 资金已更新 ' + got + ' 只') : ' · 资金暂不可用，显示中性色';
+      drawMap(map, sec);
+    });
+  }
+  toggle.addEventListener('click', function(ev){
+    ev.stopPropagation();
+    flowOn = !flowOn;
+    paintToggle();
+    if (members) loadFunds(members);
+  });
   ex.querySelector('.exp-x').addEventListener('click', function(ev){
     ev.stopPropagation(); collapseExpand();
   });
@@ -373,7 +489,7 @@ function toggleExpand(tr, code, name){
   ensureMembers(function(all){
     if (expandedCode !== code) return;   // 已被收起/切换
     if (!all) { map.innerHTML = '<div class="sf-empty">成分股数据不可用（sector_members.json 未生成）</div>'; return; }
-    drawMap(map, all.sectors ? all.sectors[code] : null);
+    loadFunds(all);
   });
 }
 
