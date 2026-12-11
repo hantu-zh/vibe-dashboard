@@ -45,8 +45,8 @@
   tbody tr.dn{background-color:rgba(34,199,224,var(--row-a,.06))}
   tbody tr.up td:first-child::before,tbody tr.dn td:first-child::before{
     content:'';position:absolute;left:0;top:0;bottom:0;width:3px;z-index:3}
-  tbody tr.up td:first-child::before{background:#ff2d6a;opacity:.85}
-  tbody tr.dn td:first-child::before{background:#22c7e0;opacity:.85}
+  tbody tr.up td:first-child::before{background:#ff2d6a;opacity:var(--bar-op,.85)}
+  tbody tr.dn td:first-child::before{background:#22c7e0;opacity:var(--bar-op,.85)}
   tbody td{padding:8px 12px;text-align:right;font-variant-numeric:tabular-nums;position:relative}
   td.name{text-align:left;padding-left:16px;font-weight:500;color:#e8e9ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   td.name .idx{font-size:10.5px;color:var(--faint);margin-left:6px;font-weight:400}
@@ -60,7 +60,7 @@
   .v-up{color:#ff5a7f;font-weight:600;text-shadow:0 0 8px rgba(255,90,127,.3)}
   .v-dn{color:#4fe0f5;font-weight:600;text-shadow:0 0 8px rgba(79,224,245,.35)}
   .v-amt{display:block;text-align:right;color:#9fa6b4}
-  td.stk{background:rgba(10,10,15,.58);border-left:1px solid rgba(255,255,255,.035)}
+  td.stk{background:#0f0f18;border-left:1px solid rgba(255,255,255,.035)}
   td.stk .pill{display:inline-block;min-width:48px;padding:1px 0;border-radius:7px;font-size:11.5px;font-weight:600;text-align:right;white-space:nowrap}
   td.stk .pill.one{background:transparent;color:#7d8491;font-weight:400}
   td.stk .pill.two{background:rgba(255,152,0,.06);color:#bda071;font-weight:500}
@@ -74,7 +74,9 @@
   tr.exp>td{padding:0!important;border-bottom:1px solid rgba(184,41,255,.16)}
   .expbox{width:100%}
   .exp-h{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid rgba(255,255,255,.05);
-    background:rgba(184,41,255,.045);flex-wrap:wrap}
+    flex-wrap:wrap}
+  .exp-h.up{background:rgba(255,45,106,.09)}
+  .exp-h.dn{background:rgba(34,199,224,.09)}
   .exp-t{font-size:13px;font-weight:600;color:#e8e9ee}
   .exp-s{font-size:11.5px;color:#8b93a1}
   .exp-x{margin-left:auto;background:none;border:1px solid rgba(255,255,255,.12);color:#8b93a1;font-size:11px;
@@ -135,14 +137,14 @@
 <script>
 (function(){
 'use strict';
-var ASSET_VERSION = '20261211c';
+var ASSET_VERSION = '20261211d';
 var FLOW_CALIBER = '口径：主动买−主动卖（全单），非大单主力，与东财口径数值有差异，方向一致。';
 var BAR_CAP = 20; // 亿元：固定满格刻度，超过时截断并标记，避免顶部数值全部顶格
 var FLOW_URL = 'sector_flow.json';
 var MEM_URL  = 'sector_members.json';
 var state = { data:null, sortKey:'net', sortDir:-1 };
 var members = null, membersLoading = false;
-var flowOn = false, fundCache = {}, fundLoading = false;
+var flowOn = true, fundCache = {}, fundLoading = false;  // 方案A：默认资金色，与左侧行业榜语义统一
 var FUND_TTL = 10 * 60 * 1000;
 
 function fmt(v, d){
@@ -155,24 +157,23 @@ function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c
 
 function ageTier(iso){
   var t = new Date(iso.replace(/-/g,'/')).getTime();
-  if (!t) return ['unknown',''];
+  if (!t) return ['unknown', null];
   var mins = (Date.now() - t) / 60000;
-  if (mins < 15) return ['fresh',''];
-  if (mins < 30) return ['stale',''];
-  if (mins < 60 * 14) return ['old',''];
-  return ['old',''];
+  if (mins < 25) return ['fresh', mins];
+  if (mins < 30) return ['stale', mins];
+  return ['old', mins];
 }
 
 function renderClock(){
   var d = state.data; if (!d) return;
   var el = document.getElementById('clock'), txt = document.getElementById('clockTxt');
-  var tier = ageTier(d.generated_at)[0];
+  var ai = ageTier(d.generated_at), tier = ai[0], mins = ai[1];
   el.className = 'sf-clock' + (tier === 'fresh' ? '' : ' ' + tier);
   var todayCST = new Date(Date.now() + (new Date().getTimezoneOffset() + 480) * 60000).toISOString().slice(0,10);
   var sameDay = (d.trade_date === todayCST);
   var label = d.generated_at.slice(5,19).replace('-', '/');
-  txt.textContent = (sameDay ? '抓取时间 ' : '最近快照 ') + label + ' · ' + d.count + ' 个行业'
-    + (tier === 'old' ? ' · 已超过 30 分钟' : '');
+  var ageTxt = (mins === null) ? '' : ' · 距今 ' + Math.max(0, Math.floor(mins)) + ' 分钟';
+  txt.textContent = (sameDay ? '抓取时间 ' : '最近快照 ') + label + ' · ' + d.count + ' 个行业' + ageTxt;
   el.title = '源站未提供独立数据时间；此处为本次成功抓取并生成快照的时间。';
 }
 
@@ -203,12 +204,13 @@ function render(){
     var w = Math.min(100, mag / BAR_CAP * 100);
     var capped = mag > BAR_CAP;
     var rowAlpha = (0.025 + 0.06 * Math.min(1, mag / BAR_CAP)).toFixed(3);
+    var barOp = (0.42 + 0.55 * Math.sqrt(Math.min(1, mag / 8))).toFixed(2);
     var stk = r.streak || 0;
     var pill = stk >= 3 ? '<span class="pill hot">' + stk + ' 天</span>'
              : stk === 2 ? '<span class="pill two">' + stk + ' 天</span>'
              : stk === 1 ? '<span class="pill one">1 天</span>'
              : '<span class="pill dash" title="今日净流入为负或快照历史不足；快照自 2026-12-11 起累计">—</span>';
-    return '<tr class="' + (up ? 'up' : 'dn') + '" style="--row-a:' + rowAlpha + '" data-code="' + r.code + '" data-name="' + esc(r.name) + '">'
+    return '<tr class="' + (up ? 'up' : 'dn') + '" style="--row-a:' + rowAlpha + ';--bar-op:' + barOp + '" data-code="' + r.code + '" data-name="' + esc(r.name) + '">'
       + '<td class="name">' + esc(r.name) + '<span class="idx">' + esc(r.code) + '</span></td>'
       + '<td><div class="barwrap"><div class="bar" style="width:' + w.toFixed(1) + '%"></div>'
       + '<span class="' + (up ? 'v-up' : 'v-dn') + '">' + fmt(r.net) + '</span>'
@@ -405,12 +407,16 @@ function drawMap(map, sec){
     var share = area / (W * H);
     var fs = Math.max(8.5, Math.min(15, Math.sqrt(area) / (share < 0.03 ? 4.2 : 3.4)));
     var maxChars = Math.max(0, Math.floor((bw - 4) / fs));
+    var nameLimit = (share < 0.05) ? 4 : 99;
     var nameTxt = s.name;
     if (maxChars < 2) nameTxt = '';
-    else if (nameTxt.length > maxChars) nameTxt = nameTxt.slice(0, maxChars);
+    else if (nameTxt.length > Math.min(maxChars, nameLimit)) {
+      var keep = Math.max(2, Math.min(maxChars, nameLimit) - 1);
+      nameTxt = nameTxt.slice(0, keep) + '…';
+    }
     // 占全图面积 <3% 的方块只显示股票名，完整数值放 hover；避免小方块文字互相挤压。
-    var shownVal = flowOn ? (ff ? ff.ratio * 100 : null) : s.chg;
-    var showChg = share >= 0.03 && (bh > fs * 2.5) && maxChars >= 3 && (!flowOn || !!ff);
+    var shownVal = s.chg;  // 方案A：文字恒为涨跌幅（中性色，靠正负号表方向）
+    var showChg = share >= 0.03 && (bh > fs * 2.5) && maxChars >= 3;
     el.innerHTML = (nameTxt ? '<div class="tm-n" style="font-size:' + fs.toFixed(1) + 'px">' + esc(nameTxt) + '</div>' : '')
       + (showChg ? '<div class="tm-c" style="font-size:' + (fs * 0.85).toFixed(1) + 'px">' + fmt(shownVal) + '%</div>' : '');
     var fundTip = flowOn ? ('\n主力净占比 ' + (ff ? fmt(ff.ratio * 100) + '%' : '—')
@@ -432,6 +438,10 @@ function drawMap(map, sec){
   setTimeout(postHeight, 0);
 }
 
+function colorLegendTxt(){
+  return '颜色=' + (flowOn ? '资金流（粉流入/青流出）' : '涨跌幅（红涨/青跌）') + '，数字=涨跌幅';
+}
+
 function toggleExpand(tr, code, name){
   if (expandedCode === code) { collapseExpand(); return; }
   collapseExpand();
@@ -443,10 +453,10 @@ function toggleExpand(tr, code, name){
   var ex = document.createElement('tr');
   ex.className = 'exp';
   ex.innerHTML = '<td colspan="4"><div class="expbox">'
-    + '<div class="exp-h"><span class="exp-t">' + esc(name) + '</span>'
+    + '<div class="exp-h ' + (row.net > 0 ? 'up' : 'dn') + '"><span class="exp-t">' + esc(name) + '</span>'
     + '<span class="exp-s">净流入 ' + fmt(row.net) + ' 亿 · 涨跌 ' + fmt(row.chg) + '% · 成交 '
     + (row.amount == null ? '—' : row.amount.toFixed(1)) + ' 亿'
-    + ' · 方块面积 = 流通市值，颜色 = ' + (flowOn ? '主力净占比（红流入 / 青流出）' : '涨跌幅') + '，点方块看 K 线'
+    + ' · 面积=流通市值，<span id="colorLegend">' + colorLegendTxt() + '</span>，点方块看 K 线'
     + '<span id="fundStatus"></span></span>'
     + '<button class="exp-toggle' + (flowOn ? ' on' : '') + '" type="button" aria-pressed="' + (flowOn ? 'true' : 'false') + '">资金色 ' + (flowOn ? '开' : '关') + '</button>'
     + '<button class="exp-x" type="button">收起</button></div>'
@@ -461,6 +471,7 @@ function toggleExpand(tr, code, name){
     toggle.textContent = '资金色 ' + (flowOn ? '开' : '关');
     toggle.classList.toggle('on', flowOn);
     toggle.setAttribute('aria-pressed', flowOn ? 'true' : 'false');
+    var lg = ex.querySelector('#colorLegend'); if (lg) lg.textContent = colorLegendTxt();
   }
   function loadFunds(all){
     if (expandedCode !== code) return;
@@ -517,6 +528,7 @@ document.getElementById('caliberInfo').addEventListener('keydown', function(e){ 
 window.__SECTOR_FLOW_VERSION__ = ASSET_VERSION;
 load();
 setInterval(load, 180000);
+setInterval(renderClock, 30000);  // 距今时间动态更新
 })();
 </script>
 </body>
