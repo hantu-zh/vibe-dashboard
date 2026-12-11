@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>资金流热力图 · 个股</title>
+<style>
+  :root{--bg:#0a0e16;--card:#111726;--line:rgba(0,229,255,.18);--txt:#dfe7f5;--dim:#8b95a5;--cyan:#00e5ff;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#12213a 0%,var(--bg) 60%);color:var(--txt);
+       font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:18px;}
+  .wrap{max-width:1180px;margin:0 auto;}
+  h1{font-size:19px;margin:0 0 6px;letter-spacing:.5px;}
+  h1 span{color:var(--cyan);}
+  .sub{font-size:12.5px;color:var(--dim);line-height:1.9;margin-bottom:14px;}
+  .sub b{color:#cfe6ff;font-weight:600;}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--dim);margin:10px 0 14px;}
+  .bar{display:inline-block;width:150px;height:9px;border-radius:5px;
+       background:linear-gradient(90deg,hsl(158,76%,38%),hsl(158,50%,60%),#283448,hsl(6,50%,60%),hsl(6,76%,38%));margin:0 6px;vertical-align:middle;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;}
+  #marketHeat{min-height:360px;}
+  /* 顶部标题里的“数据加载中”占位在直达页没有意义，隐藏（不影响模块本身） */
+  #marketHeat .vmh-title .vmh-src{display:none;}
+  .tip{margin-top:14px;font-size:12px;color:var(--dim);line-height:1.95;border-top:1px dashed rgba(255,255,255,.1);padding-top:10px;}
+  .tip code{background:rgba(0,229,255,.1);color:#9fe8ff;padding:1px 5px;border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>资金流热力图 · <span>个股</span></h1>
+  <div class="sub">
+    方块大小=流通市值，颜色=<b>主力净占比</b>（净流入红 / 净流出绿 / 近零中性灰），<b>▲▼ 为方向冗余标记</b>。
+    数据：新浪逐日主力资金（<code>r0_ratio</code>），按当日横截面 P95 稳健归一化。
+  </div>
+  <div class="legend">
+    净流出<span class="bar"></span>净流入
+    <span>· 资金色已默认开启</span>
+  </div>
+
+  <div class="card"><div id="marketHeat"></div></div>
+
+  <div class="tip">
+    点击任意方块 → 弹出该股 <b>近 30 个交易日资金时间矩阵</b>：可拖选区间看累计净额、点「▶ 回放」逐日推进、或跳到 K 线。<br>
+    若方块显示「…」，表示资金数据正在并发补拉，1–2 秒后自动上色。
+  </div>
+</div>
+
+<script>
+  window.MARKET_HEAT_OPTIONS = { defaultView: 'stocks' };
+</script>
+<script src="market_heat.js?v=20261211a" defer></script>
+<script>
+/* 打开即启用资金色：等「资金色 关」按钮出现后自动点一次。
+   模块内部 flowOn 是单例状态，开启后重绘不会回退，因此只需触发一次。 */
+(function () {
+  var done = false;
+  function tryOn() {
+    if (done) return;
+    var tag = document.querySelector('.vmh-fund-tag');
+    if (!tag) return;
+    if (tag.textContent.indexOf('关') >= 0) { tag.click(); done = true; }
+    else if (tag.textContent.indexOf('开') >= 0) { done = true; }
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var obs = new MutationObserver(tryOn);
+    var host = document.getElementById('marketHeat');
+    if (host) obs.observe(host, { childList: true, subtree: true });
+    var n = 0, t = setInterval(function () { tryOn(); if (done || ++n > 100) clearInterval(t); }, 300);
+  });
+})();
+</script>
+</body>
+</html>
