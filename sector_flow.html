@@ -26,18 +26,23 @@
     border-radius:10px;padding:11px 13px;font-size:11.5px;line-height:1.65;color:#b8bdc9;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.6)}
   .sf-tip b{color:#e6e7eb}
   .sf-tip .warn{color:#ffb547}
+  .sf-note{max-width:1400px;margin:8px auto 0;font-size:10.5px;color:#69717f;line-height:1.55}
+  .th-info{position:relative;display:inline-block;margin-left:4px;color:var(--dn);cursor:help;font-size:12px}
+  .th-info .sf-tip{top:22px;right:auto;left:50%;transform:translateX(-50%);width:min(350px,82vw)}
   .sf-wrap{max-width:1400px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
   table{width:100%;border-collapse:collapse;table-layout:fixed}
   thead th{position:sticky;top:0;background:#12121a;z-index:5;font-size:11.5px;font-weight:500;color:#7f8794;
     text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
   thead th:first-child{text-align:left;padding-left:16px;cursor:default}
   thead th:hover{color:#c9cede}
-  thead th .ar{font-size:9px;margin-left:3px;opacity:.9}
-  th.c-name{width:22%} th.c-net{width:30%} th.c-amt{width:24%} th.c-stk{width:24%}
+  thead th .ar{font-size:10px;margin-left:3px;color:var(--dn);opacity:.5;transition:opacity .12s,color .12s}
+  thead th:hover .ar{opacity:1}
+  thead th .ar.on{color:#ffb547;opacity:1;font-weight:700}
+  th.c-name{width:24%} th.c-net{width:34%} th.c-amt{width:auto} th.c-stk{width:76px}
   tbody tr{position:relative;border-bottom:1px solid rgba(255,255,255,.028);cursor:pointer;transition:background .14s}
   tbody tr:hover{background:rgba(184,41,255,.09)!important}
-  tbody tr.up{background:rgba(255,45,106,.075)}
-  tbody tr.dn{background:rgba(34,199,224,.085)}
+  tbody tr.up{background-color:rgba(255,45,106,var(--row-a,.055))}
+  tbody tr.dn{background-color:rgba(34,199,224,var(--row-a,.06))}
   tbody tr.up td:first-child::before,tbody tr.dn td:first-child::before{
     content:'';position:absolute;left:0;top:0;bottom:0;width:3px;z-index:3}
   tbody tr.up td:first-child::before{background:#ff2d6a;opacity:.85}
@@ -54,11 +59,14 @@
   .v-amt{color:#9fa6b4}
   .v-up{color:#ff5a7f;font-weight:600;text-shadow:0 0 8px rgba(255,90,127,.3)}
   .v-dn{color:#4fe0f5;font-weight:600;text-shadow:0 0 8px rgba(79,224,245,.35)}
-  .v-amt{color:#9fa6b4}
-  td.stk .pill{display:inline-block;min-width:44px;padding:1px 7px;border-radius:7px;font-size:11.5px;font-weight:600}
-  td.stk .pill.hot{background:rgba(255,45,106,.16);color:#ff7c9c}
-  td.stk .pill.warm{background:rgba(255,152,0,.14);color:#ffb547}
-  td.stk .pill.dash{background:rgba(255,255,255,.04);color:#4a505c;cursor:help}
+  .v-amt{display:block;text-align:right;color:#9fa6b4}
+  td.stk{background:rgba(10,10,15,.58);border-left:1px solid rgba(255,255,255,.035)}
+  td.stk .pill{display:inline-block;min-width:48px;padding:1px 0;border-radius:7px;font-size:11.5px;font-weight:600;text-align:right;white-space:nowrap}
+  td.stk .pill.one{background:transparent;color:#7d8491;font-weight:400}
+  td.stk .pill.two{background:rgba(255,152,0,.06);color:#bda071;font-weight:500}
+  td.stk .pill.hot{background:rgba(255,152,0,.15);color:#ffb547}
+  td.stk .pill.dash{background:transparent;color:#535a67;cursor:help}
+  .cap-mark{display:inline-block;margin-left:2px;font-weight:700;opacity:.8}
   .sf-empty{padding:40px;text-align:center;color:#4a505c}
   /* 行内展开的热力图 */
   tr.exp{background:#0b0b13!important;cursor:default}
@@ -74,14 +82,14 @@
   .exp-x:hover{color:#fff;border-color:rgba(184,41,255,.5)}
   .expmap{position:relative;height:360px;overflow:hidden;padding:4px}
   .tm{position:absolute;border-radius:3px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    cursor:pointer;border:1px solid rgba(0,0,0,.35);transition:filter .12s;color:#fff}
+    cursor:pointer;border:1px solid rgba(0,0,0,.58);box-shadow:inset 0 0 0 1px rgba(255,255,255,.035);transition:filter .12s;color:#fff}
   .tm:hover{filter:brightness(1.3);z-index:9;outline:1px solid rgba(255,255,255,.6)}
-  .tm-n{font-weight:600;white-space:nowrap;line-height:1.15;text-shadow:0 1px 3px rgba(0,0,0,.55)}
-  .tm-c{opacity:.92;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+  .tm-n{font-weight:600;white-space:nowrap;line-height:1.15;text-shadow:0 1px 3px rgba(0,0,0,.55);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .tm-c{opacity:.92;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.55);max-width:100%;overflow:hidden;text-overflow:ellipsis}
   @media(max-width:820px){
     body{padding:10px}
     th.c-amt,td.amt{display:none}
-    th.c-name{width:34%} th.c-net{width:40%} th.c-stk{width:26%}
+    th.c-name{width:36%} th.c-net{width:auto} th.c-stk{width:70px}
     .sf-caliber{display:none}
   }
 </style>
@@ -106,7 +114,7 @@
     <thead>
       <tr>
         <th class="c-name">行业</th>
-        <th class="c-net" data-k="net">主力净流入（亿元）<span class="ar" id="ar-net">▼</span></th>
+        <th class="c-net" data-k="net">主力净流入（亿元）<span class="th-info" id="caliberInfo" tabindex="0" aria-label="查看资金口径说明">ⓘ<span class="sf-tip" id="caliberText"></span></span><span class="ar on" id="ar-net">▼</span></th>
         <th class="c-amt" data-k="amount">成交金额（亿元）<span class="ar" id="ar-amount"></span></th>
         <th class="c-stk" data-k="streak">连续流入<span class="ar" id="ar-streak"></span></th>
       </tr>
@@ -114,12 +122,16 @@
     <tbody id="tbody"><tr><td colspan="4" class="sf-empty">加载中…</td></tr></tbody>
   </table>
 </div>
+<div class="sf-note" id="caliberNote"></div>
 
 <div class="sf-modal" id="modal" style="display:none"></div>
 
 <script>
 (function(){
 'use strict';
+var ASSET_VERSION = '20261211b';
+var FLOW_CALIBER = '口径：主动买−主动卖（全单），非大单主力，与东财口径数值有差异，方向一致。';
+var BAR_CAP = 20; // 亿元：固定满格刻度，超过时截断并标记，避免顶部数值全部顶格
 var FLOW_URL = 'sector_flow.json';
 var MEM_URL  = 'sector_members.json';
 var state = { data:null, sortKey:'net', sortDir:-1 };
@@ -138,7 +150,7 @@ function ageTier(iso){
   if (!t) return ['unknown',''];
   var mins = (Date.now() - t) / 60000;
   if (mins < 15) return ['fresh',''];
-  if (mins < 25) return ['stale',''];
+  if (mins < 30) return ['stale',''];
   if (mins < 60 * 14) return ['old',''];
   return ['old',''];
 }
@@ -150,17 +162,20 @@ function renderClock(){
   el.className = 'sf-clock' + (tier === 'fresh' ? '' : ' ' + tier);
   var todayCST = new Date(Date.now() + (new Date().getTimezoneOffset() + 480) * 60000).toISOString().slice(0,10);
   var sameDay = (d.trade_date === todayCST);
-  var label = d.generated_at.slice(5,16).replace('-', '/');
-  txt.textContent = (sameDay ? '数据 ' : '收盘 ') + label + ' · ' + d.count + ' 个行业'
-    + (tier === 'old' ? ' · 已非当日实时' : '');
+  var label = d.generated_at.slice(5,19).replace('-', '/');
+  txt.textContent = (sameDay ? '抓取时间 ' : '最近快照 ') + label + ' · ' + d.count + ' 个行业'
+    + (tier === 'old' ? ' · 已超过 30 分钟' : '');
+  el.title = '源站未提供独立数据时间；此处为本次成功抓取并生成快照的时间。';
 }
 
 function sortRows(rows){
   var k = state.sortKey, dir = state.sortDir;
   return rows.slice().sort(function(a,b){
     var va = a[k], vb = b[k];
-    if (va === null || va === undefined) va = -Infinity;
-    if (vb === null || vb === undefined) vb = -Infinity;
+    var na = va === null || va === undefined, nb = vb === null || vb === undefined;
+    if (na && nb) return (b.net||0) - (a.net||0);
+    if (na) return 1; // 无连续流入记录始终沉底，不随升降序跳回顶部
+    if (nb) return -1;
     if (va === vb) return (b.net||0) - (a.net||0);
     return (va - vb) * dir;
   });
@@ -171,27 +186,25 @@ function render(){
   collapseExpand();
   renderClock();
   var rows = sortRows(d.sectors || []);
-  // 流入/流出各自归一化：跨方向不可比，但同方向强弱一眼可见
-  var maxUp = 0, maxDn = 0;
-  rows.forEach(function(r){
-    var n = r.net || 0;
-    if (n > 0) maxUp = Math.max(maxUp, n); else maxDn = Math.max(maxDn, -n);
-  });
+  // 固定 20 亿满格刻度：前几名不会全部顶满，超过满格时只截断条形、不截断真实数字。
   var tb = document.getElementById('tbody');
   var html = rows.map(function(r){
     var n = r.net || 0;
     var up = n > 0;
-    var denom = up ? maxUp : maxDn;
-    // 对数刻度：资金流长尾极重（最大 -109.73，其余多为个位数），线性刻度会让小值条形消失
-    var w = denom > 0 ? Math.min(100, Math.log(1 + Math.abs(n)) / Math.log(1 + denom) * 100) : 0;
+    var mag = Math.abs(n);
+    var w = Math.min(100, mag / BAR_CAP * 100);
+    var capped = mag > BAR_CAP;
+    var rowAlpha = (0.025 + 0.06 * Math.min(1, mag / BAR_CAP)).toFixed(3);
     var stk = r.streak || 0;
     var pill = stk >= 3 ? '<span class="pill hot">' + stk + ' 天</span>'
-             : stk >= 1 ? '<span class="pill warm">' + stk + ' 天</span>'
-             : '<span class="pill dash" title="今日净流入为负，连续流入中断；快照自 2026-12-11 起累计">—</span>';
-    return '<tr class="' + (up ? 'up' : 'dn') + '" data-code="' + r.code + '" data-name="' + esc(r.name) + '">'
+             : stk === 2 ? '<span class="pill two">' + stk + ' 天</span>'
+             : stk === 1 ? '<span class="pill one">1 天</span>'
+             : '<span class="pill dash" title="今日净流入为负或快照历史不足；快照自 2026-12-11 起累计">—</span>';
+    return '<tr class="' + (up ? 'up' : 'dn') + '" style="--row-a:' + rowAlpha + '" data-code="' + r.code + '" data-name="' + esc(r.name) + '">'
       + '<td class="name">' + esc(r.name) + '<span class="idx">' + esc(r.code) + '</span></td>'
       + '<td><div class="barwrap"><div class="bar" style="width:' + w.toFixed(1) + '%"></div>'
-      + '<span class="' + (up ? 'v-up' : 'v-dn') + '">' + fmt(r.net) + '</span></div></td>'
+      + '<span class="' + (up ? 'v-up' : 'v-dn') + '">' + fmt(r.net) + '</span>'
+      + (capped ? '<span class="cap-mark" title="条形已截断：超过 20 亿满格刻度；数字为真实金额">&gt;</span>' : '') + '</div></td>'
       + '<td class="amt"><span class="v-amt">' + (r.amount == null ? '—' : r.amount.toFixed(1)) + '</span></td>'
       + '<td class="stk">' + pill + '</td></tr>';
   }).join('');
@@ -216,8 +229,11 @@ document.querySelectorAll('thead th[data-k]').forEach(function(th){
     if (state.sortKey === k) state.sortDir = -state.sortDir;
     else { state.sortKey = k; state.sortDir = -1; }
     ['net','amount','streak'].forEach(function(kk){
-      document.getElementById('ar-' + kk).textContent =
-        (kk === state.sortKey ? (state.sortDir < 0 ? '▼' : '▲') : '');
+      var ar = document.getElementById('ar-' + kk);
+      ar.textContent = (kk === state.sortKey ? (state.sortDir < 0 ? '▼' : '▲') : '');
+      ar.classList.toggle('on', kk === state.sortKey);
+      th.parentNode.querySelector('[data-k="' + kk + '"]').setAttribute('aria-sort',
+        kk === state.sortKey ? (state.sortDir < 0 ? 'descending' : 'ascending') : 'none');
     });
     render();
   });
@@ -303,14 +319,17 @@ function drawMap(map, sec){
     el.style.cssText = 'left:' + (c.x + pad) + 'px;top:' + (c.y + pad) + 'px;width:' + bw
       + 'px;height:' + bh + 'px;background:' + chgColor(s.chg);
     var area = bw * bh;
-    var fs = Math.max(8.5, Math.min(15, Math.sqrt(area) / 3.4));
+    var share = area / (W * H);
+    var fs = Math.max(8.5, Math.min(15, Math.sqrt(area) / (share < 0.03 ? 4.2 : 3.4)));
     var maxChars = Math.max(0, Math.floor((bw - 4) / fs));
     var nameTxt = s.name;
     if (maxChars < 2) nameTxt = '';
     else if (nameTxt.length > maxChars) nameTxt = nameTxt.slice(0, maxChars);
-    var showChg = (bh > fs * 2.2) && maxChars >= 3 && area > 1500;
+    // 占全图面积 <3% 的方块只显示股票名，完整涨跌幅放 hover；避免小方块文字互相挤压。
+    var showChg = share >= 0.03 && (bh > fs * 2.5) && maxChars >= 3;
     el.innerHTML = (nameTxt ? '<div class="tm-n" style="font-size:' + fs.toFixed(1) + 'px">' + esc(nameTxt) + '</div>' : '')
       + (showChg ? '<div class="tm-c" style="font-size:' + (fs * 0.85).toFixed(1) + 'px">' + fmt(s.chg) + '%</div>' : '');
+    el.setAttribute('aria-label', s.name + ' ' + s.code + '，涨跌 ' + fmt(s.chg) + '%，点击查看 K 线');
     el.title = s.name + ' ' + s.code + '\n涨跌 ' + fmt(s.chg) + '%\n流通市值 '
       + (s.mcap == null ? '—' : s.mcap.toFixed(1)) + ' 亿\n成交额 '
       + (s.amount == null ? '—' : s.amount.toFixed(2)) + ' 亿\n点击查看 K 线';
@@ -323,6 +342,7 @@ function drawMap(map, sec){
     frag.appendChild(el);
   });
   map.appendChild(frag);
+  setTimeout(postHeight, 0);
 }
 
 function toggleExpand(tr, code, name){
@@ -343,6 +363,7 @@ function toggleExpand(tr, code, name){
     + '<button class="exp-x" type="button">收起</button></div>'
     + '<div class="expmap"><div class="sf-empty">成分股加载中…</div></div></div></td>';
   tr.parentNode.insertBefore(ex, tr.nextSibling);
+  setTimeout(postHeight, 0);
 
   var map = ex.querySelector('.expmap');
   ex.querySelector('.exp-x').addEventListener('click', function(ev){
@@ -373,6 +394,11 @@ window.addEventListener('resize', postHeight);
 setTimeout(postHeight, 400);
 setTimeout(postHeight, 1500);
 
+document.getElementById('caliberText').textContent = FLOW_CALIBER;
+document.getElementById('caliberNote').textContent = FLOW_CALIBER;
+document.getElementById('caliberInfo').addEventListener('click', function(e){ e.stopPropagation(); });
+document.getElementById('caliberInfo').addEventListener('keydown', function(e){ e.stopPropagation(); });
+window.__SECTOR_FLOW_VERSION__ = ASSET_VERSION;
 load();
 setInterval(load, 180000);
 })();

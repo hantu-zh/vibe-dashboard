@@ -1,4 +1,4 @@
-/* review_tabs.js v2 — 给每日自动重写的 ai_analysis.html / research.html 注入多 Tab 壳
+/* review_tabs.js v3 — 给每日自动重写的 ai_analysis.html / research.html 注入多 Tab 壳
  * 设计要点：
  *  1. iframe 内不注入（?embed=1），防自我递归
  *  2. 原页 .container 搬到顶层 wrapper（不进 iframe），B 版 K 线弹窗 position:fixed 照常工作
@@ -7,6 +7,8 @@
  *  - 支持 N 个扩展 Tab（TABS 配置），不再固定 1 个
  *  - research.html 首个标签由「原报告」改为「投研信息」；其它页面仍为「原报告」
  *  - 子页通过 postMessage({type:'rt-height'}) 上报高度，Tab 高度自适应
+ *  v3 变更：
+ *  - iframe 增加资产版本 query，避免 sector_flow.html 长期命中旧 CDN 缓存
  */
 (function () {
   'use strict';
@@ -16,6 +18,7 @@
   var page = root.getAttribute('data-page') || '';
   var label = root.getAttribute('data-label') || '复盘页';
   var base = window.__SR__ || location.pathname.substring(0, location.pathname.lastIndexOf('/') + 1);
+  var ASSET_VERSION = '20261211b';
 
   // 按页面文件名的 Tab 配置；未匹配的页面退化为「原报告 + data-label 单页」
   var TABS = {
@@ -72,7 +75,7 @@
       var f = document.createElement('iframe');
       f.className = 'rt-frame';
       f.setAttribute('src', base + items[i].page +
-        (items[i].page.indexOf('?') >= 0 ? '&' : '?') + 'embed=1');
+        (items[i].page.indexOf('?') >= 0 ? '&' : '?') + 'embed=1&v=' + ASSET_VERSION);
       f.setAttribute('loading', 'lazy');
       pe.appendChild(f);
       document.body.appendChild(pe);
