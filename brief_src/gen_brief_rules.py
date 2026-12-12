@@ -495,6 +495,45 @@ def review_section():
             "data_date": E["trade_date"], "metrics": [], "lines": lines}
 
 
+# ---------- 全周小结（仅周五期，数据汇总口径） ----------
+def weekly_section():
+    """周五期专属：用本周历史序列汇总大盘/资金/共振，插在结尾前。
+    数据由 fetch 层 build_weekly 派生，非周五或周数据不全则整段缺席。
+    """
+    wk = D.get("weekly")
+    if not wk:
+        return None
+    lines = ["最后补一段本周小结。"]
+    pct = wk.get("hs300_pct")
+    if pct is not None:
+        d = "涨" if pct >= 0 else "跌"
+        lines.append(f"沪深300全周{d}{abs(pct):.1f}%，从上周五的{wk['hs300_prev_fri']:.0f}点到本周五的{wk['hs300_last']:.0f}点，"
+                     f"周内高点{wk['hs300_high']:.0f}、低点{wk['hs300_low']:.0f}。")
+    rf, rl = wk.get("regime_first"), wk.get("regime_last")
+    if rf is not None and rl is not None:
+        if rf == rl:
+            lines.append(f"跨资产共振整周维持在{rf}档，没有切换档位。")
+        else:
+            lines.append(f"跨资产共振从周初的{rf}档走到周末的{rl}档，"
+                         + ("档位抬升，谨慎度要跟着上调。" if rl > rf else "档位回落，压力有所缓解。"))
+    delta = wk.get("ratio_delta")
+    if delta is not None:
+        rd = wk.get("ratio_date") or ""
+        tail = f"（截至{rd[5:7]}月{rd[8:10]}日，比指数晚一个交易日）" if len(rd) >= 10 else ""
+        lines.append(f"ETF资金比率全周从{wk['ratio_prev']:.1f}到{wk['ratio_last']:.1f}，"
+                     + ("抬升" if delta >= 0 else "回落") + f"{abs(delta):.1f}{tail}。")
+    if len(lines) == 1:
+        return None
+    metrics = []
+    if pct is not None:
+        metrics.append({"k": "沪深300周涨跌", "v": f"{pct:+.2f}%", "c": "up" if pct >= 0 else "down"})
+    if delta is not None:
+        metrics.append({"k": "资金比率周变化", "v": f"{delta:+.1f}", "c": "up" if delta >= 0 else "down"})
+    head = "本周沪深300" + ("收涨" if (pct or 0) >= 0 else "收跌") + f"{abs(pct or 0):.1f}%" if pct is not None else "本周市场回顾"
+    return {"id": "weekly", "label": "本周小结", "headline": head,
+            "metrics": metrics, "lines": lines}
+
+
 def main():
     # 期号=数据交易日（快照 trade_date），标题日期与"数据截至"永远一致；
     # 早上/深夜补跑自动归到正确期号，不再出现"标题12-2、数据12-1"错位
@@ -508,6 +547,7 @@ def main():
     act = activity_section()      # breadth stale 时的备选顶上
     cf = confirm_section()
     rv = review_section()         # 突发/重大事件点评（按期号注入，无则缺席）
+    wk = weekly_section()         # 全周小结（仅周五期）
 
     # 开场只交待数据日与本期覆盖范围；缺段处理留在内部门控，不在公共口径里强调
     degraded = [n for n, s in (("跨资产", rg), ("市场宽度", bd), ("大盘技术", ch)) if s is None]
@@ -536,6 +576,7 @@ def main():
             *([rg] if rg else []),
             *([cf] if cf else []),
             *([rv] if rv else []),
+            *([wk] if wk else []),
             {"id": "closing", "label": "结尾", "headline": "风险提示", "metrics": [],
              "lines": [
                  "以上就是今天的简报。",
@@ -547,7 +588,7 @@ def main():
     chars = sum(len(l) for s in brief["sections"] for l in s["lines"])
     (HERE / "brief.json").write_text(json.dumps(brief, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"OK -> brief.json  ({n} 句 / {chars} 字)")
-    for x in (etf, vt, bd, act, ch, gj, rg, cf, rv):
+    for x in (etf, vt, bd, act, ch, gj, rg, cf, rv, wk):
         if x:
             print(x["id"] + (" [备选]" if x.get("fallback") else "") + ":", x["headline"])
     print("已跳过(stale):", "， ".join(degraded) if degraded else "无")

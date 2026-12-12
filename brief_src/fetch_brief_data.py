@@ -376,6 +376,60 @@ def fetch_macro():
     return {"captured_at": datetime.now(CST).isoformat(timespec="seconds"), "items": items}
 
 
+def build_weekly(snap, sig, reg, tdate):
+    """数据交易日所在自然周的周度指标（仅周五期使用）。
+    全部从已抓取的 snap/sig/reg 历史序列派生，不新增网络请求。
+    ETF 资金比率受 T+1 份额口径影响，最新点可能落后 tdate 一日，照实记录其日期。
+    """
+    try:
+        if tdate.weekday() != 4:
+            return None
+    except Exception:
+        return None
+    mon = tdate - timedelta(days=4)
+    prev_fri = mon - timedelta(days=3)
+    dates, hs, rr = reg.get("dates") or [], reg.get("hs300") or [], reg.get("regime") or []
+    if not dates or not hs or len(dates) != len(hs):
+        return None
+    idx = {d: i for i, d in enumerate(dates)}
+    i_end = idx.get(tdate.isoformat())
+    if i_end is None:
+        return None
+    i_prev = idx.get(prev_fri.isoformat())
+    week = [(d, hs[i], rr[i] if i < len(rr) else None)
+            for i, d in enumerate(dates) if mon.isoformat() <= d <= tdate.isoformat()]
+    if not week:
+        return None
+    out = {
+        "week_start": mon.isoformat(),
+        "week_end": tdate.isoformat(),
+        "trade_days": len(week),
+        "hs300_high": round(max(x[1] for x in week), 2),
+        "hs300_low": round(min(x[1] for x in week), 2),
+        "hs300_last": round(week[-1][1], 2),
+        "regime_first": week[0][2],
+        "regime_last": week[-1][2],
+    }
+    if i_prev is not None:
+        out["hs300_prev_fri"] = round(hs[i_prev], 2)
+        out["hs300_pct"] = round((hs[i_end] / hs[i_prev] - 1) * 100, 2) if hs[i_prev] else None
+    # signal 的 T+1 份额口径：最新点常落后 tdate 一日，取 <= tdate 的最后一点
+    sd, sr = sig.get("dates") or [], sig.get("ratio") or []
+    sidx = {d: i for i, d in enumerate(sd)}
+    j_end = sidx.get(tdate.isoformat())
+    if j_end is None:
+        cands = [i for i, d in enumerate(sd) if d <= tdate.isoformat()]
+        j_end = max(cands) if cands else None
+    j_prev = sidx.get(prev_fri.isoformat())
+    if j_end is not None and j_end < len(sr):
+        out["ratio_last"] = round(sr[j_end], 2)
+        out["ratio_date"] = sd[j_end]
+        if j_prev is not None and j_prev < len(sr):
+            out["ratio_prev"] = round(sr[j_prev], 2)
+            out["ratio_delta"] = round(sr[j_end] - sr[j_prev], 2)
+    return out
+
+
 def build():
     raw = {}
     # 可选源：失败降级为 None，绝不阻断主简报（veto + 大盘分析三块）
@@ -550,8 +604,11 @@ def build():
     }
     macro = fetch_macro()
 
+    weekly = build_weekly(snap, sig, reg, etf_date)
+
     digest = {
         "fetched_at": datetime.now(CST).isoformat(timespec="seconds"),
+        "weekly": weekly,
         "stale_flags": stale,
         "expected_trade_date": expected.isoformat(),
         "etf": etf,
@@ -576,6 +633,7 @@ def build():
         f"新鲜度: {stale}  (期望交易日 {expected}；数据日不等即拦截，任一 true 不得出稿)",
         "",
         "## ETF 资金观测台",
+        f"- 本周小结: {json.dumps(weekly, ensure_ascii=False)}" if weekly else "- 本周小结: 非周五期，无",
         f"- 交易日 {etf['trade_date']} | 核心池成交 {etf['core_amount_yi']} 亿 / 20日均量 {etf['ma20_yi']} 亿 = {etf['ratio20']}× / 60日 {etf['ratio60']}×",
         f"- 全池净申购 {etf['total_flow_yi']} 亿 | 核心池上涨 {etf['up_count']}/{etf['core_count']} | 流入类别 {etf['inflow_cats']}",
         f"- 当日: 净申赎 {etf['today']['net_flow_yi']} 亿 | 全池涨/跌 {etf['today']['all_up']}/{etf['today']['all_down']} "
