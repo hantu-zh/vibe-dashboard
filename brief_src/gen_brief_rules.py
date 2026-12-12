@@ -522,6 +522,18 @@ def weekly_section():
         tail = f"（截至{rd[5:7]}月{rd[8:10]}日，比指数晚一个交易日）" if len(rd) >= 10 else ""
         lines.append(f"ETF资金比率全周从{wk['ratio_prev']:.1f}到{wk['ratio_last']:.1f}，"
                      + ("抬升" if delta >= 0 else "回落") + f"{abs(delta):.1f}{tail}。")
+    # 本周重大金融事件：复用 inject_reviews 的 headline，压缩成一句"事件 + 对A股影响"的口径
+    wr = D.get("weekly_reviews") or []
+    if wr:
+        ev = []
+        for r in wr[:2]:
+            h = (r.get("headline") or "").split("·")[-1].strip()
+            if h:
+                ev.append(h)
+        if ev:
+            lines.append("重大金融事件方面，" + "、".join(ev) + "。"
+                         "对A股，这类外围变化主要影响风险偏好和节奏，"
+                         "资金底与周度纪律的判断不变，先记下来继续跟。")
     if len(lines) == 1:
         return None
     metrics = []

@@ -605,10 +605,24 @@ def build():
     macro = fetch_macro()
 
     weekly = build_weekly(snap, sig, reg, etf_date)
+    # 本周重大金融事件（复用人工注入口 reviews，按数据交易日本周过滤）
+    weekly_reviews = []
+    if weekly:
+        try:
+            inj = json.loads((HERE / "event_inject.json").read_text(encoding="utf-8"))
+            ws, we = weekly["week_start"], weekly["week_end"]
+            weekly_reviews = [
+                {"date": r.get("date"), "headline": r.get("headline")}
+                for r in (inj.get("reviews") or [])
+                if r.get("date") and ws <= r["date"] <= we and r.get("headline")
+            ]
+        except Exception as e:
+            print(f"weekly_reviews skipped: {type(e).__name__}: {e}", file=sys.stderr)
 
     digest = {
         "fetched_at": datetime.now(CST).isoformat(timespec="seconds"),
         "weekly": weekly,
+        "weekly_reviews": weekly_reviews,
         "stale_flags": stale,
         "expected_trade_date": expected.isoformat(),
         "etf": etf,
