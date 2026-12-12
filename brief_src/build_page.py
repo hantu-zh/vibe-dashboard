@@ -72,7 +72,7 @@ def hl_kw(t):
 GLOSS = [
     ("资金底", "简报的资金信号灯：ETF 处在阶段低位、同时出现资金净流入迹象时点亮。只标状态，不是买点。"),
     ("净申购", "申购金额减赎回金额。为正＝净流入（钱进来），为负＝净流出（钱离开）。"),
-    ("资金比率", "核心池20只ETF近20个交易日累计净申购占总市值的百分比。不是单日流入，是滚动存量温度；越高说明这段时间资金越集中地进来。需配合历史分位和指数位置一起看，分位极高属极端承接区，不等于买点。"),
+    ("资金比率", "核心池20只ETF近20个交易日累计净申购占总市值的百分比。不是单日流入，是滚动存量温度；越高说明这段时间资金越集中地进来。需配合历史分位和指数位置一起看，分位极高属极端承接区，不等于买点。", "fig"),
     ("双确认", "融资余额周环比与指数周环比在同一周一起向下，记一次双确认；连续走满 4 周才触发否决纪律。"),
     ("融资", "两融中的融资余额：借钱买股票的资金量，代表杠杆资金的风险偏好。"),
     ("中枢", "缠论概念：股价反复成交形成的密集成本区间。价格在中枢上沿偏强、下沿偏弱。"),
@@ -85,7 +85,84 @@ GLOSS = [
     ("分位", "当前数值在历史区间里的百分位置，「中枢高分位」即处于历史偏高位置。"),
     ("宽基", "覆盖全行业的宽口径指数基金，如沪深300、科创50；与行业主题基金相对。"),
 ]
-GLOSS_JSON = json.dumps([{"t": t, "d": d} for t, d in GLOSS], ensure_ascii=False)
+def gloss_figure():
+    """资金比率词条的富文本图（纯 HTML/CSS，无外链）：口径公式 + 当期读数 + 读法 + 口径提醒。
+    数字取 digest 的 weekly（周五期）；非周五退到 etf.signal 的当期 ratio，不显示周变化。
+    图随每期 digest 自动更新，不写死任何数值。"""
+    wk = D.get("weekly") or {}
+    sig = ((D.get("etf") or {}).get("signal") or {})
+    prev, last, delta = wk.get("ratio_prev"), wk.get("ratio_last"), wk.get("ratio_delta")
+    rdate = wk.get("ratio_date") or ""
+    if last is None:
+        last = sig.get("ratio")
+        rdate = sig.get("date") or ""
+    pct = lambda v: ("%.1f%%" % v) if isinstance(v, (int, float)) else "—"
+    if isinstance(delta, (int, float)) and isinstance(last, (int, float)):
+        dcolor = "#d92b2b" if delta >= 0 else "#1a9c62"  # A股习惯：涨红跌绿
+        head = (f'本周读数 <b style="color:{dcolor}">{delta:+.1f}</b>'
+                f'　{pct(prev)} → <b>{pct(last)}</b>')
+        body = (f'{pct(last)} 的意思是：过去20个交易日，核心ETF净申购额相当于池子总市值的 {pct(last)}。'
+                f'本周{"抬升" if delta >= 0 else "回落"}{abs(delta):.1f}，说明这一周新进的钱'
+                f'{"明显多于" if delta >= 0 else "少于"}滚出窗口的旧数据。')
+        dtail = f'（截至 {rdate[5:7]}月{rdate[8:10]}日，比指数晚一个交易日）' if len(rdate) >= 10 else ""
+    else:
+        head = f'当期读数 <b>{pct(last)}</b>'
+        dtail = f'（截至 {rdate[5:7]}月{rdate[8:10]}日）' if len(rdate) >= 10 else ""
+        body = (f'{pct(last)} 的意思是：过去20个交易日，核心ETF净申购额相当于池子总市值的 {pct(last)}；'
+                f'不是单日流入，是滚动存量温度。')
+    return (
+        '<div class="gfig">'
+        '<div class="gf-eq">资金比率 = 近20日净申购 ÷ 总市值</div>'
+        '<div class="gf-row">'
+        '<div class="gf-box num"><b>分子 · 近20日净申购</b><span>20只核心ETF 真实净流入</span></div>'
+        '<div class="gf-op">÷</div>'
+        '<div class="gf-box den"><b>分母 · 核心池总市值</b><span>这20只ETF的最新规模</span></div>'
+        '<div class="gf-op">=</div>'
+        '<div class="gf-box res"><b>资金比率 %</b><span>越高＝流入越猛</span></div>'
+        '</div>'
+        f'<div class="gf-sub">{head}{dtail}</div>'
+        '<div class="gf-line"></div>'
+        '<div class="gf-h">怎么读这个数</div>'
+        f'<div class="gf-p">{body}</div>'
+        '<div class="gf-p">配合历史分位和指数位置一起看：资金分位越高＝流入越极端；指数越低＝越像底部承接。极端承接区不等于买点。</div>'
+        '<div class="gf-note">口径提醒：ETF份额是 T+1 口径，当天的申赎次日才计入，所以资金比率天然比指数晚一个交易日。</div>'
+        '</div>'
+    )
+
+
+# 其余词条的专属读法/提醒（富文本解释框）
+RICH_TIPS = {
+    "资金底": "只标记「资金在低位承接」这一状态，不代表买点；要与指数位置、分位一起看，极端承接也可能是反弹兑现前的最后一波。",
+    "净申购": "看正负方向即可：正＝钱进来，负＝钱离开；净申购是流量，资金比率是它的20日滚动存量，两者别混用。",
+    "双确认": "关键在「同一周一起向下」和「连续走满4周」两个条件，缺一次都不算；触发后切防御档，是纪律不是预测。",
+    "融资": "融资余额上升＝杠杆资金加仓、风险偏好抬升；下降＝降杠杆。它和指数周环比的配合决定双确认是否成立。",
+    "中枢": "缠论里价格反复成交的密集区。上沿偏强、下沿偏弱；简报只讲当前处于上沿还是下沿，不预测突破方向。",
+    "存量托底": "看的是「厚度」不是「当日动作」，逐日变化很小；短期波动别用它解释，它衡量的是长期承接力量。",
+    "国家队": "俗称，指汇金等官方资金。走弱时买 ETF 托底，持仓披露滞后，只能看存量规模，不能预测入场时点。",
+    "否决": " veto 纪律走满后的风控状态：按规则切防御档、降仓少动；它是纪律触发，不是对后市方向的判断。",
+    "共振": "海外波动与国内趋势同向叠加，档位越高波动越容易被放大；共振抬升时更要按纪律控节奏，不追涨杀跌。",
+    "连板": "连板数越多，短线情绪越热，同时分歧也越大；它是情绪温度计，不是买入依据。",
+    "防御档": "触发否决纪律后的仓位策略：降仓、少动、等信号明确。它是应对状态的动作，不是看空预测。",
+    "分位": "把当前值放进历史区间排位置：分位高＝偏高，分位低＝偏低。资金分位要和指数分位交叉看，单看一个容易误读。",
+    "宽基": "覆盖全行业的宽口径指数基金（沪深300、科创50等），与行业主题基金相对；简报核心池以宽基为主，代表整体资金温度。",
+}
+
+
+def gloss_rich(term, desc):
+    """全部词条统一富文本：定义 + 专属读法/提醒；资金比率走带数据的口径图。"""
+    if term == "资金比率":
+        return gloss_figure()
+    extra = RICH_TIPS.get(term, "")
+    return ('<div class="gfig plain">'
+            f'<div class="gf-p">{desc}</div>'
+            + (f'<div class="gf-note">{extra}</div>' if extra else '')
+            + '</div>')
+
+
+GLOSS_JSON = json.dumps(
+    [{"t": t, "d": d, "fig": gloss_rich(t, d)}
+     for x in GLOSS for t, d in [x[:2]]],
+    ensure_ascii=False)
 _GLOSS_ORDER = sorted(range(len(GLOSS)), key=lambda i: -len(GLOSS[i][0]))
 
 
@@ -339,10 +416,29 @@ h2{{font-size:18px;font-weight:600;margin:4px 0 14px}}
 .ev-desc{{color:var(--sub);font-size:13px}}
 .ev-note{{font-size:12px;color:#9ca3af;margin:2px 0 10px}}
 .gterm{{border-bottom:1px dashed var(--accent);cursor:help;color:var(--accent);font-weight:500}}
-#tip{{position:fixed;display:none;max-width:280px;background:#111827;color:#f9fafb;
-font-size:13px;line-height:1.65;padding:10px 13px;border-radius:10px;z-index:30;
+#tip{{position:fixed;display:none;max-width:min(90vw,470px);width:max-content;background:#111827;color:#f9fafb;
+font-size:13px;line-height:1.65;padding:11px 14px;border-radius:10px;z-index:30;
 box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:auto}}
 #tip b{{color:#fbbf24;margin-right:6px;font-weight:600}}
+#tip .gfig{{font-size:12px;line-height:1.6;color:#e5e7eb}}
+#tip .gf-eq{{font-weight:700;color:#fff;font-size:13px;margin-bottom:9px;letter-spacing:.2px}}
+#tip .gf-row{{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}}
+#tip .gf-box{{flex:1;min-width:104px;border-radius:8px;padding:7px 9px;border:1px solid}}
+#tip .gf-box b{{display:block;font-size:11px;margin-bottom:2px}}
+#tip .gf-box span{{display:block;font-size:10px;color:#9ca3af;line-height:1.5}}
+#tip .gf-box.num{{background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.45)}}
+#tip .gf-box.num b{{color:#93c5fd}}
+#tip .gf-box.den{{background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.45)}}
+#tip .gf-box.den b{{color:#6ee7b7}}
+#tip .gf-box.res{{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.5)}}
+#tip .gf-box.res b{{color:#fcd34d}}
+#tip .gf-op{{display:flex;align-items:center;color:#94a3b8;font-size:16px;font-weight:600}}
+#tip .gf-sub{{margin-top:9px;font-size:12px;color:#e5e7eb}}
+#tip .gf-line{{border-top:1px solid rgba(255,255,255,.15);margin:9px 0}}
+#tip .gf-h{{font-size:12px;color:#fbbf24;font-weight:600;margin-bottom:3px}}
+#tip .gf-p{{font-size:12px;color:#e5e7eb;margin:3px 0}}
+#tip .gf-note{{font-size:11px;color:#fcd34d;background:rgba(251,191,36,.1);
+border-left:2px solid #f59e0b;border-radius:0 6px 6px 0;padding:6px 9px;margin-top:8px}}
 .transcript{{font-size:15px;color:#374151;margin-top:6px}}
 .line{{display:block;position:relative;padding:3px 4px 3px 18px;border-radius:6px;
 cursor:pointer;transition:background .15s}}
@@ -481,7 +577,7 @@ const tip=document.getElementById('tip');
 function showTip(el){{
   const g=GLOSS[+el.dataset.g];
   if(!g)return;
-  tip.innerHTML='<b>'+g.t+'</b>'+g.d;
+  tip.innerHTML='<b>'+g.t+'</b>'+(g.fig||g.d);
   tip.style.display='block';
   const r=el.getBoundingClientRect();
   let x=r.left+r.width/2-tip.offsetWidth/2;
