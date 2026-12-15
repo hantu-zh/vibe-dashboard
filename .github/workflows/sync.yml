@@ -375,11 +375,12 @@ jobs:
               gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/bond_stock_gap.yml/dispatches" -f ref=main \
                 && echo ">> 已触发 bond_stock_gap 刷新" || echo ">> 触发 bond_stock_gap 失败（不影响主链路）"
             fi
-            # brief 发布 watchdog：北京 09-13 点、每小时第一次 sync（M<15）按期号检查当期简报，
+            # brief 发布 watchdog：北京 07-13 点、每小时前两次 sync（M<30）按期号检查当期简报，
+            # 覆盖 brief_auto 三条 schedule（07:00/07:20/07:40）全部丢档的情形，最早 07:02 补发。
             # 未发布则 dispatch brief_auto。workflow_dispatch 不受 GITHUB_TOKEN 触发限制，
             # 可绕开 GitHub schedule 丢调度；brief_auto 自带按「期望交易日」的 gate，
             # 已发布则 skip，故重复 dispatch 不会重复生成（至多空跑一次）。
-            if [ "$H" -ge 9 ] && [ "$H" -le 13 ] && [ "$M" -lt 15 ]; then
+            if [ "$H" -ge 7 ] && [ "$H" -le 13 ] && [ "$M" -lt 30 ]; then
               BDATE=$(cd brief_src && python3 -c "
           from datetime import datetime
           import fetch_brief_data as f
