@@ -395,22 +395,9 @@ jobs:
             # auto_trader_daily cron=北京 19:10，GitHub 定时常丢档（实测 12-12~12-14 连续丢档）。
             # 引擎同日重复运行幂等（只盯市、不新建仓），非交易日自动跳过，故重复 dispatch 无副作用。
             if [ "$H" -ge 19 ] && [ "$H" -le 23 ] && [ "$M" -lt 30 ]; then
-              TDATE=$(python3 -c "
-import sys
-sys.path.insert(0, 'auto_trader')
-from datetime import datetime, timezone, timedelta
-import daily_run as d
-n = datetime.now(timezone(timedelta(hours=8)))
-print(n.date().isoformat() if d.is_trading_day(n.date()) else '')
-" 2>/dev/null || true)
+              TDATE=$(python3 -c "import sys;sys.path.insert(0,'auto_trader');from datetime import datetime,timezone,timedelta;import daily_run as d;n=datetime.now(timezone(timedelta(hours=8)));print(n.date().isoformat() if d.is_trading_day(n.date()) else '')" 2>/dev/null || true)
               if [ -n "$TDATE" ]; then
-                RUN_DATE=$(python3 -c "
-import json
-try:
-    print(json.load(open('trader_snapshot.json', encoding='utf-8')).get('run_date',''))
-except Exception:
-    print('')
-" 2>/dev/null || true)
+                RUN_DATE=$(python3 -c "import json;print(json.load(open('trader_snapshot.json',encoding='utf-8')).get('run_date',''))" 2>/dev/null || true)
                 if [ "$RUN_DATE" != "$TDATE" ]; then
                   gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/auto_trader_daily.yml/dispatches" -f ref=main \
                     && echo ">> 已 dispatch auto_trader_daily 补发 $TDATE 账本（当前 $RUN_DATE）" || echo ">> dispatch auto_trader_daily 失败（不影响主链路）"
