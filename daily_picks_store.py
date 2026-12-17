@@ -109,6 +109,21 @@ def save_daily_picks(strategy_name, stocks, task_time=None, data_date=None, extr
     # 2026-11-05: 允许调用方附加 status/reason 等状态字段（可选、向后兼容）。
     # 用于区分「真的没选出票」与「接口故障/时间预算用尽」，前端只读 time/picks。
     _record = {"time": task_time, "picks": stocks}
+    # [STAGE1a] 统一落盘点自动注入 fallback 水印（fallback 不静默）：
+    # 数据源降级时把来源/reason 写进记录 _meta，前端据此显示水印徽章。
+    try:
+        from data_source import get_source_trace
+        _trace = get_source_trace()
+        if isinstance(_trace, dict) and _trace.get("fallback_used"):
+            _fb_meta = dict(_record.get("_meta", {}))
+            _fb_meta["schema_version"] = 1
+            _fb_meta["fallback_used"] = True
+            _fb_meta["source"] = _trace.get("final_source")
+            _fb_meta["reason"] = _trace.get("reason")
+            _record["_meta"] = _fb_meta
+    except Exception:
+        pass
+
     if extra and isinstance(extra, dict):
         _record.update(extra)
 

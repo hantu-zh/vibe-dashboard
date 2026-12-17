@@ -10,6 +10,26 @@ from datetime import datetime
 
 ctx = ssl.create_default_context()
 ctx.check_hostname = False
+# === [STAGE1a] fallback 数据源轨迹（借鉴 Vibe-Trading provenance） ===
+# 只记录、不干预三级链骨架；reason 用封闭词表，绝不写上游原始报文。
+_SOURCE_TRACE = {"fallback_used": False, "reason": None, "final_source": None}
+_REASON_WHITELIST = frozenset({"empty", "timeout", "missing_field"})
+def _mark_fallback(reason, source):
+    try:
+        if reason not in _REASON_WHITELIST:
+            reason = "empty"
+        _SOURCE_TRACE["fallback_used"] = True
+        _SOURCE_TRACE["reason"] = _SOURCE_TRACE["reason"] or reason
+        _SOURCE_TRACE["final_source"] = source
+    except Exception:
+        pass
+def get_source_trace():
+    """返回本次进程数据源降级轨迹快照（供落盘点注入 _meta）。"""
+    try:
+        return dict(_SOURCE_TRACE)
+    except Exception:
+        return {"fallback_used": False, "reason": None, "final_source": None}
+
 ctx.verify_mode = ssl.CERT_NONE
 
 def safe_float(val, default=0.0):
@@ -185,10 +205,12 @@ def fetch_sina_batch(codes, batch_size=800):
 
     # Sina 被海外 runner 拦截时，用东方财富批量行情兜底（仅当 Sina 全空触发）
     if not result:
+        _mark_fallback("empty", "eastmoney")  # [STAGE1a] Sina 空结果降级
         print("[data_source] Sina 批量行情为空，改用东方财富备用源")
         result = fetch_em_batch_quotes(codes)
     # 东方财富也不可达时，腾讯行情作最后兜底（沙箱 / 受限网络下保证不空跑）
     if not result:
+        _mark_fallback("empty", "tencent")  # [STAGE1a] EM 也空，降级腾讯
         print("[data_source] 东方财富行情也为空，改用腾讯行情兜底")
         result = fetch_tencent_quotes(codes)
     return result
@@ -436,11 +458,13 @@ def fetch_em_flow_for_codes(codes, delay=0.05, deadline=None):
             if delay > 0 and (i + 1) % 10 == 0:
                 time.sleep(delay)
     else:
+        _mark_fallback("timeout", "tencent")  # [STAGE1a] EM 探活失败降级
         print("[data_source] 东财 push2 探活失败，整批改用腾讯兜底")
 
     # 东财缺失的（被限流 / 网络不可达）改用腾讯行情兜底，避免整批静默丢数据
     missing = [c for c in codes if c not in result]
     if missing:
+        _mark_fallback("empty", "tencent")  # [STAGE1a] EM 部分缺失降级
         print(f"东财资金流缺失 {len(missing)}/{len(codes)} 只，改用腾讯兜底")
         result.update(fetch_tencent_flow_for_codes(missing))
 

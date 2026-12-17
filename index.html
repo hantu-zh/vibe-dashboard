@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Vibe Dashboard v0.0.53 (modular build) | site build 20261211a -->
+<!-- Vibe Dashboard v0.0.54 (modular build) | site build 20261217a -->
 <html lang="zh-CN">
 <head>
   <link rel="preconnect" href="https://qt.gtimg.cn" crossorigin>
@@ -3499,7 +3499,7 @@ script[type="application/json"], script[type="text/json"], script[type="text/x-j
 
         <span style="color:rgba(255,255,255,0.4)">数据源:</span>
 
-        <span class="toolbar-badge">腾讯API</span> <span style="color:rgba(255,255,255,0.3);font-size:11px">v0.0.45</span>
+        <span class="toolbar-badge">腾讯API</span><span id="__fbWatermark" style="display:none;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#FCEBEB;color:#A32D2D;border:1px solid #f3c6c6" title="数据来源降级到备用源，非真实时数据">⚠ 备用数据</span> <span style="color:rgba(255,255,255,0.3);font-size:11px">v0.0.45</span>
 
         <span style="color:rgba(255,255,255,0.3);font-size:11px;margin-left:12px">|</span>
 
@@ -4130,6 +4130,26 @@ script[type="application/json"], script[type="text/json"], script[type="text/x-j
     // ============================================================
     //  loadDailyPicks - 加载 daily_picks.json 后用腾讯API刷新实时价格
     // ============================================================
+    // [STAGE1a] fallback 水印：扫描当日各策略记录 _meta.fallback_used，降级则显示徽章
+    window.__renderFbWatermark = function(data) {
+      var el = document.getElementById("__fbWatermark");
+      if (!el) return;
+      var today = new Date().toLocaleDateString("sv-SE");
+      var node = data && (data[today] || data[Object.keys(data||{}).filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k);}).sort().pop()]);
+      var fb = false, src = "", reason = "";
+      if (node && typeof node === "object") {
+        Object.keys(node).forEach(function(tk) {
+          var rec = node[tk];
+          var m = rec && rec._meta;
+          if (m && m.fallback_used) { fb = true; src = m.source || src; reason = m.reason || reason; }
+        });
+      }
+      if (fb) {
+        el.style.display = "inline-block";
+        el.textContent = "\u26a0 \u5907\u7528\u6570\u636e" + (src ? " \u00b7 " + src : "");
+        el.title = "\u6570\u636e\u6e90\u5df2\u964d\u7ea7\uff08" + (reason || "unknown") + "\uff09\uff0c\u6b64\u9875\u6570\u636e\u975e\u771f\u5b9e\u65f6";
+      } else { el.style.display = "none"; }
+    };
     async function loadDailyPicks() { console.log("[VIBE] START loadDailyPicks");
 
       try {
@@ -4199,6 +4219,8 @@ script[type="application/json"], script[type="text/json"], script[type="text/x-j
 
         if (!data) { console.error('[VIBE] All sources failed!'); return null; }
         window._dailyPicksData = data;
+        try { window.__renderFbWatermark && window.__renderFbWatermark(data); } catch(e) {}
+
         console.log("[VIBE] Data loaded, keys:", Object.keys(data), "| hasToday:", todayStr in data);
 
         console.log('[VIBE] todayStr:', todayStr, 'isWeekend:', isWeekend, 'isEarly:', isEarly);
