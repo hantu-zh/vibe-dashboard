@@ -1238,19 +1238,26 @@ def build():
     if _cur < zs["zd"]:
         _pos_desc = ('<b>下沿之下 <span class="em-g">%.1f%%</span></b>，属于<span class="em-g">向下离开中枢</span>的状态'
                      % ((zs["zd"] - _cur) / _cur * 100))
+        _advice = ('<b>方向向下、结构偏空</b>，此时防守优先、<b>注意控制仓位</b>，'
+                   '等日线底分型 + 笔背驰确认再谈转势，不抢反弹。')
     elif _cur > zs["zg"]:
         _pos_desc = ('<b>上沿之上 <span class="em-r">%.1f%%</span></b>，属于<span class="em-r">向上离开中枢</span>的状态'
                      % ((_cur - zs["zg"]) / _cur * 100))
+        _advice = ('<b>方向偏强但仍需放量站稳确认</b>，不宜当成趋势反转，'
+                   '<b>仓位随确认再逐步上调</b>，未站稳前不追高。')
     else:
         _dn = (_cur - zs["zd"]) / zs["zd"] * 100          # 现价相对下沿，正=在中枢内
         _up = (_cur - zs["zg"]) / zs["zg"] * 100          # 现价相对上沿，负=在上沿之下
         _near = "偏下沿" if _dn <= abs(_up) else "偏上沿"
         _pos_desc = ('<b>中枢内震荡（距下沿 <span class="em-y">+%.1f%%</span>、距上沿 <span class="em-y">%.1f%%</span>，%s）</b>，'
                      '尚未跌破下沿、也未站上上沿' % (_dn, _up, _near))
+        _advice = ('<b>方向不明、横盘震荡为主</b>，区间内多看少动、<b>注意控制仓位</b>，'
+                   '等放量站上上沿或跌破下沿再定方向；以上只讲位置、不预测涨跌。')
     _week_pos = "下方" if _cur < _wkd else ("上方" if _cur > _wkg else "区间内")
     concl.append('<b class="k">结构位置：</b>上证 <span class="em-y">%.2f</span>，处于日线最后一个中枢'
-                 '（<span class="em-y">%.0f–%.0f</span>）%s，周线同样位于中枢（<span class="em-y">%.0f–%.0f</span>）%s。' %
-                 (_cur, zs["zd"], zs["zg"], _pos_desc, _wkd, _wkg, _week_pos))
+                 '（<span class="em-y">%.0f–%.0f</span>）%s，周线同样位于中枢（<span class="em-y">%.0f–%.0f</span>）%s。'
+                 '<b>操作提示：</b>%s' %
+                 (_cur, zs["zd"], zs["zg"], _pos_desc, _wkd, _wkg, _week_pos, _advice))
     if wv:
         # C 浪目标位复用 elliott.fib_levels（grp=="ctarget"），与「支撑与压力位」章节数值同源
         ct = [x["price"] for x in elliott.fib_levels(wv, main["cur"]) if x["grp"] == "ctarget"]
