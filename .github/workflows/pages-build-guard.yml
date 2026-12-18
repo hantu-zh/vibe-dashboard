@@ -23,7 +23,7 @@ jobs:
           script: |
             const {owner, repo} = context.repo;
             const now = Date.now();
-            const {data: builds} = await github.rest.pages.listBuilds({owner, repo, per_page: 10});
+            const {data: builds} = await github.request('GET /repos/{owner}/{repo}/pages/builds', {owner, repo, per_page: 10});
             if (!builds || builds.length === 0) {
               core.info('no pages build found; skip');
               return;
@@ -40,5 +40,5 @@ jobs:
             }
             const age = ((now - new Date(stuck.created_at).getTime()) / 60000).toFixed(1);
             core.info('stuck build detected: commit=' + String(stuck.commit).slice(0,10) + ', age=' + age + 'min');
-            await github.rest.pages.requestBuild({owner, repo});
+            await github.request('POST /repos/{owner}/{repo}/pages/builds', {owner, repo});
             core.info('rebuild requested OK');
