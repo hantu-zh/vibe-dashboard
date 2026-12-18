@@ -1230,11 +1230,27 @@ def build():
     # 一、综合结论（置于开篇：先给结论，后文依次展开论证）
     parts.append('<h2>一、综合结论</h2>')
     concl = []
+    # 结构位置按现价与中枢 ZD/ZG 的真实关系动态描述，避免把「中枢内」误写成「下沿之下/向下离开」。
+    # 与概览卡片口径一致：距下沿用 (cur-zd)/zd，正=在中枢内偏下沿，负=已跌破。
+    _cur = main["cur"]
+    _wkd = main["week"]["zs_bi"][-1]["zd"]
+    _wkg = main["week"]["zs_bi"][-1]["zg"]
+    if _cur < zs["zd"]:
+        _pos_desc = ('<b>下沿之下 <span class="em-g">%.1f%%</span></b>，属于<span class="em-g">向下离开中枢</span>的状态'
+                     % ((zs["zd"] - _cur) / _cur * 100))
+    elif _cur > zs["zg"]:
+        _pos_desc = ('<b>上沿之上 <span class="em-r">%.1f%%</span></b>，属于<span class="em-r">向上离开中枢</span>的状态'
+                     % ((_cur - zs["zg"]) / _cur * 100))
+    else:
+        _dn = (_cur - zs["zd"]) / zs["zd"] * 100          # 现价相对下沿，正=在中枢内
+        _up = (_cur - zs["zg"]) / zs["zg"] * 100          # 现价相对上沿，负=在上沿之下
+        _near = "偏下沿" if _dn <= abs(_up) else "偏上沿"
+        _pos_desc = ('<b>中枢内震荡（距下沿 <span class="em-y">+%.1f%%</span>、距上沿 <span class="em-y">%.1f%%</span>，%s）</b>，'
+                     '尚未跌破下沿、也未站上上沿' % (_dn, _up, _near))
+    _week_pos = "下方" if _cur < _wkd else ("上方" if _cur > _wkg else "区间内")
     concl.append('<b class="k">结构位置：</b>上证 <span class="em-y">%.2f</span>，处于日线最后一个中枢'
-                 '（<span class="em-y">%.0f–%.0f</span>）<b>下沿之下 <span class="em-g">%.1f%%</span></b>，'
-                 '属于<span class="em-g">向下离开中枢</span>的状态，周线同样位于中枢（<span class="em-y">%.0f–%.0f</span>）下方。' %
-                 (main["cur"], zs["zd"], zs["zg"], (zs["zd"] - main["cur"]) / main["cur"] * 100,
-                  main["week"]["zs_bi"][-1]["zd"], main["week"]["zs_bi"][-1]["zg"]))
+                 '（<span class="em-y">%.0f–%.0f</span>）%s，周线同样位于中枢（<span class="em-y">%.0f–%.0f</span>）%s。' %
+                 (_cur, zs["zd"], zs["zg"], _pos_desc, _wkd, _wkg, _week_pos))
     if wv:
         # C 浪目标位复用 elliott.fib_levels（grp=="ctarget"），与「支撑与压力位」章节数值同源
         ct = [x["price"] for x in elliott.fib_levels(wv, main["cur"]) if x["grp"] == "ctarget"]
@@ -1274,11 +1290,15 @@ def build():
                      '不能用「%d 次全胜」去推断下一次必然上涨。</span>' %
                      (b1["win"] * 100, b1["n"], base10["win"] * 100,
                       (b1["win"] - base10["win"]) * 100, b1["n"], b1["n"]))
-    concl.append('<b class="k">结构与统计的分歧：</b>结构面（跌破中枢下沿 + C 浪下行）偏空，'
+    _struct_face = ('已跌破中枢下沿 + C 浪下行' if _cur < zs["zd"] else
+                    ('站上中枢上沿 + C 浪待确认' if _cur > zs["zg"] else
+                     '中枢内震荡 + C 浪下行'))
+    concl.append('<b class="k">结构与统计的分歧：</b>结构面（%s）%s，'
                  '统计面（一买 10 日胜率、破位后 10 日胜率均高于基线）偏多 —— '
                  '本报告的裁决口径是<b>结构定方向、统计只定修复概率</b>：'
                  '统计胜率说明「破位后容易出现反抽」，<b>不改变「反抽不等于反转」</b>；'
-                 '两者的唯一交汇确认闸是<b>日线底分型 + 笔背驰</b>，在它出现之前一律按结构方向执行。')
+                 '两者的唯一交汇确认闸是<b>日线底分型 + 笔背驰</b>，在它出现之前一律按结构方向执行。' %
+                 (_struct_face, '偏空' if _cur < zs["zg"] else '中性偏多'))
     best_s = [x for x in main["levels"]["support"] if x["score"]["score"] is not None]
     if best_s:
         bs = max(best_s, key=lambda x: x["score"]["adj"])
