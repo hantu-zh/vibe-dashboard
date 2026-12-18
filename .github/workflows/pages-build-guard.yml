@@ -1,0 +1,44 @@
+name: pages-build-guard
+
+# 每 20 分钟检测一次 GitHub Pages 构建是否卡死，卡死则自动请求重建。
+# 判定卡死：status=building 且 created_at==updated_at（时间戳冻结）且持续 > 12 分钟。
+# 权限：使用 GITHUB_TOKEN（GitHub App installation token），需 pages: write。
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+permissions:
+  pages: write
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect stuck build and rebuild
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const {owner, repo} = context.repo;
+            const now = Date.now();
+            const {data: builds} = await github.rest.pages.listBuilds({owner, repo, per_page: 10});
+            if (!builds || builds.length === 0) {
+              core.info('no pages build found; skip');
+              return;
+            }
+            const stuck = builds.find(b => {
+              if (b.status !== 'building') return false;
+              if (b.created_at !== b.updated_at) return false;
+              const age = (now - new Date(b.created_at).getTime()) / 60000;
+              return age > 12;
+            });
+            if (!stuck) {
+              core.info('no stuck build; latest=' + builds[0].status + ', total=' + builds.length);
+              return;
+            }
+            const age = ((now - new Date(stuck.created_at).getTime()) / 60000).toFixed(1);
+            core.info('stuck build detected: commit=' + String(stuck.commit).slice(0,10) + ', age=' + age + 'min');
+            await github.rest.pages.requestBuild({owner, repo});
+            core.info('rebuild requested OK');
