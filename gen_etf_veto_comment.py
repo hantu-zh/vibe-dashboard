@@ -23,7 +23,14 @@ N = veto_engine.N
 
 
 def load(name):
-    with open(os.path.join(DATA_DIR, name), encoding='utf-8') as f:
+    # signal.json 在 ETF flow 重构后迁到 etf/data/，旧的根目录读取会 FileNotFoundError
+    # → 生成器每天崩 → 熔断 → 快照停更。这里加 fallback 兼容两种布局。
+    p = os.path.join(DATA_DIR, name)
+    if not os.path.exists(p):
+        alt = os.path.join(DATA_DIR, 'etf', 'data', name)
+        if os.path.exists(alt):
+            p = alt
+    with open(p, encoding='utf-8') as f:
         return json.load(f)
 
 
