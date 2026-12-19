@@ -1,0 +1,38 @@
+name: gate patrol
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gate-patrol
+  cancel-in-progress: false
+
+jobs:
+  ensure-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Ensure gate.js + noindex on every standalone page
+        run: python3 _gate/ensure_gate.py
+      - name: Commit repaired pages if any
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -z "$(git status --porcelain)" ]; then echo "all pages gated"; exit 0; fi
+          git status --short
+          for i in 1 2 3; do
+            git add -A
+            git commit -m "gate patrol: restore access gate on regenerated pages"
+            git pull --rebase origin main || true
+            git push origin HEAD:main && break
+            sleep $((i * 3))
+          done
