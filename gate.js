@@ -70,8 +70,8 @@
       + '.vg-btn:hover{filter:brightness(1.08)}.vg-btn:disabled{opacity:.55;cursor:not-allowed;filter:none}'
       + '.vg-err{min-height:18px;font-size:12.5px;color:#fca5a5;margin:10px 2px 0}'
       + '.vg-foot{margin-top:14px;font-size:11.5px;color:#6b7280;text-align:center;line-height:1.5}'
-      + '#vgate-lockbtn{position:fixed;right:14px;bottom:14px;z-index:2147483646;width:34px;height:34px;border-radius:50%;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.72);color:#e2e8f0;cursor:pointer;font-size:15px;line-height:1;opacity:.45;transition:opacity .15s}'
-      + '#vgate-lockbtn:hover{opacity:1}';
+      + '#vgate-lockbtn{position:fixed;right:16px;bottom:16px;z-index:2147483646;height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(125,211,252,.45);background:rgba(15,23,42,.86);color:#e2e8f0;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;letter-spacing:.04em;line-height:1;display:inline-flex;align-items:center;gap:5px;opacity:.88;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:opacity .15s,border-color .15s;white-space:nowrap}'
+      + '#vgate-lockbtn:hover{opacity:1;border-color:#38bdf8;background:rgba(15,23,42,.98)}';
     document.head.appendChild(css);
 
     var ov = document.createElement('div');
@@ -140,8 +140,8 @@
     var b = document.createElement('button');
     b.id = 'vgate-lockbtn';
     b.type = 'button';
-    b.title = '锁定';
-    b.textContent = '\uD83D\uDD12';
+    b.title = '退出登录并锁定（清除本机记住状态）';
+    b.textContent = '\uD83D\uDD12 锁定';
     b.addEventListener('click', function () {
       try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {}
       location.reload();
