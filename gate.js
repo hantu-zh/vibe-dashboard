@@ -1,7 +1,7 @@
 /* vibe-dashboard access gate — PBKDF2-SHA256, 30-day remember */
 (function () {
-  var SALT = '8l0DxCt1FwcOWTYssIe82A==';
-  var HASH = 'dNC0zvpKauvqIaY2VMlKUcEKoOahdPuZTH5qC7CMLbQ=';
+  var SALT = 'fbvgyve8gfciVorMm4xlxA==';
+  var HASH = 'V+wJY9FLUssANOFle8JJs3KIdPHEUw8uRvq+Hlvy3FY=';
   var ITER = 210000;
   var KEY = 'vgate_until';
   var DAYS = 30;
