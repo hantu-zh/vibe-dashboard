@@ -497,14 +497,18 @@ def review_section():
 
 # ---------- 全周小结（仅周五期，数据汇总口径） ----------
 def weekly_section():
-    """周五期专属：用本周历史序列汇总大盘/资金/共振，插在结尾前。
-    数据由 fetch 层 build_weekly 派生，非周五或周数据不全则整段缺席。
+    """每个交易周最后一个交易日专属：本周回顾 + 与上一交易周重点对比 + 下周关注方向。
+    数据由 fetch 层 build_weekly 派生，非周末最后交易日或周数据不全则整段缺席。
+    对比只挑最有信息量的点（指数动能，资金动能反向时补一句），不逐条对齐；
+    关注方向基于四证状态 + 两周动能给适度强弱倾向，仍守"不预测涨跌、不喊买卖点"铁律。
     """
     wk = D.get("weekly")
     if not wk:
         return None
-    lines = ["最后补一段本周小结。"]
-    pct = wk.get("hs300_pct")
+    lines = ["最后做个周度小结。"]
+    pct, prev_pct = wk.get("hs300_pct"), wk.get("prev_hs300_pct")
+    delta, prev_delta = wk.get("ratio_delta"), wk.get("prev_ratio_delta")
+    # ---- 1) 本周回顾（原有口径）----
     if pct is not None:
         d = "涨" if pct >= 0 else "跌"
         lines.append(f"沪深300全周{d}{abs(pct):.1f}%，从上周五的{wk['hs300_prev_fri']:.0f}点到本周五的{wk['hs300_last']:.0f}点，"
@@ -516,12 +520,28 @@ def weekly_section():
         else:
             lines.append(f"跨资产共振从周初的{rf}档走到周末的{rl}档，"
                          + ("档位抬升，谨慎度要跟着上调。" if rl > rf else "档位回落，压力有所缓解。"))
-    delta = wk.get("ratio_delta")
     if delta is not None:
         rd = wk.get("ratio_date") or ""
         tail = f"（截至{rd[5:7]}月{rd[8:10]}日，比指数晚一个交易日）" if len(rd) >= 10 else ""
         lines.append(f"ETF资金比率全周从{wk['ratio_prev']:.1f}到{wk['ratio_last']:.1f}，"
                      + ("抬升" if delta >= 0 else "回落") + f"{abs(delta):.1f}{tail}。")
+    # ---- 2) 与上一交易周对比：挑重点，不做逐字段对齐 ----
+    if pct is not None and prev_pct is not None:
+        if pct >= 0 and prev_pct >= 0:
+            cmp = "两周都收涨，" + ("涨幅收窄，反弹动能在减弱" if pct < prev_pct else "涨幅扩大，节奏在走强")
+        elif pct < 0 and prev_pct < 0:
+            cmp = "连续两周收跌，" + ("跌幅收窄，抛压有所缓和" if abs(pct) < abs(prev_pct) else "跌幅扩大，弱势还在延续")
+        elif pct >= 0 > prev_pct:
+            cmp = "上周跌、本周涨，行情由弱转稳，但仍属反复，不算趋势确立"
+        else:
+            cmp = "上周涨、本周跌，冲高后回落，近期是震荡反复的节奏"
+        pd = "涨" if prev_pct >= 0 else "跌"
+        lines.append(f"对比上一交易周{pd}{abs(prev_pct):.1f}%，{cmp}——这是近两周的行情特点。")
+    if (delta is not None and prev_delta is not None and (delta >= 0) != (prev_delta >= 0)):
+        pw = "抬升" if prev_delta >= 0 else "回落"
+        dw = "抬升" if delta >= 0 else "回落"
+        lines.append(f"资金动能上，上一周比率{pw}{abs(prev_delta):.1f}、本周{dw}{abs(delta):.1f}，方向反了，"
+                     "资金承接的持续性要打个问号，先观察别急着跟。")
     # 本周重大金融事件：复用 inject_reviews 的 headline，压缩成一句"事件 + 对A股影响"的口径
     wr = D.get("weekly_reviews") or []
     if wr:
@@ -534,6 +554,31 @@ def weekly_section():
             lines.append("重大金融事件方面，" + "、".join(ev) + "。"
                          "对A股，这类外围变化主要影响风险偏好和节奏，"
                          "资金底与周度纪律的判断不变，先记下来继续跟。")
+    # ---- 3) 下周关注方向：四证状态 + 两周动能 -> 适度强弱倾向（条件式观察，不喊单）----
+    yes = 0
+    conf = confirm_section()
+    if conf:
+        m = next((x for x in (conf.get("metrics") or []) if x.get("k") == "证据支持"), None)
+        if m:
+            try:
+                a, b = str(m.get("v", "")).split("/")
+                yes = int(a.strip())
+            except Exception:
+                pass
+    mom = 0
+    if pct is not None and prev_pct is not None:
+        mom += 1 if pct > prev_pct else (-1 if pct < prev_pct else 0)
+    if delta is not None and prev_delta is not None:
+        mom += 1 if delta > prev_delta else (-1 if delta < prev_delta else 0)
+    score = yes + 0.5 * mom
+    if score >= 3:
+        watch = "证据面偏积极，权重可以往上调一档，但资金底不等于买点，仍按确认信号走"
+    elif score <= 1.5:
+        watch = "证据面偏谨慎，先按防御思路控制节奏，等资金和纪律给出确认"
+    else:
+        watch = "多空证据没有一边倒，维持中性观察，等信号走到极端再动"
+    lines.append(f"下周关注方向上，{watch}。重点盯三件事：资金能不能接力、双确认会不会触发、共振档位会不会抬升；"
+                 "这些是条件式观察，不预测涨跌，也不构成买卖建议。")
     if len(lines) == 1:
         return None
     metrics = []

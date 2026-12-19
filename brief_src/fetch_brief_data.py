@@ -85,6 +85,32 @@ def prev_trading_day(d):
     return x
 
 
+def next_trading_day(d):
+    """d 之后（不含 d）最近一个交易日；30 天上限足以跨任一长假。"""
+    x = d + timedelta(days=1)
+    for _ in range(30):
+        if is_trading_day(x):
+            return x
+        x += timedelta(days=1)
+    return x
+
+
+def is_last_trading_day_of_week(d):
+    """d 是否为其所在自然周（ISO 周一~周日）的最后一个交易日。
+
+    判定口径：d 本身是交易日，且下一个交易日已跨到另一个 ISO 周。
+    这样节前周（周五休市、周四为最后交易日）也能正确命中，
+    普通周则由周五命中。长假跨周时，节前最后一个交易日自然命中。
+    """
+    try:
+        if not is_trading_day(d):
+            return False
+        nxt = next_trading_day(d)
+        return nxt.isocalendar()[:2] != d.isocalendar()[:2]
+    except Exception:
+        return False
+
+
 def expected_trade_day(n):
     """当前应得的最新交易日：交易日 15:00 收盘后=当天；收盘前/周末/节假日=最近交易日。"""
     d = n.date()
@@ -377,17 +403,21 @@ def fetch_macro():
 
 
 def build_weekly(snap, sig, reg, tdate):
-    """数据交易日所在自然周的周度指标（仅周五期使用）。
+    """数据交易日所在自然周的周度指标（仅本周最后一个交易日使用）。
     全部从已抓取的 snap/sig/reg 历史序列派生，不新增网络请求。
     ETF 资金比率受 T+1 份额口径影响，最新点可能落后 tdate 一日，照实记录其日期。
+    对比上一交易周只派生重点字段（沪深300周涨跌、共振档位、资金比率周变化），
+    不做逐字段全量对齐——文案层挑最有信息量的点讲，不逐条罗列。
     """
     try:
-        if tdate.weekday() != 4:
+        if not is_last_trading_day_of_week(tdate):
             return None
     except Exception:
         return None
-    mon = tdate - timedelta(days=4)
-    prev_fri = mon - timedelta(days=3)
+    mon = tdate - timedelta(days=tdate.weekday())   # 本周一（ISO 周，节前周四期也对齐）
+    prev_fri = mon - timedelta(days=3)              # 上周五
+    prev_mon = mon - timedelta(days=7)              # 上周一
+    prev_prev_fri = prev_fri - timedelta(days=7)    # 上上周五（算上一周涨跌用）
     dates, hs, rr = reg.get("dates") or [], reg.get("hs300") or [], reg.get("regime") or []
     if not dates or not hs or len(dates) != len(hs):
         return None
@@ -427,6 +457,33 @@ def build_weekly(snap, sig, reg, tdate):
         if j_prev is not None and j_prev < len(sr):
             out["ratio_prev"] = round(sr[j_prev], 2)
             out["ratio_delta"] = round(sr[j_end] - sr[j_prev], 2)
+    # ---- 上一交易周重点对比字段（挑重点，不逐条对齐）----
+    prev_week = [(d, hs[i], rr[i] if i < len(rr) else None)
+                 for i, d in enumerate(dates) if prev_mon.isoformat() <= d <= prev_fri.isoformat()]
+    if prev_week:
+        out["prev_week_start"] = prev_week[0][0]
+        out["prev_week_end"] = prev_week[-1][0]
+        out["prev_regime_first"] = prev_week[0][2]
+        out["prev_regime_last"] = prev_week[-1][2]
+        out["prev_hs300_last"] = round(prev_week[-1][1], 2)
+        i_pp = idx.get(prev_prev_fri.isoformat())
+        if i_pp is None:  # 上上周五若休市，往前找最近交易日
+            cands = [i for i, d in enumerate(dates) if d < prev_fri.isoformat()]
+            i_pp = max(cands) if cands else None
+        if i_pp is not None and hs[i_pp]:
+            out["prev_hs300_pct"] = round((prev_week[-1][1] / hs[i_pp] - 1) * 100, 2)
+    # 上一周资金比率周变化（同样受 T+1 口径影响，取 <= 上周五的最后一点）
+    k_last = sidx.get(prev_fri.isoformat())
+    if k_last is None:
+        cands = [i for i, d in enumerate(sd) if d <= prev_fri.isoformat()]
+        k_last = max(cands) if cands else None
+    k_prev = sidx.get(prev_prev_fri.isoformat())
+    if k_prev is None:
+        cands = [i for i, d in enumerate(sd) if d <= prev_prev_fri.isoformat()]
+        k_prev = max(cands) if cands else None
+    if (k_last is not None and k_prev is not None
+            and k_last < len(sr) and k_prev < len(sr)):
+        out["prev_ratio_delta"] = round(sr[k_last] - sr[k_prev], 2)
     return out
 
 
