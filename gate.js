@@ -168,14 +168,18 @@
     buildOverlay();
   }
 
-  // 先同步锁定，避免正文闪现；随后由 boot/看门狗根据记住状态决定解锁与挂载按钮
+  // 先同步锁定，避免正文闪现；不等 DOMContentLoaded（大页面可能迟迟不触发），
+  // 只要 <body> 出现就立刻建遮罩；之后看门狗兜底补回被页面脚本冲掉的锁定胶囊。
   lockPage();
   function boot() {
     if (unlocked()) { unlockPage(); ensureLockBtn(); }
     else start();
-    // 某些页面脚本会在加载后重建 body，此处兜底把锁定胶囊补回来
     setInterval(function () { if (unlocked()) ensureLockBtn(); }, 700);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  var booted = false;
+  var bootTimer = setInterval(function () {
+    if (booted || !document.body) return;
+    booted = true; clearInterval(bootTimer); boot();
+  }, 50);
+  if (document.body) { booted = true; clearInterval(bootTimer); boot(); }
 })();
