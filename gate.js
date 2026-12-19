@@ -137,7 +137,10 @@
     setTimeout(function () { try { pw.focus(); } catch (e) {} }, 30);
   }
   function mountLockBtn() {
-    if (document.getElementById('vgate-lockbtn')) return;
+    var existing = document.getElementById('vgate-lockbtn');
+    if (existing && existing.parentNode === document.body) return;
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    if (!document.body) return;
     if (!document.getElementById('vgate-lockcss')) {
       var st = document.createElement('style');
       st.id = 'vgate-lockcss';
@@ -155,17 +158,24 @@
     });
     document.body.appendChild(b);
   }
+  function ensureLockBtn() {
+    if (!unlocked() || !document.body) return;
+    var b = document.getElementById('vgate-lockbtn');
+    if (!b || b.parentNode !== document.body) mountLockBtn();
+  }
   function start() {
-    if (unlocked()) { mountLockBtn(); return; }
+    if (unlocked()) { ensureLockBtn(); return; }
     buildOverlay();
   }
 
-  if (unlocked()) {
-    lockPage(); unlockPage();
-    if (document.body) mountLockBtn(); else document.addEventListener('DOMContentLoaded', mountLockBtn);
-    return;
-  }
+  // 先同步锁定，避免正文闪现；随后由 boot/看门狗根据记住状态决定解锁与挂载按钮
   lockPage();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-  else start();
+  function boot() {
+    if (unlocked()) { unlockPage(); ensureLockBtn(); }
+    else start();
+    // 某些页面脚本会在加载后重建 body，此处兜底把锁定胶囊补回来
+    setInterval(function () { if (unlocked()) ensureLockBtn(); }, 700);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
