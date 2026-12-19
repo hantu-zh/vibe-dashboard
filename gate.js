@@ -52,7 +52,7 @@
     if (document.getElementById('vgate-overlay')) return;
     var css = document.createElement('style');
     css.textContent = ''
-      + '#vgate-overlay{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:#0b1020;background-image:radial-gradient(900px 500px at 15% 0%,rgba(56,189,248,.18),transparent 60%),radial-gradient(700px 420px at 100% 100%,rgba(168,85,247,.16),transparent 55%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:20px;box-sizing:border-box}'
+      + '#vgate-overlay{position:fixed;inset:0;z-index:2147483647;visibility:visible!important;display:flex;align-items:center;justify-content:center;background:#0b1020;background-image:radial-gradient(900px 500px at 15% 0%,rgba(56,189,248,.18),transparent 60%),radial-gradient(700px 420px at 100% 100%,rgba(168,85,247,.16),transparent 55%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:20px;box-sizing:border-box}'
       + '#vgate-overlay *{box-sizing:border-box}'
       + '.vg-card{width:100%;max-width:360px;background:rgba(17,24,39,.88);border:1px solid rgba(125,211,252,.28);border-radius:16px;padding:26px 24px 22px;box-shadow:0 20px 60px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset;color:#e5e7eb}'
       + '.vg-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.08em;color:#7dd3fc;border:1px solid rgba(125,211,252,.35);border-radius:999px;padding:3px 10px;margin-bottom:14px}'
