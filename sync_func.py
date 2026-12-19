@@ -196,6 +196,50 @@ def batch_begin():
     _BATCH_DEFERRED.clear()
 
 
+# ── 访问门禁注入（与 _gate/ensure_gate.py 同规则，幂等）──────────────────────
+# 任何经 sync_func.py 写出的独立 HTML 在推送前都会补上 gate.js 引用 + noindex，
+# 避免「生成器重写页面 → 门禁短暂丢失 → 等 gate patrol 巡检补回」的窗口。
+_GATE_EXCLUDE_PREFIX = ("modules/", "backups/", "repos/")
+_GATE_EXCLUDE_EXACT = {"k/index.html", "king/dragon.html"}
+_GATE_HEAD_RE = re.compile(r"<head\b[^>]*>", re.I)
+_GATE_CHARSET_RE = re.compile(r"<meta[^>]*charset[^>]*>", re.I)
+_GATE_NOINDEX = '<meta name="robots" content="noindex,nofollow">'
+
+
+def _ensure_gate_html(rel_path, html):
+    """给独立 HTML 补 gate.js 引用（按路径深度取相对前缀）与 noindex；已存在则不改。"""
+    if not isinstance(html, str) or not html:
+        return html
+    rel = str(rel_path).replace("\\", "/").lstrip("./")
+    low = rel.lower()
+    if not low.endswith((".html", ".htm")) or rel.startswith(_GATE_EXCLUDE_PREFIX) or rel in _GATE_EXCLUDE_EXACT:
+        return html
+    need_gate = "gate.js" not in html
+    need_noindex = "noindex" not in html.lower()
+    if not need_gate and not need_noindex:
+        return html
+
+    def _insert_after_charset(src, snippet):
+        m = _GATE_HEAD_RE.search(src)
+        if not m:
+            return src
+        cm = _GATE_CHARSET_RE.search(src, m.end(), m.end() + 600)
+        pos = cm.end() if cm else m.end()
+        return src[:pos] + snippet + src[pos:]
+
+    out = html
+    if need_noindex:
+        out2 = _insert_after_charset(out, "\n" + _GATE_NOINDEX)
+        if out2 != out:
+            out = out2
+    if need_gate:
+        prefix = "../" * rel.count("/")
+        out2 = _insert_after_charset(out, '\n<script src="%sgate.js"></script>' % prefix)
+        if out2 != out:
+            out = out2
+    return out
+
+
 def _stage(path, content_str, quiet=False):
     if path in _BATCH_FILES and _BATCH_FILES[path] != content_str and not quiet:
         print(f'[sync] {path} 本轮被写多次，以最后一次内容为准')
@@ -315,6 +359,8 @@ def _legacy_push_all(message=None):
         except Exception as e:
             print(f'[sync] ⚠️ {_p} 延迟求值失败: {e}')
     for path, text in _BATCH_FILES.items():
+        if isinstance(text, str) and path.lower().endswith(('.html', '.htm')):
+            text = _ensure_gate_html(path, text)
         info = api_get(path)
         sha = info['sha'] if info else None
         if api_put(path, text, sha, f'sync: update {path} ({now})'):
@@ -361,6 +407,9 @@ def batch_flush(now=None, max_tries=4):
                 print(f'[sync] ⚠️ {_p} 延迟求值失败，沿用已入队内容: {e}')
 
         changes = dict(_BATCH_FILES)
+        for _p in list(changes):
+            if _p.lower().endswith(('.html', '.htm')):
+                changes[_p] = _ensure_gate_html(_p, changes[_p])
         precompared = set()      # 已与远程比对过的路径，避免重复 GET
 
         # index.html：读远程最新版 → 顺序叠加所有注入器（保留合并保护语义）
@@ -382,7 +431,7 @@ def batch_flush(now=None, max_tries=4):
                 elif new_html == html:
                     print('[sync] index.html 内容无变化，跳过')
                 else:
-                    changes['index.html'] = new_html
+                    changes['index.html'] = _ensure_gate_html('index.html', new_html)
                 precompared.add('index.html')
 
         # 剔除与远端完全一致的文件：不制造空提交，也不触发无谓的 Pages 构建
@@ -445,6 +494,8 @@ def batch_flush(now=None, max_tries=4):
 
 
 def push_file(path, content_str, msg):
+    if isinstance(content_str, str) and path.lower().endswith((".html", ".htm")):
+        content_str = _ensure_gate_html(path, content_str)
     if _BATCH_ON:
         _stage(path, content_str)
         print(f'[sync] + {path} 入队（{len(content_str):,} 字符，随本轮单提交一起推）')
@@ -522,7 +573,7 @@ def push_index_html_merged_legacy(inject_fn, now, max_tries=6):
         if sha == last_sha:
             print('[sync] index.html 远程版本未变，无需重推')
             return True
-        html_new = inject_fn(html)
+        html_new = _ensure_gate_html('index.html', inject_fn(html))
         print(f'[sync] index.html 以远程最新版注入 (sha {(sha or "")[:8]}, 尝试 {attempt+1}/{max_tries})')
         result = api_put('index.html', html_new, sha, f'sync: update embed ({now})', retry_on_409=False)
         if result:
