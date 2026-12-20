@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <script src="gate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -163,6 +162,35 @@ td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .note .copy-btn:hover{background:rgba(0,229,255,.18)}
 .note .copy-btn.done{color:var(--down);border-color:rgba(29,214,160,.5)}
 
+/* ⑦ 主攻方向迁移 */
+.shift-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 14px}
+.shift-tab{border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:8px;padding:4px 12px;font-size:11px;cursor:pointer;transition:.15s}
+.shift-tab:hover{color:var(--text);border-color:var(--cyan)}
+.shift-tab.on{color:var(--cyan);border-color:rgba(0,229,255,.55);background:rgba(0,229,255,.09)}
+.shift-summary{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.shift-sc{flex:1;min-width:150px;background:var(--panel-solid);border:1px solid var(--line);border-radius:10px;padding:11px 14px}
+.shift-sc .l{font-size:11px;color:var(--muted);margin-bottom:3px}
+.shift-sc .v{font-size:19px;font-weight:600}
+.shift-sc .v small{font-size:12px;color:var(--muted);font-weight:400}
+.shift-grid{display:grid;grid-template-columns:minmax(80px,1.1fr) minmax(150px,2fr) 64px;gap:10px 14px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:12px}
+.shift-grid.head{color:var(--muted);font-size:11px;padding:6px 4px;border-bottom:1px solid var(--line2)}
+.shift-name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shift-name .mult{font-family:var(--mono);font-size:10px;margin-left:5px;padding:1px 5px;border-radius:5px}
+.shift-name .mult.hot{color:var(--up);background:rgba(255,59,82,.13)}
+.shift-name .mult.cold{color:var(--down);background:rgba(29,214,160,.13)}
+.shift-bars{position:relative;height:30px}
+.shift-bars .row{position:absolute;left:0;height:12px;display:flex;align-items:center;gap:6px;width:100%}
+.shift-bars .row.p1{top:1px}.shift-bars .row.p2{top:16px}
+.shift-bars .track{flex:1;height:9px;background:rgba(255,255,255,.05);border-radius:5px;overflow:hidden;position:relative}
+.shift-bars .fill{height:100%;border-radius:5px}
+.shift-bars .tagp{font-family:var(--mono);font-size:10px;width:42px;text-align:right;color:var(--text2)}
+.shift-bars .pk{position:absolute;top:50%;transform:translateY(-50%);width:1px;height:28px;background:rgba(255,255,255,.18)}
+.shift-delta{text-align:right;font-family:var(--mono);font-size:11px}
+.shift-verdict{margin-top:13px;padding:11px 14px;background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.2);border-radius:10px;font-size:12px;line-height:1.75;color:var(--text2)}
+.shift-verdict b{color:var(--cyan)}
+.shift-verdict .up{color:var(--up);font-weight:500}
+.shift-verdict .down{color:var(--down);font-weight:500}
+
 footer{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 footer a{color:var(--text2);text-decoration:none}
 footer a:hover{color:var(--cyan)}
@@ -273,6 +301,18 @@ footer a:hover{color:var(--cyan)}
     <div class="note" id="rankNote"></div>
   </section>
 
+  <!-- ⑦ 主攻方向迁移 -->
+  <section class="panel" id="shiftPanel">
+    <h2><span class="n">07</span>主攻方向迁移 · 双窗口占比对比</h2>
+    <p class="hint">同一资金在不同时段的<b>结构占比</b>变化，比绝对金额更能看出主攻方向。占比＝板块净申赎 ÷ 全市场净申赎总额（含负值，口径与视频一致）· 前期 vs 近期两段对比 · 红=净流入占比升，绿=净流出占比降</p>
+    <div class="shift-tabs" id="shiftTabs"></div>
+    <div class="shift-summary" id="shiftSummary"></div>
+    <div class="shift-grid head"><span>板块</span><span>前期占比 / 近期占比</span><span style="text-align:right">变化</span></div>
+    <div id="shiftRows"></div>
+    <div class="shift-verdict" id="shiftVerdict"></div>
+    <div class="note" id="shiftNote"></div>
+  </section>
+
   <footer>
     <span id="footMeta">数据源：ETF snapshot.json · signal.json</span>
     <span><a href="index.html">返回总览</a> · 独立页面，不影响主站</span>
@@ -290,6 +330,7 @@ footer a:hover{color:var(--cyan)}
   var dualSort={k:'diffpct',dir:-1}, rankSort={k:'strength',dir:-1};
   var dualFilter={q:'',abn:false,miss:false,dir:'all'};
   var rankFilter={q:'',low:false,excludeLow:false,dir:'all'};
+  var shiftMode='video'; // ⑦ 窗口模式: video(复刻视频口径) | d20 | d60
   var COLORS=['#00e5ff','#ff2d6a','#ffb020','#1dd6a0','#8b7cff','#ff7ac6','#5fd0ff'];
   var DEAD=0.15; // 涨跌死区(%)，区内不判方向
 
@@ -314,6 +355,115 @@ footer a:hover{color:var(--cyan)}
     var abs=570+m+(m>=120?90:0); // 9:30 起算，跳过午休90分钟；m=120→13:00, m=240→15:00
     var h=Math.floor(abs/60),mi=abs%60;
     return (h<10?'0':'')+h+':'+(mi<10?'0':'')+mi;
+  }
+
+  // ---------- ⑦ 主攻方向迁移 ----------
+  // 数据: snap.categories[] = {name, flow, cum60, series[逐日净申赎]}; series 对齐 history.dates 尾部
+  // 口径: 板块窗口净申赎 ÷ 全市场窗口净申赎总额(含负值) = 结构占比; 对比前期 vs 近期两窗口
+  function shiftWindow(){
+    var dates=(snap.history&&snap.history.dates)||[];
+    var cats=snap.categories||[];
+    var L=cats.length?cats[0].series.length:0;
+    var sd=dates.slice(-L); // series 对应的日期轴
+    var n=sd.length;
+    if(shiftMode==='video'){
+      // 复刻视频口径: 前期 10/15-11/30, 近期 12/01-12/18 (按数据年份)
+      var yr=(sd[n-1]||'').slice(0,4);
+      var lo1=yr+'-10-15',hi1=yr+'-11-30',lo2=yr+'-12-01',hi2=yr+'-12-18';
+      var w1=[],w2=[];
+      sd.forEach(function(d,i){if(d>=lo1&&d<=hi1)w1.push(i);if(d>=lo2&&d<=hi2)w2.push(i);});
+      return {d1:lo1.slice(5)+'–'+hi1.slice(5),d2:lo2.slice(5)+'–'+hi2.slice(5),w1:w1,w2:w2};
+    }
+    var k=shiftMode==='d20'?20:60;
+    var w1=[],w2=[];
+    for(var i=0;i<n;i++){if(i>=n-2*k&&i<n-k)w1.push(i);else if(i>=n-k)w2.push(i);}
+    return {d1:'前'+k+'日',d2:'近'+k+'日',w1:w1,w2:w2};
+  }
+  function renderShift(){
+    var cats=snap.categories||[];
+    var box=document.getElementById('shiftRows');
+    if(!cats.length){box.innerHTML='<div class="loading">无板块数据</div>';return;}
+    var W=shiftWindow();
+    // 每板块两窗口净申赎求和
+    var rows=cats.map(function(c){
+      var s=c.series||[],a=0,b=0;
+      W.w1.forEach(function(i){a+=(s[i]||0);});
+      W.w2.forEach(function(i){b+=(s[i]||0);});
+      return {name:c.name,a:a,b:b};
+    });
+    var t1=rows.reduce(function(x,r){return x+r.a;},0);
+    var t2=rows.reduce(function(x,r){return x+r.b;},0);
+    // 占比(含负值); 倍数只在两期都为正时有意义
+    rows.forEach(function(r){
+      r.p1=t1?r.a/t1*100:0;
+      r.p2=t2?r.b/t2*100:0;
+      r.delta=r.p2-r.p1;
+      // 倍数=占比之比(与视频"占比翻近4倍"口径一致),非绝对额之比;仅两期占比均>0.5%时有效
+      r.mult=(r.p1>0.5&&r.p2>0.5)?r.p2/r.p1:null;
+    });
+    var sorted=rows.slice().sort(function(a,b){return b.b-a.b;}); // 按近期净申赎额排序
+    var maxAbs=Math.max.apply(null,rows.map(function(r){return Math.max(Math.abs(r.p1),Math.abs(r.p2));}).concat([1]));
+    // tabs
+    var tabs=[['video','复刻视频口径 (10/15–12/18)'],['d20','近20日'],['d60','近60日']];
+    document.getElementById('shiftTabs').innerHTML=tabs.map(function(t){
+      return '<button class="shift-tab'+(shiftMode===t[0]?' on':'')+'" data-m="'+t[0]+'">'+t[1]+'</button>';
+    }).join('');
+    document.querySelectorAll('#shiftTabs .shift-tab').forEach(function(btn){
+      btn.onclick=function(){shiftMode=btn.getAttribute('data-m');renderShift();};
+    });
+    // summary: 总净申赎(前/近) + 最大迁移板块
+    var top=sorted.slice().sort(function(a,b){return b.delta-a.delta;})[0];
+    var drop=rows.slice().sort(function(a,b){return a.delta-b.delta;})[0];
+    document.getElementById('shiftSummary').innerHTML=
+      '<div class="shift-sc"><div class="l">前期总净申赎 · '+W.d1+'</div><div class="v">'+yi(t1,0)+'</div></div>'+
+      '<div class="shift-sc"><div class="l">近期总净申赎 · '+W.d2+'</div><div class="v">'+yi(t2,0)+'</div></div>'+
+      '<div class="shift-sc"><div class="l">占比跃升最猛</div><div class="v up">'+esc(top.name)+' <small>'+(top.delta>=0?'+':'')+top.delta.toFixed(1)+'pp</small></div></div>';
+    // rows
+    box.innerHTML=sorted.map(function(r){
+      var up=r.delta>=0;
+      var c1=up?'var(--up)':'var(--down)';
+      var w1pct=Math.abs(r.p1)/maxAbs*100,w2pct=Math.abs(r.p2)/maxAbs*100;
+      var multTag='';
+      if(r.mult!=null)multTag='<span class="mult '+(r.mult>=2?'hot':(r.mult<=0.5?'cold':''))+'">'+(r.mult>=1?'×'+r.mult.toFixed(1):'÷'+(1/r.mult).toFixed(1))+'</span>';
+      return '<div class="shift-grid">'+
+        '<div class="shift-name">'+esc(r.name)+multTag+'</div>'+
+        '<div class="shift-bars">'+
+          '<div class="row p1"><div class="track"><div class="fill" style="width:'+w1pct.toFixed(1)+'%;background:rgba(124,184,255,.55)"></div></div><div class="tagp">'+r.p1.toFixed(1)+'%</div></div>'+
+          '<div class="row p2"><div class="track"><div class="fill" style="width:'+w2pct.toFixed(1)+'%;background:'+c1+'"></div></div><div class="tagp">'+r.p2.toFixed(1)+'%</div></div>'+
+        '</div>'+
+        '<div class="shift-delta '+(up?'up':'down')+'">'+(up?'+':'')+r.delta.toFixed(1)+'pp</div>'+
+      '</div>';
+    }).join('');
+    // verdict: 主攻方向迁移结论
+    var lead=sorted[0];
+    var v='前期资金由 <b>'+esc(sorted.slice().sort(function(a,b){return b.a-a.a;})[0].name)+'</b> 主导；近期 <b>'+esc(lead.name)+'</b> 净申赎居首（'+yi(lead.b,0)+'）。';
+    v+='占比变化：'+esc(top.name)+' <span class="'+(top.delta>=0?'up':'down')+'">'+(top.delta>=0?'+':'')+top.delta.toFixed(1)+'pp</span>';
+    if(top.mult!=null)v+='（占比 ×'+top.mult.toFixed(1)+'）';
+    v+='，'+esc(drop.name)+' <span class="'+(drop.delta>=0?'up':'down')+'">'+drop.delta.toFixed(1)+'pp</span>。';
+    v+='<br><span style="color:var(--muted)">占比口径＝板块净申赎÷全市场净申赎总额（含负值板块）；倍数仅两期均为正时有效（×N=增长，÷N=萎缩）。结构性数据，非实际资金流向归因。</span>';
+    document.getElementById('shiftVerdict').innerHTML=v;
+    document.getElementById('shiftNote').innerHTML='<div class="note-sum"><span><b>口径</b>：板块净申赎÷全市场净申赎总额（含负值）＝结构占比，比较前期 vs 近期两窗口变化；占比翻倍＝主攻方向生变。</span><button class="note-toggle" data-note="shiftNote">查看完整口径 ▾</button></div>'+
+      '<div class="note-body"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="shiftNoteText">⧉ 复制口径</button></div>'+
+      '<div class="note-text" id="shiftNoteText">借鉴视频「主攻方向迁移」方法论：把时段切成前后两段，比较各板块净申赎占全市场总额的比例变化。<b>占比上升＝该方向资金结构权重增强</b>，占比翻倍即为「主攻方向生变」信号；占比转负＝资金撤离。数据源＝snapshot.categories[].series（逐日净申赎，对齐 history.dates 尾部）。窗口：<b>复刻视频口径</b>＝前期10/15–11/30 vs 近期12/01–12/18；<b>近20/60日</b>＝等分前后两半。与视频数字略有差异是分母口径/窗口天数不同所致，方向一致。结构性观测，非真实资金归因。</div></div>';
+    bindShiftNote();
+  }
+  // 窗口切换会重建 shiftNote 的 innerHTML，需重新绑定其折叠/搜索/复制
+  function bindShiftNote(){
+    var note=document.getElementById('shiftNote');if(!note)return;
+    var btn=note.querySelector('.note-toggle');
+    if(btn)btn.onclick=function(){note.classList.toggle('open');btn.textContent=note.classList.contains('open')?'收起口径 ▴':'查看完整口径 ▾';};
+    var inp=note.querySelector('.note-search');
+    if(inp)inp.oninput=function(){var txt=note.querySelector('.note-text');if(txt)hlNote(txt,inp.value.trim());};
+    var cp=note.querySelector('.copy-btn');
+    if(cp)cp.onclick=function(){
+      var el=document.getElementById(cp.getAttribute('data-copy'));if(!el)return;
+      var txt=el.innerText.trim();
+      var done=function(){cp.textContent='✓ 已复制';cp.classList.add('done');setTimeout(function(){cp.textContent='⧉ 复制口径';cp.classList.remove('done');},1600);};
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        var settled=false,timer=setTimeout(function(){if(!settled){settled=true;fallbackCopy(txt,done);}},1200);
+        navigator.clipboard.writeText(txt).then(function(){if(!settled){settled=true;clearTimeout(timer);done();}},function(){if(!settled){settled=true;clearTimeout(timer);fallbackCopy(txt,done);}});
+      }else{fallbackCopy(txt,done);}
+    };
   }
 
   // tooltip 绑定（表头问号 + 行悬浮）
@@ -354,6 +504,7 @@ footer a:hover{color:var(--cyan)}
     renderCharts(m);
     buildDual(m);
     buildRank(m);
+    renderShift();
     initTips();
     bindNoteToggles();
   }
