@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <script src="gate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -154,6 +153,9 @@ td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .note .note-toggle:hover{background:rgba(255,176,32,.16)}
 .note .note-body{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,176,32,.22)}
 .note.open .note-body{display:block}
+.note .copy-btn{float:right;border:1px solid rgba(0,229,255,.4);background:rgba(0,229,255,.08);color:var(--cyan);border-radius:12px;padding:2px 10px;font-size:10px;cursor:pointer;transition:.15s}
+.note .copy-btn:hover{background:rgba(0,229,255,.18)}
+.note .copy-btn.done{color:var(--down);border-color:rgba(29,214,160,.5)}
 
 footer{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 footer a{color:var(--text2);text-decoration:none}
@@ -359,6 +361,34 @@ footer a:hover{color:var(--cyan)}
         btn.textContent=note.classList.contains('open')?'收起口径 ▴':'查看完整口径 ▾';
       };
     });
+    document.querySelectorAll('.copy-btn').forEach(function(btn){
+      btn.onclick=function(){
+        var el=document.getElementById(btn.getAttribute('data-copy'));if(!el)return;
+        var txt=el.innerText.replace(/⧉\s*复制口径\s*/,'').trim(); // 去掉按钮自身文字
+        var done=function(){btn.textContent='✓ 已复制';btn.classList.add('done');setTimeout(function(){btn.textContent='⧉ 复制口径';btn.classList.remove('done');},1600);};
+        if(navigator.clipboard&&navigator.clipboard.writeText){
+          var settled=false;
+          var timer=setTimeout(function(){if(!settled){settled=true;fallbackCopy(txt,done);}},1200); // clipboard 卡住时兜底
+          navigator.clipboard.writeText(txt).then(function(){if(!settled){settled=true;clearTimeout(timer);done();}},function(){if(!settled){settled=true;clearTimeout(timer);fallbackCopy(txt,done);}});
+        }
+        else{fallbackCopy(txt,done);}
+      };
+    });
+  }
+  function fallbackCopy(txt,done){
+    var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();
+    var ok=false;try{ok=document.execCommand('copy');}catch(e){}
+    document.body.removeChild(ta);
+    if(ok)done();
+    else{ // 最终兜底：提示用户手动复制（textarea 已移除，改为弹层展示文本）
+      var box=document.createElement('div');
+      box.style.cssText='position:fixed;z-index:200;left:50%;top:20%;transform:translateX(-50%);max-width:80%;background:rgba(10,12,22,.98);border:1px solid rgba(0,229,255,.5);border-radius:8px;padding:12px 16px;font-size:12px;color:#eaeaf3;box-shadow:0 8px 30px rgba(0,0,0,.6)';
+      box.innerHTML='<div style="margin-bottom:6px;color:#00e5ff">请手动复制下方口径：</div><textarea readonly style="width:100%;min-width:320px;height:100px;background:rgba(0,0,0,.4);color:#eaeaf3;border:1px solid rgba(255,255,255,.15);border-radius:4px;padding:6px">'+esc(txt)+'</textarea>';
+      document.body.appendChild(box);
+      box.onclick=function(e){if(e.target.tagName!=='TEXTAREA')box.remove();};
+      setTimeout(function(){if(box.parentNode)box.remove();},8000);
+    }
   }
 
   // ---------- ① 三卡 ----------
@@ -429,7 +459,7 @@ footer a:hover{color:var(--cyan)}
     var trend='<span class="muted">覆盖率历史待累积</span>';
     if(sratio.length>5){
       var d5=sratio[sratio.length-5],d1=sratio[sratio.length-1],chg=d1-d5;
-      trend='<span class="'+(chg>=0?'up':'down')+'">净申赎强度近5日 '+(chg>=0?'+':'')+chg.toFixed(1)+'pp</span><span class="muted">（代理）</span>';
+      trend='<span class="'+(chg>=0?'up':'down')+'">'+(chg>=0?'↑':'↓')+' 净申赎强度近5日 '+(chg>=0?'+':'')+chg.toFixed(1)+'pp</span><span class="muted">（代理）</span>';
     }
     document.getElementById('coverage').innerHTML=
       '<div class="row"><div><span class="ct" style="display:inline;margin-right:12px">核心池覆盖率</span><span class="desc">精选 '+Object.keys(coreCodes).length+' 只覆盖全市场净申购的比例</span></div><div class="pct">'+cov.toFixed(1)+'%</div></div>'+
@@ -460,15 +490,27 @@ footer a:hover{color:var(--cyan)}
     var area=pts+' L '+X(cum.length-1).toFixed(1)+' '+(H-PB)+' L '+PL+' '+(H-PB)+' Z';
     var dev=(cum[cum.length-1]-ma20)/ma20*100,maY=Y(ma20),grid='';
     for(var g=0;g<=3;g++){var vy=min+(max-min)*g/3,gy=Y(vy);grid+='<line x1="'+PL+'" y1="'+gy.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+gy.toFixed(1)+'" stroke="rgba(255,255,255,.06)"/><text x="'+(PL-6)+'" y="'+(gy+3).toFixed(1)+'" text-anchor="end" fill="#7c7c93" font-size="9">'+(vy/1e8).toFixed(0)+'亿</text>';}
-    var endX=X(cum.length-1),endY=Y(cum[cum.length-1]);
-    box.innerHTML='<div class="ch"><span>累计成交额 <b>'+yi(cum[cum.length-1],1)+'</b></span><span>较20日均 <b class="'+(dev>=0?'up':'down')+'">'+(dev>=0?'+':'')+dev.toFixed(1)+'%</b></span></div>'+
+    var endX=X(cum.length-1),endY=Y(cum[cum.length-1]),endT=barTime(cum.length-1,cum.length);
+    // 累计线与20日均线交叉点：线性插值定位，标注穿越时点
+    var crossIdx=-1,crossFrac=0;
+    for(var ci=1;ci<cum.length;ci++){
+      var a=cum[ci-1]-ma20,b=cum[ci]-ma20;
+      if(a===0||(a<0&&b>0)||(a>0&&b<0)){crossIdx=ci;crossFrac=Math.abs(a)/(Math.abs(a)+Math.abs(b)||1);break;}
+    }
+    var crossMark='';
+    if(crossIdx>0){
+      var cx=X(crossIdx-1+crossFrac),cy=maY,ct=barTime(crossIdx,cum.length);
+      crossMark='<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="4" fill="#0b0b12" stroke="#ffb020" stroke-width="1.6"/>'+
+        '<text x="'+(cx+6).toFixed(1)+'" y="'+(cy-6).toFixed(1)+'" fill="#ffb020" font-size="9" font-family="monospace">穿越20日均 '+ct+'</text>';
+    }
+    box.innerHTML='<div class="ch"><span>累计成交额 <b>'+yi(cum[cum.length-1],1)+'</b> <span class="muted">@'+endT+'</span></span><span>较20日均 <b class="'+(dev>=0?'up':'down')+'">'+(dev>=0?'+':'')+dev.toFixed(1)+'%</b></span></div>'+
       '<svg viewBox="0 0 '+W+' '+H+'" id="svgCum">'+grid+
       '<line x1="'+PL+'" y1="'+maY.toFixed(1)+'" x2="'+(W-PR)+'" y2="'+maY.toFixed(1)+'" stroke="#ffb020" stroke-width="1.5" stroke-dasharray="5 4"/>'+
-      '<path d="'+area+'" fill="rgba(0,229,255,.10)"/><path d="'+pts+'" fill="none" stroke="#00e5ff" stroke-width="2"/>'+
+      '<path d="'+area+'" fill="rgba(0,229,255,.10)"/><path d="'+pts+'" fill="none" stroke="#00e5ff" stroke-width="2"/>'+crossMark+
       '<circle cx="'+endX.toFixed(1)+'" cy="'+endY.toFixed(1)+'" r="3.5" fill="#00e5ff"/>'+
-      '<text x="'+(endX-4).toFixed(1)+'" y="'+(endY-8).toFixed(1)+'" text-anchor="end" fill="#00e5ff" font-size="10" font-family="monospace">'+yi(cum[cum.length-1],1)+'</text>'+
+      '<text x="'+(endX-4).toFixed(1)+'" y="'+(endY-8).toFixed(1)+'" text-anchor="end" fill="#00e5ff" font-size="10" font-family="monospace">'+yi(cum[cum.length-1],1)+' '+endT+'</text>'+
       '<text x="'+(W-PR)+'" y="'+(maY-4).toFixed(1)+'" text-anchor="end" fill="#ffb020" font-size="9">20日均 '+yi(ma20,0)+'</text></svg>'+
-      '<div class="tip" id="tipCum"></div><div class="legend-inline"><span><i style="background:#00e5ff"></i>当日累计</span><span><i style="background:#ffb020"></i>20日均值</span></div>';
+      '<div class="tip" id="tipCum"></div><div class="legend-inline"><span><i style="background:#00e5ff"></i>当日累计</span><span><i style="background:#ffb020"></i>20日均值</span>'+(crossIdx>0?'<span><i style="background:#ffb020;border-radius:50%"></i>穿越20日均</span>':'')+'</div>';
     bindChartHover('svgCum','tipCum',cum,null);
   }
   function drawMin(cum){
@@ -543,7 +585,7 @@ footer a:hover{color:var(--cyan)}
     }
     document.getElementById('dualNote').innerHTML=
       '<div class="note-sum"><span><b>口径</b>：估算（量比模型）vs 官方（Δ份额×收盘价，<b>负值＝净赎回</b>），偏差率&gt;100%就地标「低基数」。</span><button class="note-toggle" data-note="dualNote">查看完整口径 ▾</button></div>'+
-      '<div class="note-body">盘中估算＝成交额×基准转化率×量比×方向系数（涨→估净流入，跌→估净流出，±'+DEAD+'%内不判向显示"—"）；盘后官方＝官方份额变动推算净申赎（Δ份额×收盘价），<b>负值＝净赎回、正值＝净申购</b>，非交易所公布的官方净流入。偏差率&gt;100%多因官方基数小或估算值低，就地标「低基数」。<br><b>标签</b>：<span class="tag core">核心</span>核心池重点标的（蓝）· <span class="tag abn">异常</span>数据待复核（橙）· <span class="tag neutral">低基数</span>基数过小（灰）——每行只显示一个主状态。<b>估算非真实逐笔扫单，仅供方法论演示。</b></div>';
+      '<div class="note-body" id="dualNoteBody"><button class="copy-btn" data-copy="dualNoteBody">⧉ 复制口径</button>盘中估算＝成交额×基准转化率×量比×方向系数（涨→估净流入，跌→估净流出，±'+DEAD+'%内不判向显示"—"）；盘后官方＝官方份额变动推算净申赎（Δ份额×收盘价），<b>负值＝净赎回、正值＝净申购</b>，非交易所公布的官方净流入。偏差率＝(估算−官方)÷|官方|×100%，&gt;100%多因官方基数小或估算值低，就地标「低基数」。<br><b>标签</b>：<span class="tag core">核心</span>核心池重点标的（蓝）· <span class="tag abn">异常</span>数据待复核（橙）· <span class="tag neutral">低基数</span>基数过小（灰）——每行只显示一个主状态。<b>估算非真实逐笔扫单，仅供方法论演示。</b></div>';
     buildTools('dualTools',dualFilter,['仅看异常','方向未命中','净流入','净流出'],function(){renderTable('dualTable',window.__dual,dualSort,dualCols,dualFilter,function(n){dualSort=n;});});
     renderTable('dualTable',rows,dualSort,dualCols,dualFilter,function(n){dualSort=n;});
   }
@@ -584,7 +626,7 @@ footer a:hover{color:var(--cyan)}
     var lt=document.getElementById('lowThresh');if(lt)lt.textContent=yi(floor,2);
     document.getElementById('rankNote').innerHTML=
       '<div class="note-sum"><span><b>信号强度</b>＝|净申赎|÷成交额×100：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>；成交额低于 '+yi(floor,2)+' 标灰＝小样本。</span><button class="note-toggle" data-note="rankNote">查看完整口径 ▾</button></div>'+
-      '<div class="note-body">信号强度＝|净申赎|÷成交额×100（每亿元成交的净申赎比例），统一尺度便于跨标的排序：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>。成交额低于全池中位数（'+yi(floor,2)+'）标灰＝<b>小样本·不计入强信号</b>，避免假信号。<b>红=上涨/净流入，绿=下跌/净流出。</b></div>';
+      '<div class="note-body" id="rankNoteBody"><button class="copy-btn" data-copy="rankNoteBody">⧉ 复制口径</button>信号强度＝|净申赎|÷成交额×100（每亿元成交的净申赎比例），统一尺度便于跨标的排序：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>。成交额低于全池中位数（'+yi(floor,2)+'）标灰＝<b>小样本·不计入强信号</b>，避免假信号。<b>红=上涨/净流入，绿=下跌/净流出。</b></div>';
     buildTools('rankTools',rankFilter,['仅看小样本','排除小样本','净流入','净流出'],function(){renderTable('rankTable',window.__rank,rankSort,rankCols,rankFilter,function(n){rankSort=n;});});
     renderTable('rankTable',rows,rankSort,rankCols,rankFilter,function(n){rankSort=n;});
   }
@@ -669,7 +711,7 @@ footer a:hover{color:var(--cyan)}
     tb.innerHTML=shown.length?shown.map(function(r){var rc=(r.abn?'abnormal':(isRank&&r.low?'low-row':''));return '<tr data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'" class="'+rc+'">'+colsFn(r)+'</tr>';}).join(''):'<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">无匹配数据 · 试试清空筛选</td></tr>';
     var cnt=document.querySelector('#'+tid).closest('.panel').querySelector('.cnt');
     if(cnt){
-      var ks={strength:'信号强度',flow:'净申赎',pct:'涨跌',amount:'成交额',turnover:'换手率',share_chg:'份额变化',name:'名称'};
+      var ks={strength:'信号强度',flow:'净申赎',pct:'涨跌',amount:'成交额',turnover:'换手率',share_chg:'份额变化',name:'名称',diffpct:'偏差绝对值',diff:'偏差',est:'盘中估算',ratio20:'量比'};
       var scope=isRank?(filter.excludeLow?' · 已排除小样本':(filter.low?' · 仅小样本':'')):'';
       cnt.textContent='显示 '+shown.length+' / '+rows.length+' 条 · 按'+(ks[sort.k]||sort.k)+(sort.dir<0?'↓':'↑')+scope;
     }
