@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <script src="gate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -39,6 +38,9 @@ body::before{content:"";position:fixed;z-index:0;pointer-events:none;top:-320px;
 .statusbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0 6px;font-size:11px}
 .statusbar .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:20px;padding:4px 11px;color:var(--text2);background:rgba(255,255,255,.02)}
 .statusbar .pill b{color:var(--text);font-family:var(--mono);font-weight:600}
+.statusbar .pill.clickable{cursor:pointer;border-color:rgba(255,159,64,.55);background:rgba(255,159,64,.09);transition:.15s}
+.statusbar .pill.clickable:hover{border-color:var(--warn);background:rgba(255,159,64,.18)}
+.statusbar .pill.clickable.on{border-color:var(--warn);background:rgba(255,159,64,.22);box-shadow:0 0 0 1px rgba(255,159,64,.4)}
 .statusbar .dot{width:7px;height:7px;border-radius:50%;display:inline-block}
 .dot.ok{background:var(--down);box-shadow:0 0 8px var(--down)}
 .dot.warn{background:var(--warn);box-shadow:0 0 8px var(--warn)}
@@ -128,6 +130,8 @@ tbody tr.extreme-row{border-left:3px solid rgba(255,159,64,.55);background:rgba(
 tbody tr.extreme-row:hover{background:rgba(255,159,64,.08)}
 tbody tr.low-row{opacity:.62;border-top:1px dashed rgba(255,255,255,.14)}
 tbody tr.low-row:hover{opacity:.9}
+@keyframes abnFlash{0%{background:rgba(255,159,64,.4);box-shadow:inset 0 0 0 1px rgba(255,159,64,.8)}55%{background:rgba(255,159,64,.14);box-shadow:inset 0 0 0 1px rgba(255,159,64,.35)}100%{box-shadow:none}}
+tbody tr.abnormal.abn-flash{animation:abnFlash 1.6s ease-out 1}
 td .nm{color:var(--text2);font-size:11px}
 td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;font-family:var(--mono)}
@@ -141,6 +145,17 @@ td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .tag.neutral{background:rgba(124,124,147,.14);color:var(--muted)}
 .abn-link{color:var(--warn);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .abn-link:hover{color:#ffb84d}
+.abn-link.on{color:#ffd28a;font-weight:600}
+.abn-banner{display:none;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:#ffd9a6;background:rgba(255,159,64,.1);border:1px solid rgba(255,159,64,.4);border-radius:8px;padding:6px 10px;margin:0 0 8px;line-height:1.5}
+.abn-banner b{color:var(--warn)}
+.abn-banner .abn-clear{margin-left:auto;border:1px solid rgba(255,159,64,.5);background:rgba(255,159,64,.08);color:var(--warn);border-radius:12px;padding:2px 10px;font-size:10px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.abn-banner .abn-clear:hover{background:rgba(255,159,64,.22)}
+.tag-legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:11px;color:var(--text2);background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:0 0 9px;line-height:1.5}
+.tag-legend .tlgl{color:var(--muted);font-size:10px;letter-spacing:.5px}
+.tag-legend .tl{display:inline-flex;align-items:center;gap:5px;border-bottom:1px dotted rgba(255,255,255,.2)}
+.tag-legend .tl:hover{color:var(--text);border-bottom-color:var(--warn)}
+.tag-legend .tag,.tag[data-tiphtml],.cell-est[data-tiphtml]{cursor:help}
+[data-tiphtml]{cursor:help}
 .cell-est{background:var(--est-bg);border-radius:4px;color:var(--est)}
 .cell-off{background:rgba(0,229,255,.12);border-radius:4px;color:var(--cyan);font-weight:600}
 .dev-bar{display:inline-flex;align-items:center;gap:4px;justify-content:flex-end}
@@ -170,12 +185,17 @@ td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .shift-tab{border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:8px;padding:4px 12px;font-size:11px;cursor:pointer;transition:.15s}
 .shift-tab:hover{color:var(--text);border-color:var(--cyan)}
 .shift-tab.on{color:#fff;font-weight:600;border-color:var(--cyan);background:rgba(0,229,255,.2);box-shadow:0 0 0 1px var(--cyan) inset,0 0 10px rgba(0,229,255,.25)}
-.shift-legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--text2);margin:0 0 10px;padding:7px 10px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px}
+.shift-legend{display:block;font-size:11px;color:var(--text2);margin:0 0 8px;padding:7px 10px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px}
+.shift-legend .lg-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 .shift-legend .lg{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
-.shift-legend .lg-pre{background:rgba(124,184,255,.55)}
+.shift-legend .lg-pre{background:rgba(124,184,255,.62)}
 .shift-legend .lg-up{background:var(--up)}
 .shift-legend .lg-dn{background:var(--down)}
-.shift-legend .snote{margin-left:auto;color:var(--muted)}
+.shift-legend .lg-rule{margin-left:auto;color:var(--muted);font-size:10.5px}
+.shift-legend .lg-rule b{color:var(--text2);font-weight:500}
+.shift-legend .lg-row2{margin-top:5px;padding-top:5px;border-top:1px dashed rgba(255,255,255,.09);color:var(--muted);font-size:10.5px;line-height:1.7}
+.shift-legend .lg-row2 b{color:var(--text2);font-weight:500}
+.shift-legend .snote{color:var(--muted)}
 .shift-grid.flash{background:rgba(0,229,255,.14);transition:background .5s}
 .vlink{border:0;background:none;color:var(--cyan);font:inherit;padding:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
 .vlink:hover{color:#fff}
@@ -185,23 +205,30 @@ td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .shift-sc .v{font-size:19px;font-weight:600}
 .shift-sc .v small{font-size:12px;color:var(--muted);font-weight:400}
 .shift-sc .sub{font-size:10px;color:var(--muted);margin-top:2px}
-.shift-grid{display:grid;grid-template-columns:minmax(80px,1.1fr) minmax(150px,2fr) 64px;gap:10px 14px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:12px}
+.shift-axis{display:grid;grid-template-columns:minmax(80px,1.1fr) minmax(150px,2fr) 76px;gap:10px 14px;align-items:end;padding:2px 4px 0;font-size:10px;color:var(--muted);font-family:var(--mono)}
+.shift-axis .ax-track{position:relative;height:23px;border-bottom:1px solid rgba(255,255,255,.28)}
+.shift-axis .ax-track i{position:absolute;bottom:0;width:1px;height:5px;background:rgba(255,255,255,.42)}
+.shift-axis .ax-track span{position:absolute;bottom:9px;transform:translateX(-50%);white-space:nowrap;line-height:1}
+.shift-axis .ax-track span.t0{transform:none}
+.shift-axis .ax-track span.t4{transform:translateX(-100%)}
+.shift-axis .ax-h{text-align:right}
+.shift-grid{display:grid;grid-template-columns:minmax(80px,1.1fr) minmax(150px,2fr) 76px;gap:10px 14px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line);font-size:12px}
 .shift-grid.head{color:var(--muted);font-size:11px;padding:6px 4px;border-bottom:1px solid var(--line2)}
 .shift-name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shift-name .mult,.shift-delta .mult{font-family:var(--mono);font-size:10px;margin-left:5px;padding:1px 5px;border-radius:5px}
 .shift-grid .mult.hot{color:var(--up);background:rgba(255,59,82,.13)}
 .shift-grid .mult.cold{color:var(--down);background:rgba(29,214,160,.13)}
 .shift-delta .mult{margin-left:0;display:inline-block;margin-top:2px}
-.shift-bars{position:relative;height:30px}
-.shift-bars .row{position:absolute;left:0;height:12px;display:flex;align-items:center;gap:6px;width:100%}
-.shift-bars .row.p1{top:1px}.shift-bars .row.p2{top:16px}
-.shift-bars .track{flex:1;height:9px;background:rgba(255,255,255,.05);border-radius:5px;overflow:hidden;position:relative}
+.shift-bars{position:relative;height:34px}
+.shift-bars .row{position:absolute;left:0;height:14px;width:100%;display:flex;align-items:center}
+.shift-bars .row.p1{top:2px}.shift-bars .row.p2{top:18px}
+.shift-bars .track{flex:1;height:11px;background:rgba(255,255,255,.055);border-radius:5px;position:relative}
 .shift-bars .fill{height:100%;border-radius:5px}
-.shift-bars .tagp{font-family:var(--mono);font-size:10px;width:42px;text-align:right;color:var(--text2)}
-.shift-bars .pk{position:absolute;top:50%;transform:translateY(-50%);width:1px;height:28px;background:rgba(255,255,255,.18)}
-.shift-bars .gl-box{position:absolute;left:0;right:48px;top:0;bottom:0;pointer-events:none;z-index:2}
-.shift-bars .gl-box i{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.09)}
-.shift-delta{text-align:right;font-family:var(--mono);font-size:11px}
+.shift-bars .bval{position:absolute;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:10px;line-height:1;color:var(--text2);white-space:nowrap;pointer-events:none}
+.shift-bars .bval.in{color:#07070b;font-weight:700}
+.shift-bars .gl-box{position:absolute;left:0;right:0;top:0;bottom:0;pointer-events:none;z-index:2}
+.shift-bars .gl-box i{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.13)}
+.shift-delta{text-align:right;font-family:var(--mono);font-size:11px;line-height:1.35}
 .shift-verdict{margin-top:13px;padding:11px 14px;background:rgba(0,229,255,.06);border:1px solid rgba(0,229,255,.2);border-radius:10px;font-size:12px;line-height:1.75;color:var(--text2)}
 .shift-verdict b{color:var(--cyan)}
 .shift-verdict .up{color:var(--up);font-weight:500}
@@ -211,7 +238,7 @@ footer{margin-top:30px;padding-top:16px;border-top:1px solid var(--line);font-si
 footer a{color:var(--text2);text-decoration:none}
 footer a:hover{color:var(--cyan)}
 .loading{color:var(--muted);font-size:13px;padding:30px;text-align:center}
-.tooltip-box{position:fixed;z-index:100;background:rgba(10,12,22,.98);border:1px solid rgba(0,229,255,.4);border-radius:8px;padding:10px 12px;font-size:11px;color:var(--text);max-width:260px;line-height:1.6;display:none;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+.tooltip-box{position:fixed;z-index:100;background:rgba(10,12,22,.98);border:1px solid rgba(0,229,255,.4);border-radius:8px;padding:10px 12px;font-size:11px;color:var(--text);max-width:300px;line-height:1.6;display:none;box-shadow:0 8px 30px rgba(0,0,0,.6);pointer-events:none}
 
 @media(max-width:760px){
   .scroll{overflow-x:auto}
@@ -240,7 +267,7 @@ footer a:hover{color:var(--cyan)}
 
   <!-- 顶部状态栏（信息架构第4节） -->
   <div class="statusbar" id="statusbar">
-    <span class="pill"><span class="dot ok" id="qDot"></span>数据质量：<b id="qText">校验中…</b></span>
+    <span class="pill" id="qPill"><span class="dot ok" id="qDot"></span>数据质量：<b id="qText">校验中…</b></span>
     <span class="pill">交易日 <b id="sbDate">—</b></span>
     <span class="pill">快照 <b id="sbSnap">—</b></span>
     <span class="pill" id="sbFetch">刷新状态：<b>读取中</b></span>
@@ -274,10 +301,19 @@ footer a:hover{color:var(--cyan)}
   </section>
 
   <!-- ④ 双线校验 -->
-  <section class="panel">
+  <section class="panel" id="dualPanel">
     <h2><span class="n">04</span>盘中估算 vs 盘后官方 · 双线校验</h2>
-    <p class="hint">核心池 20 只 · 默认按偏差率排序突出异常 · 点表头排序 · 点行下钻 K 线</p>
+    <p class="hint">核心池 20 只 · 默认按偏差率排序突出异常 · 点表头排序 · 点行下钻 K 线 · 悬停标签/图例看触发条件</p>
     <div class="tbl-tools" id="dualTools"></div>
+    <div class="tag-legend" id="dualLegend">
+      <span class="tlgl">标签图例</span>
+      <span class="tl" data-tiphtml="<b>异常 · 待核验</b><br>触发：|偏差率| &gt; 200% 或 |官方净申赎| &gt; 50亿。<br>该行会加橙色左边框 + 淡橙底；点击顶部「N条异常待核验」可一键只筛出这些行并高亮。"><span class="tag abn">异常</span>待核验：|偏差率|&gt;200% 或 |官方|&gt;50亿</span>
+      <span class="tl" data-tiphtml="<b>低基数</b><br>触发：|偏差率| &gt; 100% 或 |官方净申赎| &lt; 1000万。<br>官方基数太小会把偏差率放大到几百%，仅供参考；该行有淡琥珀色左边框。"><span class="tag neutral">低基数</span>|偏差率|&gt;100% 或 |官方|&lt;1000万（易失真）</span>
+      <span class="tl" data-tiphtml="<b>核心 ＝ 核心池重点标的</b><br>高权重宽基 ETF 的标识（蓝）。<br>早期版本/截图里看到的「乔木」就是这枚标签，现已统一更名为「核心」，页面不再使用「乔木」一词。"><span class="tag core">核心</span>核心池重点标的（旧称「乔木」，已统一更名）</span>
+      <span class="tl" data-tiphtml="<b>盘中估算（估）</b><br>量比模型推算：成交额 × 基准转化率 × 量比 × 方向系数，淡蓝底。<br><b>盘后官方（官）</b><br>Δ份额 × 收盘价推算净申赎，青色底；负值＝净赎回。"><span class="tag est">估</span>/<span class="tag off">官</span>盘中估算 / 盘后官方</span>
+      <span class="tl" data-tiphtml="<b>不判向</b><br>当日涨跌幅在 ±0.15% 死区内，方向模型不输出估算值；偏差/偏差率显示「—」＝未计算，<b>不是数据缺失</b>，排序沉底。"><span class="tag neutral">不判向</span>±0.15% 死区内 → 偏差显示 —（非缺失）</span>
+    </div>
+    <div class="abn-banner" id="abnBanner"></div>
     <div class="scroll">
       <table id="dualTable">
         <thead><tr>
@@ -320,16 +356,20 @@ footer a:hover{color:var(--cyan)}
   <!-- ⑦ 主攻方向迁移 -->
   <section class="panel" id="shiftPanel">
     <h2><span class="n">07</span>主攻方向迁移 · 双窗口占比对比</h2>
-    <p class="hint">同一资金在不同时段的<b>结构占比</b>变化，比绝对金额更能看出主攻方向。占比＝板块净申赎 ÷ 全市场净申赎总额（含负值，口径与视频一致）· 前期 vs 近期两段对比 · 红=净流入占比升，绿=净流出占比降</p>
+    <p class="hint">同一资金在不同时段的<b>结构占比</b>变化，比绝对金额更能看出主攻方向。占比＝板块净申赎 ÷ 全市场净申赎总额（含负值，口径与视频一致）· 前期 vs 近期两段对比 · <b>红＝占比上升、绿＝占比下降</b>（只表示变化方向，不代表净流入/净流出）</p>
     <div class="shift-tabs" id="shiftTabs"></div>
     <div class="shift-summary" id="shiftSummary"></div>
     <div class="shift-legend" id="shiftLegend">
-      <span><i class="lg lg-pre"></i>前期窗口占比</span>
-      <span><i class="lg lg-up"></i>近期窗口占比 · 上升</span>
-      <span><i class="lg lg-dn"></i>近期窗口占比 · 下降</span>
-      <span class="snote" id="shiftScaleNote"></span>
+      <div class="lg-row">
+        <span><i class="lg lg-pre"></i>前期窗口占比（蓝）</span>
+        <span><i class="lg lg-up"></i>近期窗口 · 占比上升（↑红）</span>
+        <span><i class="lg lg-dn"></i>近期窗口 · 占比下降（↓绿）</span>
+        <span class="lg-rule">红/绿只表示<b>占比变化方向</b>，与净流入/净流出方向无关</span>
+      </div>
+      <div class="lg-row2"><span id="shiftScaleNote"></span></div>
     </div>
-    <div class="shift-grid head"><span>板块</span><span>占比条 · 浅蓝＝前期 / 红绿＝近期（条末为占比数值）</span><span style="text-align:right">占比变化</span></div>
+    <div class="shift-axis" id="shiftAxis"></div>
+    <div class="shift-grid head"><span>板块</span><span>占比条 · 上＝前期（蓝） 下＝近期（红升 / 绿降）· 条末端数字＝该窗口占比</span><span style="text-align:right">占比变化</span></div>
     <div id="shiftRows"></div>
     <div class="shift-verdict" id="shiftVerdict"></div>
     <div class="note" id="shiftNote"></div>
@@ -441,22 +481,41 @@ footer a:hover{color:var(--cyan)}
       '<div class="shift-sc"><div class="l">近期净申赎合计 · '+W.d2+'</div><div class="v">'+yi(t2,0)+'</div><div class="sub">11个板块合并，含负值</div></div>'+
       '<div class="shift-sc"><div class="l">占比变化最大 · '+W.d2+' 较 '+W.d1+'</div><div class="v '+(top.delta>=0?'up':'down')+'">'+esc(top.name)+' <small>'+(top.delta>=0?'+':'')+top.delta.toFixed(1)+'pp</small></div><div class="sub">前期 '+top.p1.toFixed(1)+'% → 近期 '+top.p2.toFixed(1)+'%</div></div>';
     var sn=document.getElementById('shiftScaleNote');
-    if(sn)sn.textContent='刻度 0–'+maxAbs.toFixed(0)+'%（按当前最大占比归一）· 行按近期净申赎额↓排序（不按变化幅度）· 变化值 ↑红＝占比升 / ↓绿＝占比降';
+    if(sn)sn.innerHTML='<b>横轴刻度</b> 0–'+maxAbs.toFixed(1)+'%（按当前窗口最大|占比|归一）· <b>条长</b>＝|占比|（负值也按绝对值画长，数字带负号）· <b>排序</b>：行按近期净申赎额↓（不按变化幅度）· <b>颜色</b>：↑红＝占比升、↓绿＝占比降（与净流入/流出无关）';
+    // 刻度轴：与条形列同网格对齐，5 档刻度随 maxAbs 变化
+    var ax=document.getElementById('shiftAxis');
+    if(ax){
+      var tl=[];
+      for(var ti=0;ti<=4;ti++){
+        var tv=maxAbs*ti/4;
+        var lab=(maxAbs<10?tv.toFixed(1):Math.round(tv))+'%';
+        tl.push('<i style="left:'+(ti===4?'calc(100% - 1px)':(ti*25)+'%')+'"></i><span class="t'+ti+'" style="left:'+(ti*25)+'%">'+lab+'</span>');
+      }
+      ax.innerHTML='<span></span><div class="ax-track">'+tl.join('')+'</div><span class="ax-h">pp 变化</span>';
+    }
     // rows
     box.innerHTML=sorted.map(function(r){
+      var flat=Math.abs(r.delta)<0.05;
       var up=r.delta>=0;
       var c1=up?'var(--up)':'var(--down)';
-      var w1pct=Math.abs(r.p1)/maxAbs*100,w2pct=Math.abs(r.p2)/maxAbs*100;
+      // 条形：长度按|占比|归一；数值贴在条形末端（窄条放条外，长条放条内右端）
+      var bar=function(v,color){
+        var w=Math.max(0,Math.min(100,Math.abs(v)/maxAbs*100));
+        var inside=w>72;
+        var vt=Math.abs(v)<0.05?'0.0%':v.toFixed(1)+'%'; // 避免出现 -0.0%
+        return '<div class="track"><div class="fill" style="width:'+w.toFixed(1)+'%;background:'+color+'"></div>'+
+          '<span class="bval'+(inside?' in':'')+'" style="'+(inside?'right:6px':'left:calc('+w.toFixed(1)+'% + 5px)')+'">'+vt+'</span></div>';
+      };
       var multTag='';
       if(r.mult!=null)multTag='<span class="mult '+(r.mult>=2?'hot':(r.mult<=0.5?'cold':''))+'">'+(r.mult>=1?'×'+r.mult.toFixed(1):'÷'+(1/r.mult).toFixed(1))+'</span>';
       return '<div class="shift-grid" data-nm="'+esc(r.name)+'">'+
         '<div class="shift-name">'+esc(r.name)+'</div>'+
         '<div class="shift-bars">'+
-          '<div class="gl-box"><i style="left:0"></i><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="left:100%"></i></div>'+
-          '<div class="row p1"><div class="track"><div class="fill" style="width:'+w1pct.toFixed(1)+'%;background:rgba(124,184,255,.55)"></div></div><div class="tagp">'+r.p1.toFixed(1)+'%</div></div>'+
-          '<div class="row p2"><div class="track"><div class="fill" style="width:'+w2pct.toFixed(1)+'%;background:'+c1+'"></div></div><div class="tagp">'+r.p2.toFixed(1)+'%</div></div>'+
+          '<div class="gl-box"><i style="left:0"></i><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="right:0"></i></div>'+
+          '<div class="row p1">'+bar(r.p1,'rgba(124,184,255,.62)')+'</div>'+
+          '<div class="row p2">'+bar(r.p2,c1)+'</div>'+
         '</div>'+
-        '<div class="shift-delta '+(up?'up':'down')+'">'+(up?'↑ +':'↓ ')+r.delta.toFixed(1)+'pp'+(multTag?'<br>'+multTag:'')+'</div>'+
+        '<div class="shift-delta'+(flat?'':(up?' up':' down'))+'">'+(flat?'→ ':(up?'↑ +':'↓ '))+r.delta.toFixed(1)+'pp'+(multTag?'<br>'+multTag:'')+'</div>'+
       '</div>';
     }).join('');
     // verdict: 主攻方向迁移结论（板块名可点击定位到对应行）
@@ -466,7 +525,7 @@ footer a:hover{color:var(--cyan)}
     v+='占比变化：'+vk(top.name)+' <span class="'+(top.delta>=0?'up':'down')+'">'+(top.delta>=0?'+':'')+top.delta.toFixed(1)+'pp</span>';
     if(top.mult!=null)v+='（占比 ×'+top.mult.toFixed(1)+'）';
     v+='，'+vk(drop.name)+' <span class="'+(drop.delta>=0?'up':'down')+'">'+drop.delta.toFixed(1)+'pp</span>。';
-    v+='<br><span style="color:var(--muted)">占比口径＝板块净申赎÷全市场净申赎总额（含负值板块）；倍数仅两期均为正时有效（×N=增长，÷N=萎缩）。结构性数据，非实际资金流向归因。点击板块名可定位到对应行。</span>';
+    v+='<br><span style="color:var(--muted)">占比口径＝板块净申赎÷全市场净申赎总额（含负值板块）；倍数仅两期均为正时有效（×N=增长，÷N=萎缩）。<b style="color:var(--text2);font-weight:500">颜色：红＝占比上升、绿＝占比下降（只表示变化方向，≠净流入/净流出）；条长按|占比|绘制，负值带负号。</b>结构性数据，非实际资金流向归因。点击板块名可定位到对应行。</span>';
     document.getElementById('shiftVerdict').innerHTML=v;
     document.querySelectorAll('#shiftVerdict .vlink').forEach(function(b){
       b.onclick=function(){
@@ -479,9 +538,9 @@ footer a:hover{color:var(--cyan)}
         setTimeout(function(){row.classList.remove('flash');},1800);
       };
     });
-    document.getElementById('shiftNote').innerHTML='<div class="note-sum"><span><b>口径</b>：板块净申赎÷全市场净申赎总额（含负值）＝结构占比，比较前期 vs 近期两窗口变化；占比翻倍＝主攻方向生变。</span><button class="note-toggle" data-note="shiftNote">查看完整口径 ▾</button></div>'+
+    document.getElementById('shiftNote').innerHTML='<div class="note-sum"><span><b>口径</b>：板块净申赎÷全市场净申赎总额（含负值）＝结构占比，比较前期 vs 近期两窗口变化；占比翻倍＝主攻方向生变。<b>红＝占比升、绿＝占比降</b>（仅方向，与净流入/流出无关）。</span><button class="note-toggle" data-note="shiftNote">查看完整口径 ▾</button></div>'+
       '<div class="note-body"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="shiftNoteText">⧉ 复制口径</button></div>'+
-      '<div class="note-text" id="shiftNoteText">借鉴视频「主攻方向迁移」方法论：把时段切成前后两段，比较各板块净申赎占全市场总额的比例变化。<b>占比上升＝该方向资金结构权重增强</b>，占比翻倍即为「主攻方向生变」信号；占比转负＝资金撤离。数据源＝snapshot.categories[].series（逐日净申赎，对齐 history.dates 尾部）。窗口：<b>复刻视频口径</b>＝前期10/15–11/30 vs 近期12/01–12/18；<b>近20/60日</b>＝等分前后两半。与视频数字略有差异是分母口径/窗口天数不同所致，方向一致。结构性观测，非真实资金归因。</div></div>';
+      '<div class="note-text" id="shiftNoteText">借鉴视频「主攻方向迁移」方法论：把时段切成前后两段，比较各板块净申赎占全市场总额的比例变化。<b>占比上升＝该方向资金结构权重增强</b>，占比翻倍即为「主攻方向生变」信号；占比转负＝资金撤离。数据源＝snapshot.categories[].series（逐日净申赎，对齐 history.dates 尾部）。窗口：<b>复刻视频口径</b>＝前期10/15–11/30 vs 近期12/01–12/18；<b>近20/60日</b>＝等分前后两半。与视频数字略有差异是分母口径/窗口天数不同所致，方向一致。结构性观测，非真实资金归因。<b>颜色与条形</b>：红/绿只表示占比变化方向（↑升红、↓降绿），不代表资金净流入/净流出；条形长度按 |占比| 绘制，负值占比同样按绝对值画长、数字带负号；横轴刻度随当前窗口最大|占比|自动归一。</div></div>';
     bindShiftNote();
   }
   // 窗口切换会重建 shiftNote 的 innerHTML，需重新绑定其折叠/搜索/复制
@@ -503,15 +562,30 @@ footer a:hover{color:var(--cyan)}
     };
   }
 
-  // tooltip 绑定（表头问号 + 行悬浮）
+  // tooltip 绑定（表头问号 + 标签/图例 hover）
   function initTips(){
     var box=document.getElementById('tooltipBox');
+    function moveTip(e){var x=Math.min(e.clientX+12,window.innerWidth-310),y=Math.min(e.clientY+12,window.innerHeight-150);box.style.left=Math.max(6,x)+'px';box.style.top=Math.max(6,y)+'px';}
     document.querySelectorAll('.q').forEach(function(q){
       q.addEventListener('mouseenter',function(e){box.innerHTML=TIPS[q.getAttribute('data-tip')]||'';box.style.display='block';moveTip(e);});
       q.addEventListener('mousemove',moveTip);
       q.addEventListener('mouseleave',function(){box.style.display='none';});
     });
-    function moveTip(e){var x=Math.min(e.clientX+12,window.innerWidth-280),y=Math.min(e.clientY+12,window.innerHeight-120);box.style.left=x+'px';box.style.top=y+'px';}
+    if(window.__tipDeleg)return;window.__tipDeleg=true;
+    // 事件委托：图例（静态）+ 行内标签（每次筛选重建）共用同一浮层
+    document.addEventListener('mouseover',function(e){
+      var t=(e.target&&e.target.closest)?e.target.closest('[data-tiphtml]'):null;if(!t)return;
+      var h=t.getAttribute('data-tiphtml')||'';if(!h)return;
+      box.innerHTML=h;box.style.display='block';moveTip(e);
+    });
+    document.addEventListener('mousemove',function(e){
+      if(box.style.display!=='block')return;
+      var t=(e.target&&e.target.closest)?e.target.closest('[data-tiphtml],.q'):null;if(t)moveTip(e);
+    });
+    document.addEventListener('mouseout',function(e){
+      var t=(e.target&&e.target.closest)?e.target.closest('[data-tiphtml]'):null;if(t)box.style.display='none';
+    });
+    document.addEventListener('scroll',function(){box.style.display='none';},true);
   }
 
   // ---------- 数据加载 ----------
@@ -792,49 +866,86 @@ footer a:hover{color:var(--cyan)}
     });
     window.__dual=rows;
     var abnN=rows.filter(function(r){return r.abn;}).length;
-    var qDot=document.getElementById('qDot'),qText=document.getElementById('qText');
+    var qDot=document.getElementById('qDot'),qText=document.getElementById('qText'),qPill=document.getElementById('qPill');
     qDot.className=abnN?'dot warn':'dot ok';
-    qText.innerHTML=abnN?('部分异常 · <a class="abn-link" id="abnLink" href="javascript:void(0)" title="点击只显示异常行">'+abnN+'条待核验 →</a>'):'正常';
-    if(abnN){
-      var abnLink=document.getElementById('abnLink');
-      abnLink.onclick=function(){
-        dualFilter.abn=true;dualFilter.miss=false;dualFilter.dir='all';dualFilter.q='';
-        var box=document.getElementById('dualTools');
-        var inp=box.querySelector('input');if(inp)inp.value='';
-        box.querySelectorAll('.chip').forEach(function(b,i){b.classList.toggle('on',i===0);});
-        renderTable('dualTable',window.__dual,dualSort,dualCols,dualFilter,function(n){dualSort=n;});
-        document.getElementById('dualTable').closest('.panel').scrollIntoView({behavior:'smooth',block:'start'});
-      };
+    var DUAL_CHIPS=['仅看异常','方向未命中','净流入','净流出'];
+    var bnr=document.getElementById('abnBanner');
+    // 顶部提示与异常筛选状态双向同步（手动点「仅看异常」也会更新顶部文字/横幅）
+    function syncAbnPill(){
+      if(!qPill)return;
+      if(!abnN){qText.textContent='正常';qPill.className='pill';qPill.removeAttribute('title');qPill.removeAttribute('role');if(bnr)bnr.style.display='none';return;}
+      var on=!!dualFilter.abn;
+      qPill.className='pill clickable'+(on?' on':'');
+      qPill.setAttribute('role','button');
+      qPill.title=on?'当前已筛选异常行 · 点击恢复全部':'点击只看这 '+abnN+' 条异常行并高亮';
+      qText.innerHTML='部分异常 · <a class="abn-link'+(on?' on':'')+'" id="abnLink" href="javascript:void(0)">'+(on?'已筛选 '+abnN+' 条异常 · 点击恢复全部':abnN+' 条异常待核验 → 点击筛选')+'</a>';
+      if(bnr){
+        bnr.style.display=on?'flex':'none';
+        if(on){
+          bnr.innerHTML='<b>已筛选异常行</b> · 仅显示 '+abnN+' 条待核验（触发：|偏差率| &gt; 200% 或 |官方净申赎| &gt; 50亿）· 橙色左边框＝异常行 <button class="abn-clear" id="abnClear" type="button">恢复全部 '+rows.length+' 条</button>';
+          var clr=document.getElementById('abnClear');
+          if(clr)clr.onclick=function(e){if(e)e.stopPropagation();setAbn(false);};
+        }
+      }
     }
+    function dualRerender(){
+      renderTable('dualTable',window.__dual,dualSort,dualCols,dualFilter,function(n){dualSort=n;});
+      syncAbnPill();
+    }
+    function flashAbn(){
+      var trs=document.querySelectorAll('#dualTable tbody tr.abnormal');
+      Array.prototype.forEach.call(trs,function(tr,i){
+        tr.classList.remove('abn-flash');tr.style.animationDelay=(i*65)+'ms';void tr.offsetWidth;tr.classList.add('abn-flash');
+      });
+    }
+    function setAbn(on){
+      dualFilter.abn=on;
+      if(on){dualFilter.miss=false;dualFilter.dir='all';dualFilter.q='';}
+      buildTools('dualTools',dualFilter,DUAL_CHIPS,dualRerender); // 重建工具栏：芯片/搜索框状态与筛选一致
+      dualRerender();
+      if(on){
+        var panel=document.getElementById('dualPanel')||document.getElementById('dualTable').closest('.panel');
+        panel.scrollIntoView({behavior:'smooth',block:'start'});
+        flashAbn();
+      }
+    }
+    if(qPill)qPill.onclick=function(){if(!abnN)return;setAbn(!dualFilter.abn);};
     document.getElementById('dualNote').innerHTML=
-      '<div class="note-sum"><span><b>口径</b>：估算（量比模型）vs 官方（Δ份额×收盘价，<b>负值＝净赎回</b>），偏差率&gt;100%标「低基数」；<b>「—」＝不判向（涨跌±0.15%死区内未计算，非缺失）</b>。</span><button class="note-toggle" data-note="dualNote">查看完整口径 ▾</button></div>'+
+      '<div class="note-sum"><span><b>口径</b>：估算（量比模型）vs 官方（Δ份额×收盘价，<b>负值＝净赎回</b>），偏差率&gt;100%标「低基数」；<b>「—」＝不判向（涨跌±0.15%死区内未计算，非缺失）</b>；标签含义见上方图例（悬停可看触发条件）。</span><button class="note-toggle" data-note="dualNote">查看完整口径 ▾</button></div>'+
       '<div class="note-body" id="dualNoteBody"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="dualNoteText">⧉ 复制口径</button></div><div class="note-text" id="dualNoteText"><b>① 数据来源</b>：盘后官方＝官方份额变动推算净申赎（Δ份额×收盘价）；盘中估算＝成交额×量比模型。数据来自 snapshot.radar 日频，<b>非交易所公布的官方净流入</b>。<br><b>② 估算公式</b>：盘中估算＝成交额×基准转化率×量比×方向系数（涨→估净流入、跌→估净流出）；偏差率＝(估算−官方)÷|官方|×100%。涨跌幅在 ±0.15% 死区内 → 不判向（显示「不判向」，偏差/偏差率列显示 — 不计算、排序沉底）。<br><b>③ 标签定义</b>：<span class="tag core">核心</span>核心池重点标的（蓝）· <span class="tag abn">异常</span>待核验：|偏差率|&gt;200% 或 |官方|&gt;50亿（橙）· <span class="tag neutral">低基数</span>：|偏差率|&gt;100% 或 |官方|&lt;1000万（灰）—— 每行只显示一个主状态。<br><b>④ 使用边界</b>：<b>估算非真实逐笔扫单，仅供方法论演示</b>；偏差只衡量估算质量，不代表资金强弱；<b>— ≠ 数据缺失</b>。</div></div>';
-    buildTools('dualTools',dualFilter,['仅看异常','方向未命中','净流入','净流出'],function(){renderTable('dualTable',window.__dual,dualSort,dualCols,dualFilter,function(n){dualSort=n;});});
+    buildTools('dualTools',dualFilter,DUAL_CHIPS,dualRerender);
     renderTable('dualTable',rows,dualSort,dualCols,dualFilter,function(n){dualSort=n;});
+    syncAbnPill();
   }
 
   function dualCols(r){
-    var dashTitle='涨跌幅在 ±0.15% 死区内 → 不判向，偏差率不计算（不是数据缺失）';
-    var estCell=!r.judged?'<span class="tag neutral" title="'+dashTitle+'">不判向</span>':'<span class="cell-est">'+money(r.est)+'</span>';
+    // 标签 hover 文案（data-tiphtml）：统一走 #tooltipBox 浮层，比原生 title 即时、可排版
+    var tipDash='<b>— ＝ 不判向，不是缺失</b><br>当日涨跌幅在 ±0.15% 死区内 → 方向模型不估算、偏差率不计算，所以显示 —，排序沉底。';
+    var tipAbn='<b>异常 · 待核验</b><br>触发：|偏差率| &gt; 200% 或 |官方净申赎| &gt; 50亿。<br>该行加橙色左边框 + 淡橙底；点顶部「N条异常待核验」可一键筛出并高亮。';
+    var tipLow='<b>低基数</b><br>触发：|偏差率| &gt; 100% 或 |官方净申赎| &lt; 1000万 → 基数太小，偏差率易被放大，仅供参考。';
+    var tipCore='<b>核心 ＝ 核心池重点标的</b><br>高权重宽基 ETF（蓝）。早期版本/截图中的「乔木」即这枚标签，现已统一更名为「核心」。';
+    var tipEst='<b>盘中估算（估）</b><br>量比模型推算：成交额 × 基准转化率 × 量比 × 方向系数（淡蓝底）。非真实逐笔扫单。';
+    var tipOff='<b>盘后官方（官）</b><br>Δ份额 × 收盘价推算净申赎（青底）；<b>负值＝净赎回</b>，非交易所公布的官方净流入。';
+    var estCell=!r.judged?'<span class="tag neutral" data-tiphtml="'+tipDash+'">不判向</span>':'<span class="cell-est">'+money(r.est)+'</span>';
     var offCell='<span class="cell-off">'+money(r.flow)+'</span>';
     var arrow=!r.judged?'—':(r.diff>0?'↑':(r.diff<0?'↓':'—'));
     var dcls=pctCls(r.diff);
     var barW=Math.min(21,Math.abs(r.diffpct||0)/200*21);
     var barColor=r.diff>0?'var(--up)':'var(--down)';
-    var bar=r.judged?'<span class="dev-bar"><span class="track"><span class="mid"></span><i style="'+(r.diff>0?'left':'right')+':50%;width:'+barW+'px;background:'+barColor+'"></i></span><span class="dev-arrow '+dcls+'">'+arrow+'</span></span>':'<span class="muted">—</span>';
+    var bar=r.judged?'<span class="dev-bar"><span class="track"><span class="mid"></span><i style="'+(r.diff>0?'left':'right')+':50%;width:'+barW+'px;background:'+barColor+'"></i></span><span class="dev-arrow '+dcls+'">'+arrow+'</span></span>':'<span class="muted" data-tiphtml="'+tipDash+'">—</span>';
     // 每行只保留一个主状态标签：异常(橙) > 低基数(灰) > 核心(蓝)，颜色语义固定
-    var mainTag=r.abn?'<span class="tag abn" title="触发：|偏差率|>200% 或 |官方净申赎|>50亿 → 数据待核验">异常</span>':(r.smallBase?'<span class="tag neutral" title="触发：|官方净申赎|<1000万 → 偏差率易失真">低基数</span>':'<span class="tag core" title="核心池重点标的（高权重宽基ETF）">核心</span>');
+    var mainTag=r.abn?'<span class="tag abn" data-tiphtml="'+tipAbn+'">异常</span>':(r.smallBase?'<span class="tag neutral" data-tiphtml="'+tipLow+'">低基数</span>':'<span class="tag core" data-tiphtml="'+tipCore+'">核心</span>');
     // 大偏差率(>100%)：数字用橙色警示 + 就地提示"低基数导致"（异常行让位给异常标签，不重复）
     var extreme=(r.judged&&Math.abs(r.diffpct)>100);
     var devCls=extreme?'warnc':dcls; // 极端偏差率→橙色，不再普通红绿
-    var bigDev=(extreme&&!r.abn)?' <span class="tag neutral" title="触发：|偏差率|>100% 但未达异常阈值 → 多因官方基数小或估算值低">低基数</span>':'';
-    var devTxt=!r.judged?'<span class="muted" title="'+dashTitle+'">—</span>':'<span class="'+devCls+'">'+(r.diffpct>=0?'+':'')+fmt(r.diffpct,0)+'%</span>'+bigDev;
+    var bigDev=(extreme&&!r.abn)?' <span class="tag neutral" data-tiphtml="'+tipLow+'">低基数</span>':'';
+    var devTxt=!r.judged?'<span class="muted" data-tiphtml="'+tipDash+'">—</span>':'<span class="'+devCls+'">'+(r.diffpct>=0?'+':'')+fmt(r.diffpct,0)+'%</span>'+bigDev;
     return '<td class="l"><b>'+esc(r.name)+'</b> <span class="code">'+esc(r.code)+'</span>'+mainTag+'</td>'+
       '<td class="'+pctCls(r.pct)+'">'+pctSign(r.pct)+'</td>'+
       '<td>'+(r.ratio20>1.3?'<span class="tag hot">'+fmt(r.ratio20,2)+'×</span>':'<span class="tag norm">'+fmt(r.ratio20,2)+'×</span>')+'</td>'+
-      '<td>'+estCell+' <span class="tag est">估</span></td>'+
-      '<td>'+offCell+' <span class="tag off">官</span></td>'+
-      '<td class="'+(r.judged?dcls:'')+'">'+(!r.judged?'<span class="muted" title="'+dashTitle+'">—</span>':(r.diff>=0?'+':'')+money(r.diff))+'</td>'+
+      '<td>'+estCell+' <span class="tag est" data-tiphtml="'+tipEst+'">估</span></td>'+
+      '<td>'+offCell+' <span class="tag off" data-tiphtml="'+tipOff+'">官</span></td>'+
+      '<td class="'+(r.judged?dcls:'')+'">'+(!r.judged?'<span class="muted" data-tiphtml="'+tipDash+'">—</span>':(r.diff>=0?'+':'')+money(r.diff))+'</td>'+
       '<td>'+devTxt+'<br>'+bar+'</td>';
   }
 
