@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <script src="gate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -124,6 +123,8 @@ tbody tr:hover{background:rgba(0,229,255,.06)}
 tbody tr:last-child{border-bottom:none}
 tbody tr.abnormal{background:rgba(255,159,64,.07);border-left:3px solid var(--warn)}
 tbody tr.abnormal:hover{background:rgba(255,159,64,.14)}
+tbody tr.extreme-row{border-left:3px solid rgba(255,159,64,.55);background:rgba(255,159,64,.035)}
+tbody tr.extreme-row:hover{background:rgba(255,159,64,.08)}
 tbody tr.low-row{opacity:.62;border-top:1px dashed rgba(255,255,255,.14)}
 tbody tr.low-row:hover{opacity:.9}
 td .nm{color:var(--text2);font-size:11px}
@@ -186,9 +187,10 @@ td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .shift-grid{display:grid;grid-template-columns:minmax(80px,1.1fr) minmax(150px,2fr) 64px;gap:10px 14px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:12px}
 .shift-grid.head{color:var(--muted);font-size:11px;padding:6px 4px;border-bottom:1px solid var(--line2)}
 .shift-name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.shift-name .mult{font-family:var(--mono);font-size:10px;margin-left:5px;padding:1px 5px;border-radius:5px}
-.shift-name .mult.hot{color:var(--up);background:rgba(255,59,82,.13)}
-.shift-name .mult.cold{color:var(--down);background:rgba(29,214,160,.13)}
+.shift-name .mult,.shift-delta .mult{font-family:var(--mono);font-size:10px;margin-left:5px;padding:1px 5px;border-radius:5px}
+.shift-grid .mult.hot{color:var(--up);background:rgba(255,59,82,.13)}
+.shift-grid .mult.cold{color:var(--down);background:rgba(29,214,160,.13)}
+.shift-delta .mult{margin-left:0;display:inline-block;margin-top:2px}
 .shift-bars{position:relative;height:30px}
 .shift-bars .row{position:absolute;left:0;height:12px;display:flex;align-items:center;gap:6px;width:100%}
 .shift-bars .row.p1{top:1px}.shift-bars .row.p2{top:16px}
@@ -354,9 +356,9 @@ footer a:hover{color:var(--cyan)}
   var DEAD=0.15; // 涨跌死区(%)，区内不判方向
 
   var TIPS={
-    est:'盘中估算＝成交额 × 全市场基准转化率 × 量比 × 方向系数。方向由当日涨跌判定（涨→估净流入、跌→估净流出，±0.15%内不判向）。这是量比模型推算，不是真实逐笔扫单。',
+    est:'盘中估算＝成交额 × 全市场基准转化率 × 量比 × 方向系数。方向由当日涨跌判定（涨→估净流入、跌→估净流出，±0.15%内不判向）。这是量比模型推算，不是真实逐笔扫单。涨跌幅在 ±0.15% 死区内的行显示「不判向」，偏差/偏差率列显示 —（=未计算，不是数据缺失），排序时沉底。',
     flow:'盘后官方＝Δ份额 × 收盘价，数据来自 ETF 份额变动推算。注意：这是「官方份额变动推算净申赎」，不是交易所公布的官方净流入。负值＝净赎回，正值＝净申购。',
-    diffpct:'偏差率＝(估算−官方) ÷ |官方| × 100%。偏差率>100% 的极端值多因官方基数小或估算值低导致，就地标「低基数」。偏差只用于衡量估算质量，不代表资金强弱。',
+    diffpct:'偏差率＝(估算−官方) ÷ |官方| × 100%。偏差率>100% 的极端值多因官方基数小或估算值低导致，就地标「低基数」并加琥珀左边框；|偏差率|>200% 或 |官方净申赎|>50亿 标「异常·待核验」。行显示 — = 不判向（死区内未计算），不是缺失。偏差只用于衡量估算质量，不代表资金强弱。',
     strength:'信号强度＝|净申赎| ÷ 成交额 × 100（每亿元成交对应的净申赎比例），统一尺度便于跨标的排序。>20强 / 5–20中 / <5弱。成交额低于全池中位数标灰（小样本）。'
   };
 
@@ -423,7 +425,7 @@ footer a:hover{color:var(--cyan)}
     var sorted=rows.slice().sort(function(a,b){return b.b-a.b;}); // 按近期净申赎额排序
     var maxAbs=Math.max.apply(null,rows.map(function(r){return Math.max(Math.abs(r.p1),Math.abs(r.p2));}).concat([1]));
     // tabs
-    var tabs=[['video','复刻视频口径 (10/15–12/18)'],['d20','近20日'],['d60','近60日']];
+    var tabs=[['video','视频口径 (10/15–11/30 vs 12/01–12/18)'],['d20','近20日'],['d60','近60日']];
     document.getElementById('shiftTabs').innerHTML=tabs.map(function(t){
       return '<button class="shift-tab'+(shiftMode===t[0]?' on':'')+'" data-m="'+t[0]+'">'+t[1]+'</button>';
     }).join('');
@@ -438,7 +440,7 @@ footer a:hover{color:var(--cyan)}
       '<div class="shift-sc"><div class="l">近期净申赎合计 · '+W.d2+'</div><div class="v">'+yi(t2,0)+'</div><div class="sub">11个板块合并，含负值</div></div>'+
       '<div class="shift-sc"><div class="l">占比变化最大 · '+W.d2+' 较 '+W.d1+'</div><div class="v '+(top.delta>=0?'up':'down')+'">'+esc(top.name)+' <small>'+(top.delta>=0?'+':'')+top.delta.toFixed(1)+'pp</small></div><div class="sub">前期 '+top.p1.toFixed(1)+'% → 近期 '+top.p2.toFixed(1)+'%</div></div>';
     var sn=document.getElementById('shiftScaleNote');
-    if(sn)sn.textContent='刻度 0–'+maxAbs.toFixed(0)+'%（按当前最大占比归一）· 按近期净申赎↓排序';
+    if(sn)sn.textContent='刻度 0–'+maxAbs.toFixed(0)+'%（按当前最大占比归一）· 行按近期净申赎额↓排序（不按变化幅度）· 变化值 ↑红＝占比升 / ↓绿＝占比降';
     // rows
     box.innerHTML=sorted.map(function(r){
       var up=r.delta>=0;
@@ -447,13 +449,13 @@ footer a:hover{color:var(--cyan)}
       var multTag='';
       if(r.mult!=null)multTag='<span class="mult '+(r.mult>=2?'hot':(r.mult<=0.5?'cold':''))+'">'+(r.mult>=1?'×'+r.mult.toFixed(1):'÷'+(1/r.mult).toFixed(1))+'</span>';
       return '<div class="shift-grid" data-nm="'+esc(r.name)+'">'+
-        '<div class="shift-name">'+esc(r.name)+multTag+'</div>'+
+        '<div class="shift-name">'+esc(r.name)+'</div>'+
         '<div class="shift-bars">'+
           '<div class="gl-box"><i style="left:0"></i><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><i style="left:100%"></i></div>'+
           '<div class="row p1"><div class="track"><div class="fill" style="width:'+w1pct.toFixed(1)+'%;background:rgba(124,184,255,.55)"></div></div><div class="tagp">'+r.p1.toFixed(1)+'%</div></div>'+
           '<div class="row p2"><div class="track"><div class="fill" style="width:'+w2pct.toFixed(1)+'%;background:'+c1+'"></div></div><div class="tagp">'+r.p2.toFixed(1)+'%</div></div>'+
         '</div>'+
-        '<div class="shift-delta '+(up?'up':'down')+'">'+(up?'+':'')+r.delta.toFixed(1)+'pp</div>'+
+        '<div class="shift-delta '+(up?'up':'down')+'">'+(up?'↑ +':'↓ ')+r.delta.toFixed(1)+'pp'+(multTag?'<br>'+multTag:'')+'</div>'+
       '</div>';
     }).join('');
     // verdict: 主攻方向迁移结论（板块名可点击定位到对应行）
@@ -804,14 +806,15 @@ footer a:hover{color:var(--cyan)}
       };
     }
     document.getElementById('dualNote').innerHTML=
-      '<div class="note-sum"><span><b>口径</b>：估算（量比模型）vs 官方（Δ份额×收盘价，<b>负值＝净赎回</b>），偏差率&gt;100%就地标「低基数」。</span><button class="note-toggle" data-note="dualNote">查看完整口径 ▾</button></div>'+
-      '<div class="note-body" id="dualNoteBody"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="dualNoteText">⧉ 复制口径</button></div><div class="note-text" id="dualNoteText">盘中估算＝成交额×基准转化率×量比×方向系数（涨→估净流入，跌→估净流出，±'+DEAD+'%内不判向显示"—"）；盘后官方＝官方份额变动推算净申赎（Δ份额×收盘价），<b>负值＝净赎回、正值＝净申购</b>，非交易所公布的官方净流入。偏差率＝(估算−官方)÷|官方|×100%，&gt;100%多因官方基数小或估算值低，就地标「低基数」。<br><b>标签</b>：<span class="tag core">核心</span>核心池重点标的（蓝）· <span class="tag abn">异常</span>数据待复核（橙）· <span class="tag neutral">低基数</span>基数过小（灰）——每行只显示一个主状态。<b>估算非真实逐笔扫单，仅供方法论演示。</b></div></div>';
+      '<div class="note-sum"><span><b>口径</b>：估算（量比模型）vs 官方（Δ份额×收盘价，<b>负值＝净赎回</b>），偏差率&gt;100%标「低基数」；<b>「—」＝不判向（涨跌±0.15%死区内未计算，非缺失）</b>。</span><button class="note-toggle" data-note="dualNote">查看完整口径 ▾</button></div>'+
+      '<div class="note-body" id="dualNoteBody"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="dualNoteText">⧉ 复制口径</button></div><div class="note-text" id="dualNoteText"><b>① 数据来源</b>：盘后官方＝官方份额变动推算净申赎（Δ份额×收盘价）；盘中估算＝成交额×量比模型。数据来自 snapshot.radar 日频，<b>非交易所公布的官方净流入</b>。<br><b>② 估算公式</b>：盘中估算＝成交额×基准转化率×量比×方向系数（涨→估净流入、跌→估净流出）；偏差率＝(估算−官方)÷|官方|×100%。涨跌幅在 ±0.15% 死区内 → 不判向（显示「不判向」，偏差/偏差率列显示 — 不计算、排序沉底）。<br><b>③ 标签定义</b>：<span class="tag core">核心</span>核心池重点标的（蓝）· <span class="tag abn">异常</span>待核验：|偏差率|&gt;200% 或 |官方|&gt;50亿（橙）· <span class="tag neutral">低基数</span>：|偏差率|&gt;100% 或 |官方|&lt;1000万（灰）—— 每行只显示一个主状态。<br><b>④ 使用边界</b>：<b>估算非真实逐笔扫单，仅供方法论演示</b>；偏差只衡量估算质量，不代表资金强弱；<b>— ≠ 数据缺失</b>。</div></div>';
     buildTools('dualTools',dualFilter,['仅看异常','方向未命中','净流入','净流出'],function(){renderTable('dualTable',window.__dual,dualSort,dualCols,dualFilter,function(n){dualSort=n;});});
     renderTable('dualTable',rows,dualSort,dualCols,dualFilter,function(n){dualSort=n;});
   }
 
   function dualCols(r){
-    var estCell=!r.judged?'<span class="tag neutral">不判向</span>':'<span class="cell-est">'+money(r.est)+'</span>';
+    var dashTitle='涨跌幅在 ±0.15% 死区内 → 不判向，偏差率不计算（不是数据缺失）';
+    var estCell=!r.judged?'<span class="tag neutral" title="'+dashTitle+'">不判向</span>':'<span class="cell-est">'+money(r.est)+'</span>';
     var offCell='<span class="cell-off">'+money(r.flow)+'</span>';
     var arrow=!r.judged?'—':(r.diff>0?'↑':(r.diff<0?'↓':'—'));
     var dcls=pctCls(r.diff);
@@ -819,18 +822,18 @@ footer a:hover{color:var(--cyan)}
     var barColor=r.diff>0?'var(--up)':'var(--down)';
     var bar=r.judged?'<span class="dev-bar"><span class="track"><span class="mid"></span><i style="'+(r.diff>0?'left':'right')+':50%;width:'+barW+'px;background:'+barColor+'"></i></span><span class="dev-arrow '+dcls+'">'+arrow+'</span></span>':'<span class="muted">—</span>';
     // 每行只保留一个主状态标签：异常(橙) > 低基数(灰) > 核心(蓝)，颜色语义固定
-    var mainTag=r.abn?'<span class="tag abn" title="偏差率或官方金额超阈值，数据待复核">异常</span>':(r.smallBase?'<span class="tag neutral" title="官方净申赎绝对值小于1000万，偏差率易失真">低基数</span>':'<span class="tag core" title="核心池重点标的（高权重宽基ETF）">核心</span>');
+    var mainTag=r.abn?'<span class="tag abn" title="触发：|偏差率|>200% 或 |官方净申赎|>50亿 → 数据待核验">异常</span>':(r.smallBase?'<span class="tag neutral" title="触发：|官方净申赎|<1000万 → 偏差率易失真">低基数</span>':'<span class="tag core" title="核心池重点标的（高权重宽基ETF）">核心</span>');
     // 大偏差率(>100%)：数字用橙色警示 + 就地提示"低基数导致"（异常行让位给异常标签，不重复）
     var extreme=(r.judged&&Math.abs(r.diffpct)>100);
     var devCls=extreme?'warnc':dcls; // 极端偏差率→橙色，不再普通红绿
-    var bigDev=(extreme&&!r.abn)?' <span class="tag neutral" title="官方基数小或估算值低，导致偏差率放大">低基数</span>':'';
-    var devTxt=!r.judged?'<span class="muted">—</span>':'<span class="'+devCls+'">'+(r.diffpct>=0?'+':'')+fmt(r.diffpct,0)+'%</span>'+bigDev;
+    var bigDev=(extreme&&!r.abn)?' <span class="tag neutral" title="触发：|偏差率|>100% 但未达异常阈值 → 多因官方基数小或估算值低">低基数</span>':'';
+    var devTxt=!r.judged?'<span class="muted" title="'+dashTitle+'">—</span>':'<span class="'+devCls+'">'+(r.diffpct>=0?'+':'')+fmt(r.diffpct,0)+'%</span>'+bigDev;
     return '<td class="l"><b>'+esc(r.name)+'</b> <span class="code">'+esc(r.code)+'</span>'+mainTag+'</td>'+
       '<td class="'+pctCls(r.pct)+'">'+pctSign(r.pct)+'</td>'+
       '<td>'+(r.ratio20>1.3?'<span class="tag hot">'+fmt(r.ratio20,2)+'×</span>':'<span class="tag norm">'+fmt(r.ratio20,2)+'×</span>')+'</td>'+
       '<td>'+estCell+' <span class="tag est">估</span></td>'+
       '<td>'+offCell+' <span class="tag off">官</span></td>'+
-      '<td class="'+(r.judged?dcls:'')+'">'+(!r.judged?'—':(r.diff>=0?'+':'')+money(r.diff))+'</td>'+
+      '<td class="'+(r.judged?dcls:'')+'">'+(!r.judged?'<span class="muted" title="'+dashTitle+'">—</span>':(r.diff>=0?'+':'')+money(r.diff))+'</td>'+
       '<td>'+devTxt+'<br>'+bar+'</td>';
   }
 
@@ -846,7 +849,7 @@ footer a:hover{color:var(--cyan)}
     var lt=document.getElementById('lowThresh');if(lt)lt.textContent=yi(floor,2);
     document.getElementById('rankNote').innerHTML=
       '<div class="note-sum"><span><b>信号强度</b>＝|净申赎|÷成交额×100：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>；成交额低于 '+yi(floor,2)+' 标灰＝小样本。</span><button class="note-toggle" data-note="rankNote">查看完整口径 ▾</button></div>'+
-      '<div class="note-body" id="rankNoteBody"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="rankNoteText">⧉ 复制口径</button></div><div class="note-text" id="rankNoteText">信号强度＝|净申赎|÷成交额×100（每亿元成交的净申赎比例），统一尺度便于跨标的排序：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>。成交额低于全池中位数（'+yi(floor,2)+'）标灰＝<b>小样本·不计入强信号</b>，避免假信号。<b>红=上涨/净流入，绿=下跌/净流出。</b></div></div>';
+      '<div class="note-body" id="rankNoteBody"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="rankNoteText">⧉ 复制口径</button></div><div class="note-text" id="rankNoteText"><b>① 信号强度公式</b>：|净申赎|÷成交额×100（每亿元成交的净申赎比例），统一尺度便于跨标的排序：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>。<br><b>② 小样本阈值</b>：成交额低于全池中位数（'+yi(floor,2)+'）→ 标灰「<b>小样本·不计入强信号</b>」，避免假信号；可用「排除小样本」只看有效样本。<br><b>③ 排序口径</b>：默认按信号强度↓；小样本行与正常行以虚线分隔。本榜为全池相对强弱，不构成投资建议。<br><b>④ 颜色语义</b>：<b>红＝上涨/净流入，绿＝下跌/净流出。</b></div></div>';
     buildTools('rankTools',rankFilter,['仅看小样本','排除小样本','净流入','净流出'],function(){renderTable('rankTable',window.__rank,rankSort,rankCols,rankFilter,function(n){rankSort=n;});});
     renderTable('rankTable',rows,rankSort,rankCols,rankFilter,function(n){rankSort=n;});
   }
@@ -928,7 +931,7 @@ footer a:hover{color:var(--cyan)}
       return sort.dir*(x-y);
     });
     var tb=document.querySelector('#'+tid+' tbody');
-    tb.innerHTML=shown.length?shown.map(function(r){var rc=(r.abn?'abnormal':(isRank&&r.low?'low-row':''));return '<tr data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'" class="'+rc+'">'+colsFn(r)+'</tr>';}).join(''):'<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">无匹配数据 · 试试清空筛选</td></tr>';
+    tb.innerHTML=shown.length?shown.map(function(r){var rc=(r.abn?'abnormal':(isRank?(r.low?'low-row':''):(r.judged&&Math.abs(r.diffpct)>100?'extreme-row':'')));return '<tr data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'" class="'+rc+'">'+colsFn(r)+'</tr>';}).join(''):'<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px">无匹配数据 · 试试清空筛选</td></tr>';
     var cnt=document.querySelector('#'+tid).closest('.panel').querySelector('.cnt');
     if(cnt){
       var ks={strength:'信号强度',flow:'净申赎',pct:'涨跌',amount:'成交额',turnover:'换手率',share_chg:'份额变化',name:'名称',diffpct:'偏差绝对值',diff:'偏差',est:'盘中估算',ratio20:'量比'};
