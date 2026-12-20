@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <script src="gate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -154,7 +153,12 @@ td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .note .note-toggle:hover{background:rgba(255,176,32,.16)}
 .note .note-body{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,176,32,.22)}
 .note.open .note-body{display:block}
-.note .copy-btn{float:right;border:1px solid rgba(0,229,255,.4);background:rgba(0,229,255,.08);color:var(--cyan);border-radius:12px;padding:2px 10px;font-size:10px;cursor:pointer;transition:.15s}
+.note .note-tools{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.note .note-search{flex:1;min-width:0;border:1px solid rgba(0,229,255,.28);background:rgba(0,229,255,.05);color:var(--text);border-radius:6px;padding:3px 8px;font-size:11px;outline:none}
+.note .note-search::placeholder{color:var(--muted)}
+.note .note-search:focus{border-color:rgba(0,229,255,.6)}
+.note mark{background:rgba(255,176,32,.42);color:inherit;border-radius:2px;padding:0 1px}
+.note .copy-btn{border:1px solid rgba(0,229,255,.4);background:rgba(0,229,255,.08);color:var(--cyan);border-radius:12px;padding:3px 10px;font-size:10px;cursor:pointer;transition:.15s;white-space:nowrap}
 .note .copy-btn:hover{background:rgba(0,229,255,.18)}
 .note .copy-btn.done{color:var(--down);border-color:rgba(29,214,160,.5)}
 
@@ -219,7 +223,7 @@ footer a:hover{color:var(--cyan)}
     </div>
     <div class="panel" style="margin:0">
       <h2><span class="n">03b</span>分钟成交额 × 累计走势</h2>
-      <p class="hint">柱＝每分钟成交额（红＝放量） · 金线＝累计成交额 · 两图时间轴联动 · 峰值标注具体时点（源仅累计额、时间按交易时段比例估算）</p>
+      <p class="hint">柱＝每分钟成交额（红＝放量） · 金线＝累计成交额 · 双图时间轴联动 · 峰值标注具体时点（源仅累计额、时间按交易时段比例估算）</p>
       <div class="chartbox" id="chartMin"></div>
     </div>
   </section>
@@ -362,10 +366,16 @@ footer a:hover{color:var(--cyan)}
         btn.textContent=note.classList.contains('open')?'收起口径 ▴':'查看完整口径 ▾';
       };
     });
+    document.querySelectorAll('.note-search').forEach(function(inp){
+      inp.oninput=function(){
+        var body=inp.closest('.note-body'),txt=body?body.querySelector('.note-text'):null;
+        if(txt)hlNote(txt,inp.value.trim());
+      };
+    });
     document.querySelectorAll('.copy-btn').forEach(function(btn){
       btn.onclick=function(){
         var el=document.getElementById(btn.getAttribute('data-copy'));if(!el)return;
-        var txt=el.innerText.replace(/⧉\s*复制口径\s*/,'').trim(); // 去掉按钮自身文字
+        var txt=el.innerText.trim();
         var done=function(){btn.textContent='✓ 已复制';btn.classList.add('done');setTimeout(function(){btn.textContent='⧉ 复制口径';btn.classList.remove('done');},1600);};
         if(navigator.clipboard&&navigator.clipboard.writeText){
           var settled=false;
@@ -391,6 +401,26 @@ footer a:hover{color:var(--cyan)}
       setTimeout(function(){if(box.parentNode)box.remove();},8000);
     }
   }
+  // 口径搜索高亮：只处理文本节点，不破坏 <b>/<span> 标签；先清旧 mark 再按关键词标注
+  function hlNote(root,kw){
+    var olds=root.querySelectorAll('mark');
+    for(var i=olds.length-1;i>=0;i--){var m=olds[i];m.parentNode.replaceChild(document.createTextNode(m.textContent),m);}
+    root.normalize();
+    if(!kw)return;
+    var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null,false),nodes=[],n;
+    while((n=walker.nextNode()))nodes.push(n);
+    var low=kw.toLowerCase();
+    nodes.forEach(function(node){
+      var t=node.textContent,lt=t.toLowerCase(),frag=null,pos,from=0;
+      while((pos=lt.indexOf(low,from))>=0){
+        if(!frag)frag=document.createDocumentFragment();
+        if(pos>from)frag.appendChild(document.createTextNode(t.slice(from,pos)));
+        var mk=document.createElement('mark');mk.textContent=t.slice(pos,pos+kw.length);frag.appendChild(mk);
+        from=pos+kw.length;
+      }
+      if(frag){if(from<t.length)frag.appendChild(document.createTextNode(t.slice(from)));node.parentNode.replaceChild(frag,node);}
+    });
+  }
 
   // ---------- ① 三卡 ----------
   function renderKpis(m,now){
@@ -402,7 +432,7 @@ footer a:hover{color:var(--cyan)}
     var kpi1='<div class="card"><div class="ct">核心池净流入 <span class="legend"><i style="background:var(--up)"></i>红=净流入</span></div>'+
       '<div class="big '+(tf>=0?'up':'down')+'">'+(tf>=0?'+':'')+yi(tf,2)+'</div>'+
       (hist.length>1?'<svg class="sparkline" width="100%" height="28" viewBox="0 0 260 28">'+sparkline(hist,260,28,'#ff3b52')+'</svg>':'')+
-      '<div class="foot">核心池成交额 '+yi(m.core_amount||0,1)+' · 量比 '+fmt(m.ratio20,2)+' · 走势为<b>近'+hist.length+'日</b>成交额（末端 '+yi(hist[hist.length-1]||0,1)+'）</div>'+donutSvg(pos)+'</div>';
+      '<div class="foot">核心池成交额 '+yi(m.core_amount||0,1)+' · 量比 '+fmt(m.ratio20,2)+' · 迷你线＝<b>近'+hist.length+'日</b>成交额，末端标较首日涨跌</div>'+donutSvg(pos)+'</div>';
 
     var f20=now.flow20||0,pr=now.pr||0;
     var stateTxt=pr>=75?'高位承接区':(pr>=50?'偏暖区间':(pr>=25?'中性区间':'底部区'));
@@ -425,9 +455,12 @@ footer a:hover{color:var(--cyan)}
     var mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals),rng=(mx-mn)||1;
     var pts=vals.map(function(v,i){return (i?'L':'M')+(W*i/(vals.length-1)).toFixed(1)+' '+(H-3-(H-6)*(v-mn)/rng).toFixed(1);}).join(' ');
     var last=vals[vals.length-1],ly=H-3-(H-6)*(last-mn)/rng;
+    var first=vals[0],chg=first?(last-first)/first*100:0; // 末端较首日涨跌%
+    var chgTxt=(chg>=0?'+':'')+chg.toFixed(1)+'%';
     return '<path d="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2"/>'+
       '<circle cx="'+(W-30)+'" cy="'+ly.toFixed(1)+'" r="3" fill="'+color+'"/>'+
-      '<text x="'+(W-34)+'" y="'+(ly+3).toFixed(1)+'" text-anchor="end" fill="'+color+'" font-size="9" font-family="monospace">'+yi(last,1)+'</text>';
+      '<text x="'+(W-34)+'" y="'+(ly-5).toFixed(1)+'" text-anchor="end" fill="'+color+'" font-size="9" font-family="monospace">近'+vals.length+'日</text>'+
+      '<text x="'+(W-34)+'" y="'+(ly+6).toFixed(1)+'" text-anchor="end" fill="'+color+'" font-size="9" font-family="monospace">'+chgTxt+'</text>';
   }
 
   function donutSvg(items){
@@ -586,7 +619,7 @@ footer a:hover{color:var(--cyan)}
     }
     document.getElementById('dualNote').innerHTML=
       '<div class="note-sum"><span><b>口径</b>：估算（量比模型）vs 官方（Δ份额×收盘价，<b>负值＝净赎回</b>），偏差率&gt;100%就地标「低基数」。</span><button class="note-toggle" data-note="dualNote">查看完整口径 ▾</button></div>'+
-      '<div class="note-body" id="dualNoteBody"><button class="copy-btn" data-copy="dualNoteBody">⧉ 复制口径</button>盘中估算＝成交额×基准转化率×量比×方向系数（涨→估净流入，跌→估净流出，±'+DEAD+'%内不判向显示"—"）；盘后官方＝官方份额变动推算净申赎（Δ份额×收盘价），<b>负值＝净赎回、正值＝净申购</b>，非交易所公布的官方净流入。偏差率＝(估算−官方)÷|官方|×100%，&gt;100%多因官方基数小或估算值低，就地标「低基数」。<br><b>标签</b>：<span class="tag core">核心</span>核心池重点标的（蓝）· <span class="tag abn">异常</span>数据待复核（橙）· <span class="tag neutral">低基数</span>基数过小（灰）——每行只显示一个主状态。<b>估算非真实逐笔扫单，仅供方法论演示。</b></div>';
+      '<div class="note-body" id="dualNoteBody"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="dualNoteText">⧉ 复制口径</button></div><div class="note-text" id="dualNoteText">盘中估算＝成交额×基准转化率×量比×方向系数（涨→估净流入，跌→估净流出，±'+DEAD+'%内不判向显示"—"）；盘后官方＝官方份额变动推算净申赎（Δ份额×收盘价），<b>负值＝净赎回、正值＝净申购</b>，非交易所公布的官方净流入。偏差率＝(估算−官方)÷|官方|×100%，&gt;100%多因官方基数小或估算值低，就地标「低基数」。<br><b>标签</b>：<span class="tag core">核心</span>核心池重点标的（蓝）· <span class="tag abn">异常</span>数据待复核（橙）· <span class="tag neutral">低基数</span>基数过小（灰）——每行只显示一个主状态。<b>估算非真实逐笔扫单，仅供方法论演示。</b></div></div>';
     buildTools('dualTools',dualFilter,['仅看异常','方向未命中','净流入','净流出'],function(){renderTable('dualTable',window.__dual,dualSort,dualCols,dualFilter,function(n){dualSort=n;});});
     renderTable('dualTable',rows,dualSort,dualCols,dualFilter,function(n){dualSort=n;});
   }
@@ -627,7 +660,7 @@ footer a:hover{color:var(--cyan)}
     var lt=document.getElementById('lowThresh');if(lt)lt.textContent=yi(floor,2);
     document.getElementById('rankNote').innerHTML=
       '<div class="note-sum"><span><b>信号强度</b>＝|净申赎|÷成交额×100：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>；成交额低于 '+yi(floor,2)+' 标灰＝小样本。</span><button class="note-toggle" data-note="rankNote">查看完整口径 ▾</button></div>'+
-      '<div class="note-body" id="rankNoteBody"><button class="copy-btn" data-copy="rankNoteBody">⧉ 复制口径</button>信号强度＝|净申赎|÷成交额×100（每亿元成交的净申赎比例），统一尺度便于跨标的排序：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>。成交额低于全池中位数（'+yi(floor,2)+'）标灰＝<b>小样本·不计入强信号</b>，避免假信号。<b>红=上涨/净流入，绿=下跌/净流出。</b></div>';
+      '<div class="note-body" id="rankNoteBody"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="rankNoteText">⧉ 复制口径</button></div><div class="note-text" id="rankNoteText">信号强度＝|净申赎|÷成交额×100（每亿元成交的净申赎比例），统一尺度便于跨标的排序：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>。成交额低于全池中位数（'+yi(floor,2)+'）标灰＝<b>小样本·不计入强信号</b>，避免假信号。<b>红=上涨/净流入，绿=下跌/净流出。</b></div></div>';
     buildTools('rankTools',rankFilter,['仅看小样本','排除小样本','净流入','净流出'],function(){renderTable('rankTable',window.__rank,rankSort,rankCols,rankFilter,function(n){rankSort=n;});});
     renderTable('rankTable',rows,rankSort,rankCols,rankFilter,function(n){rankSort=n;});
   }
