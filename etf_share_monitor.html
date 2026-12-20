@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN" data-theme="dark">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <script src="gate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -122,8 +121,8 @@ th.l,td.l{text-align:left}
 tbody tr{border-bottom:1px solid var(--line);transition:background .15s;cursor:pointer}
 tbody tr:hover{background:rgba(0,229,255,.06)}
 tbody tr:last-child{border-bottom:none}
-tbody tr.abnormal{background:rgba(255,159,64,.05)}
-tbody tr.abnormal:hover{background:rgba(255,159,64,.12)}
+tbody tr.abnormal{background:rgba(255,159,64,.07);border-left:3px solid var(--warn)}
+tbody tr.abnormal:hover{background:rgba(255,159,64,.14)}
 td .nm{color:var(--text2);font-size:11px}
 td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .tag{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;font-family:var(--mono)}
@@ -133,7 +132,10 @@ td.code{font-family:var(--mono);font-size:11px;color:var(--muted)}
 .tag.cold{background:rgba(255,214,160,.14);color:var(--down)}
 .tag.norm{background:rgba(255,255,255,.07);color:var(--muted)}
 .tag.abn{background:rgba(255,159,64,.18);color:var(--warn);border:1px solid rgba(255,159,64,.45)}
+.tag.core{background:rgba(0,229,255,.12);color:var(--cyan);border:1px solid rgba(0,229,255,.3)}
 .tag.neutral{background:rgba(124,124,147,.14);color:var(--muted)}
+.abn-link{color:var(--warn);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.abn-link:hover{color:#ffb84d}
 .cell-est{background:var(--est-bg);border-radius:4px;color:var(--est)}
 .cell-off{background:rgba(0,229,255,.12);border-radius:4px;color:var(--cyan);font-weight:600}
 .dev-bar{display:inline-flex;align-items:center;gap:4px;justify-content:flex-end}
@@ -236,7 +238,7 @@ footer a:hover{color:var(--cyan)}
   <!-- ⑤ 全市场榜 -->
   <section class="panel">
     <h2><span class="n">05</span>全市场净申赎榜 · 信号强度</h2>
-    <p class="hint">全池有净申赎的标的 · 默认按信号强度排序 · 灰标＝成交额低于全池中位数（小样本）</p>
+    <p class="hint">全池有净申赎的标的 · 默认按信号强度排序 · 小样本阈值＝成交额全池中位数 <b id="lowThresh">—</b>（低于此值标灰）· 可用「排除小样本」只看有效样本</p>
     <div class="tbl-tools" id="rankTools"></div>
     <div class="scroll">
       <table id="rankTable">
@@ -271,14 +273,14 @@ footer a:hover{color:var(--cyan)}
   var snap=null, sig=null;
   var dualSort={k:'diffpct',dir:-1}, rankSort={k:'strength',dir:-1};
   var dualFilter={q:'',abn:false,miss:false,dir:'all'};
-  var rankFilter={q:'',low:false,dir:'all'};
+  var rankFilter={q:'',low:false,excludeLow:false,dir:'all'};
   var COLORS=['#00e5ff','#ff2d6a','#ffb020','#1dd6a0','#8b7cff','#ff7ac6','#5fd0ff'];
   var DEAD=0.15; // 涨跌死区(%)，区内不判方向
 
   var TIPS={
     est:'盘中估算＝成交额 × 全市场基准转化率 × 量比 × 方向系数。方向由当日涨跌判定（涨→估净流入、跌→估净流出，±0.15%内不判向）。这是量比模型推算，不是真实逐笔扫单。',
-    flow:'盘后官方＝Δ份额 × 收盘价，数据来自 ETF 份额变动推算。注意：这是「官方份额变动推算净申赎」，不是交易所公布的官方净流入。',
-    diffpct:'偏差率＝(估算−官方) ÷ |官方| × 100%。极端值（>200%）多因官方基数极小导致，标「小基数」提示。偏差只用于衡量估算质量，不代表资金强弱。',
+    flow:'盘后官方＝Δ份额 × 收盘价，数据来自 ETF 份额变动推算。注意：这是「官方份额变动推算净申赎」，不是交易所公布的官方净流入。负值＝净赎回，正值＝净申购。',
+    diffpct:'偏差率＝(估算−官方) ÷ |官方| × 100%。偏差率>100% 的极端值多因官方基数小或估算值低导致，就地标「低基数」。偏差只用于衡量估算质量，不代表资金强弱。',
     strength:'信号强度＝|净申赎| ÷ 成交额 × 100（每亿元成交对应的净申赎比例），统一尺度便于跨标的排序。>20强 / 5–20中 / <5弱。成交额低于全池中位数标灰（小样本）。'
   };
 
@@ -498,8 +500,19 @@ footer a:hover{color:var(--cyan)}
     var abnN=rows.filter(function(r){return r.abn;}).length;
     var qDot=document.getElementById('qDot'),qText=document.getElementById('qText');
     qDot.className=abnN?'dot warn':'dot ok';
-    qText.textContent=abnN?('正常 · '+abnN+'条异常待核验'):'正常';
-    document.getElementById('dualNote').innerHTML='<b>口径</b>：盘中估算＝成交额×基准转化率×量比×方向系数（涨→估净流入，跌→估净流出，±'+DEAD+'%内不判向显示"—"）；盘后官方＝官方份额变动推算净申赎（Δ份额×收盘价）。偏差率&gt;200%多因官方基数极小，标「小基数」。<b>估算非真实逐笔扫单，仅供方法论演示。</b>';
+    qText.innerHTML=abnN?('部分异常 · <a class="abn-link" id="abnLink" href="javascript:void(0)" title="点击只显示异常行">'+abnN+'条待核验 →</a>'):'正常';
+    if(abnN){
+      var abnLink=document.getElementById('abnLink');
+      abnLink.onclick=function(){
+        dualFilter.abn=true;dualFilter.miss=false;dualFilter.dir='all';dualFilter.q='';
+        var box=document.getElementById('dualTools');
+        var inp=box.querySelector('input');if(inp)inp.value='';
+        box.querySelectorAll('.chip').forEach(function(b,i){b.classList.toggle('on',i===0);});
+        renderTable('dualTable',window.__dual,dualSort,dualCols,dualFilter,function(n){dualSort=n;});
+        document.getElementById('dualTable').closest('.panel').scrollIntoView({behavior:'smooth',block:'start'});
+      };
+    }
+    document.getElementById('dualNote').innerHTML='<b>口径</b>：盘中估算＝成交额×基准转化率×量比×方向系数（涨→估净流入，跌→估净流出，±'+DEAD+'%内不判向显示"—"）；盘后官方＝官方份额变动推算净申赎（Δ份额×收盘价），<b>负值＝净赎回、正值＝净申购</b>，非交易所公布的官方净流入。偏差率&gt;100%多因官方基数小或估算值低，就地标「低基数」。<b>标签</b>：<span class="tag core">核心</span>核心池重点标的（蓝）· <span class="tag abn">异常</span>数据待复核（橙）· <span class="tag neutral">低基数</span>基数过小（灰）——每行只显示一个主状态。<b>估算非真实逐笔扫单，仅供方法论演示。</b>';
     buildTools('dualTools',dualFilter,['仅看异常','方向未命中','净流入','净流出'],function(){renderTable('dualTable',window.__dual,dualSort,dualCols,dualFilter,function(n){dualSort=n;});});
     renderTable('dualTable',rows,dualSort,dualCols,dualFilter,function(n){dualSort=n;});
   }
@@ -512,8 +525,12 @@ footer a:hover{color:var(--cyan)}
     var barW=Math.min(21,Math.abs(r.diffpct||0)/200*21);
     var barColor=r.diff>0?'var(--up)':'var(--down)';
     var bar=r.judged?'<span class="dev-bar"><span class="track"><span class="mid"></span><i style="'+(r.diff>0?'left':'right')+':50%;width:'+barW+'px;background:'+barColor+'"></i></span><span class="dev-arrow '+dcls+'">'+arrow+'</span></span>':'<span class="muted">—</span>';
-    var devTxt=!r.judged?'<span class="muted">—</span>':'<span class="'+dcls+'">'+(r.diffpct>=0?'+':'')+fmt(r.diffpct,0)+'%</span>'+(r.smallBase?' <span class="tag neutral">小基数</span>':'')+(r.abn?' <span class="tag abn">待核验</span>':'');
-    return '<td class="l"><b>'+esc(r.name)+'</b> <span class="code">'+esc(r.code)+'</span>'+(r.abn?' <span class="tag abn">异常</span>':'')+'</td>'+
+    // 每行只保留一个主状态标签：异常(橙) > 低基数(灰) > 核心(蓝)，颜色语义固定
+    var mainTag=r.abn?'<span class="tag abn" title="偏差率或官方金额超阈值，数据待复核">异常</span>':(r.smallBase?'<span class="tag neutral" title="官方净申赎绝对值小于1000万，偏差率易失真">低基数</span>':'<span class="tag core" title="核心池重点标的（高权重宽基ETF）">核心</span>');
+    // 大偏差率(>100%)且非异常行：在偏差率列就地提示"低基数导致"，不只放脚注
+    var bigDev=(r.judged&&!r.abn&&Math.abs(r.diffpct)>100)?' <span class="tag neutral" title="官方基数小或估算值低，导致偏差率放大">低基数</span>':'';
+    var devTxt=!r.judged?'<span class="muted">—</span>':'<span class="'+dcls+'">'+(r.diffpct>=0?'+':'')+fmt(r.diffpct,0)+'%</span>'+bigDev;
+    return '<td class="l"><b>'+esc(r.name)+'</b> <span class="code">'+esc(r.code)+'</span>'+mainTag+'</td>'+
       '<td class="'+pctCls(r.pct)+'">'+pctSign(r.pct)+'</td>'+
       '<td>'+(r.ratio20>1.3?'<span class="tag hot">'+fmt(r.ratio20,2)+'×</span>':'<span class="tag norm">'+fmt(r.ratio20,2)+'×</span>')+'</td>'+
       '<td>'+estCell+' <span class="tag est">估</span></td>'+
@@ -531,8 +548,9 @@ footer a:hover{color:var(--cyan)}
       return {code:x.code,name:x.name,flow:flow,pct:x.pct||0,amount:amount,turnover:x.turnover||0,share_chg:x.share_chg||0,strength:strength,low:amount<floor};
     });
     window.__rank=rows;
+    var lt=document.getElementById('lowThresh');if(lt)lt.textContent=yi(floor,2);
     document.getElementById('rankNote').innerHTML='<b>信号强度</b>＝|净申赎|÷成交额×100（每亿元成交的净申赎比例）：&gt;20 <span class="up">强</span> / 5–20 中 / &lt;5 <span class="down">弱</span>。成交额低于全池中位数（'+yi(floor,2)+'）标灰＝小样本，避免假信号。<b>红=上涨/净流入，绿=下跌/净流出。</b>';
-    buildTools('rankTools',rankFilter,['仅看小样本','净流入','净流出'],function(){renderTable('rankTable',window.__rank,rankSort,rankCols,rankFilter,function(n){rankSort=n;});});
+    buildTools('rankTools',rankFilter,['仅看小样本','排除小样本','净流入','净流出'],function(){renderTable('rankTable',window.__rank,rankSort,rankCols,rankFilter,function(n){rankSort=n;});});
     renderTable('rankTable',rows,rankSort,rankCols,rankFilter,function(n){rankSort=n;});
   }
 
@@ -563,15 +581,23 @@ footer a:hover{color:var(--cyan)}
     });
   }
   function chipOn(f,i){
-    if(i===0)return !!(f.abn||f.low); // dual=仅看异常 / rank=仅看小样本，共用第0个chip
-    if(i===1)return !!f.miss; // dual=方向未命中
+    if(i===0)return !!(f.abn||f.low); // dual=仅看异常 / rank=仅看小样本
+    if(i===1)return !!(f.excludeLow||f.miss); // rank=排除小样本 / dual=方向未命中
     if(i===2)return f.dir==='in';
     if(i===3)return f.dir==='out';
     return false;
   }
   function toggleChip(f,i){
-    if(i===0){if('abn' in f)f.abn=!f.abn;if('low' in f)f.low=!f.low;return;}
-    if(i===1){if('miss' in f)f.miss=!f.miss;return;}
+    if(i===0){
+      if('abn' in f){f.abn=!f.abn;}
+      if('low' in f){f.low=!f.low;if(f.low)f.excludeLow=false;} // 两个小样本chip互斥
+      return;
+    }
+    if(i===1){
+      if('miss' in f)f.miss=!f.miss;
+      if('excludeLow' in f){f.excludeLow=!f.excludeLow;if(f.excludeLow)f.low=false;}
+      return;
+    }
     if(i===2){f.dir=f.dir==='in'?'all':'in';}
     if(i===3){f.dir=f.dir==='out'?'all':'out';}
   }
@@ -580,6 +606,7 @@ footer a:hover{color:var(--cyan)}
     if(f.q){var hay=(r.name+' '+r.code).toLowerCase();if(hay.indexOf(f.q)<0)return false;}
     if(isRank){
       if(f.low&&!r.low)return false;
+      if(f.excludeLow&&r.low)return false;
       if(f.dir==='in'&&r.flow<=0)return false;
       if(f.dir==='out'&&r.flow>=0)return false;
     }else{
