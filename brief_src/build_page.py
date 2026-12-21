@@ -529,8 +529,8 @@ box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:auto}}
 #tip b{{color:#fbbf24;margin-right:6px;font-weight:600}}
 #tip .gfig{{font-size:12px;line-height:1.6;color:#e5e7eb}}
 #tip .gf-eq{{font-weight:700;color:#fff;font-size:13px;margin-bottom:9px;letter-spacing:.2px}}
-#tip .gf-row{{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}}
-#tip .gf-box{{flex:1;min-width:104px;border-radius:8px;padding:7px 9px;border:1px solid}}
+#tip .gf-row{{display:flex;align-items:stretch;gap:6px;flex-wrap:nowrap}}
+#tip .gf-box{{flex:1;min-width:0;border-radius:8px;padding:7px 9px;border:1px solid}}
 #tip .gf-box b{{display:block;font-size:11px;margin-bottom:2px}}
 #tip .gf-box span{{display:block;font-size:10px;color:#9ca3af;line-height:1.5}}
 #tip .gf-box.num{{background:rgba(59,130,246,.14);border-color:rgba(59,130,246,.45)}}
