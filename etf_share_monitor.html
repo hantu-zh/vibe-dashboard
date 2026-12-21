@@ -64,6 +64,8 @@ body::before{content:"";position:fixed;z-index:0;pointer-events:none;top:-320px;
 .big small{font-size:13px;font-weight:500;color:var(--text2);margin-left:4px}
 .card .foot{margin-top:8px;font-size:11px;color:var(--text2)}
 .card .sparkline{display:block;margin-top:10px}
+.spark-cap{display:block;margin-top:2px;padding-left:38%;font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.3px}
+.spark-cap b{font-size:14px;font-weight:700}
 .up{color:var(--up)}.down{color:var(--down)}.cyan{color:var(--cyan)}.gold{color:var(--gold)}.warnc{color:var(--warn)}
 .muted{color:var(--muted)}
 .legend{display:inline-flex;gap:4px;align-items:center}
@@ -919,7 +921,7 @@ footer a:hover{color:var(--cyan)}
       '<div class="foot">核心池 '+r.length+' 只合计 · 申购 <b class="up">+'+yi(corePos,1)+'</b> / 赎回 <b class="down">'+yi(coreNeg,1)+'</b> · 第一大 '+esc(pos[0]?pos[0].name:'—')+' 占正申购 <b>'+topShare.toFixed(1)+'%</b></div>'+
       donutSvg(pos)+
       '<div class="foot" data-tiphtml="<b>口径</b>：仅核心池 '+r.length+' 只；净申赎 = Δ份额 × 收盘价（盘后官方份额，T+1）。<br>全市场 '+((snap.funds_today||[]).length)+' 只合计 <b>'+yi(allNet,2)+'</b>（含非核心池，旧版把此值错标为核心池）。<br><b>与视频 12-18「今日流入 171.81 亿 · 7 只」差异</b>：标的池（'+r.length+' vs 25）、份额源、定价（收盘价 vs 盘中均价）均不同，非同一口径，不可直接比对。">全市场 '+((snap.funds_today||[]).length)+' 只合计 <b class="'+(allNet>=0?'up':'down')+'">'+(allNet>=0?'+':'')+yi(allNet,2)+'</b>（含非核心池）· 口径差异悬停查看</div>'+
-      (hist.length>1?'<svg class="sparkline" width="100%" height="28" viewBox="0 0 260 28">'+sparkline(hist,260,28,'#ff3b52')+'</svg>':'')+
+      (hist.length>1?'<svg class="sparkline" width="100%" height="28" viewBox="0 0 260 28">'+sparkline(hist,260,28,'#ff3b52')+'</svg>'+sparkChg(hist):'')+
       '<div class="foot muted">迷你线＝核心池近 '+hist.length+' 日成交额</div></div>';
 
     var f20=now.flow20||0,pr=now.pr||0;
@@ -960,13 +962,14 @@ footer a:hover{color:var(--cyan)}
     var mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals),rng=(mx-mn)||1;
     var pts=vals.map(function(v,i){return (i?'L':'M')+(W*i/(vals.length-1)).toFixed(1)+' '+(H-3-(H-6)*(v-mn)/rng).toFixed(1);}).join(' ');
     var last=vals[vals.length-1],ly=H-3-(H-6)*(last-mn)/rng;
-    var first=vals[0],chg=first?(last-first)/first*100:0; // 末端较首日涨跌%
-    var chgTxt=(chg>=0?'+':'')+chg.toFixed(1)+'%';
-    // v2.1：放大末端涨跌标注（原 font-size 9 太小）→ 固定安全锚点，避免放大后被 28px 高的 viewBox 裁切
     return '<path d="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2"/>'+
-      '<circle cx="'+(W-50)+'" cy="'+ly.toFixed(1)+'" r="3.5" fill="'+color+'"/>'+
-      '<text x="'+(W-56)+'" y="9" text-anchor="end" fill="'+color+'" font-size="11" font-family="monospace">近'+vals.length+'日</text>'+
-      '<text x="'+(W-56)+'" y="24" text-anchor="end" fill="'+color+'" font-weight="bold" font-size="14" font-family="monospace">'+chgTxt+'</text>';
+      '<circle cx="'+(W-3)+'" cy="'+ly.toFixed(1)+'" r="3" fill="'+color+'"/>';
+  }
+  // v2.2：近5日涨跌标注移到折线图下方独立一行（不再压在折线右端）
+  function sparkChg(vals){
+    if(vals.length<2||!vals[0])return '';
+    var chg=(vals[vals.length-1]-vals[0])/vals[0]*100;
+    return '<span class="spark-cap">近'+vals.length+'日 <b class="'+(chg>=0?'up':'down')+'">'+(chg>=0?'+':'')+chg.toFixed(1)+'%</b></span>';
   }
 
   function donutSvg(items){
