@@ -79,14 +79,14 @@ def etf_today_lines():
         net, share, cov = CD["net_yi"], CD.get("top_share") or 0, CD.get("coverage")
         tn, gap = CD.get("top_name") or "头部宽基", CD.get("gap")
         if share >= 60 and cov is not None and cov >= 85:
-            second += f"双线校验看，核心池净申购{net}亿，{share}%集中在{tn}，覆盖已铺到{cov}%——主攻方向很明确。"
+            second += f"双线校验看，当天核心池净申购{net}亿，{share}%集中在{tn}，覆盖已铺到{cov}%——主攻方向很明确。"
         elif share >= 60:
             gtxt = f"缺口主要在{gap['name']}，约{gap['yi']}亿" if gap else "中小盘还没覆盖"
-            second += f"拆开核心池，净申购{net}亿，{share}%砸在{tn}这类大盘宽基，是典型的大盘托底；覆盖率{cov if cov is not None else '—'}%，{gtxt}。"
+            second += f"拆开核心池，当天净申购{net}亿，{share}%砸在{tn}这类大盘宽基，是典型的大盘托底；覆盖率{cov if cov is not None else '—'}%，{gtxt}。"
         elif share >= 35:
-            second += f"核心池净申购{net}亿，{share}%集中在{tn}，覆盖率{cov if cov is not None else '—'}%，承接面相对分散。"
+            second += f"当天核心池净申购{net}亿，{share}%集中在{tn}，覆盖率{cov if cov is not None else '—'}%，承接面相对分散。"
         else:
-            second += f"核心池净申购{net}亿但资金分散，覆盖率{cov if cov is not None else '—'}%，托盘意图不明确。"
+            second += f"当天核心池净申购{net}亿但资金分散，覆盖率{cov if cov is not None else '—'}%，托盘意图不明确。"
     # 评判已由 second 给出；免责套话只在结尾统一说一次，中间不重复
     return [head, second], verdict
 
