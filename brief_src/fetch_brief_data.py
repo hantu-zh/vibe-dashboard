@@ -633,6 +633,14 @@ def build():
             "top_out": [{"name": x.get("name"), "flow_yi": yi(x.get("flow")), "pct": x.get("pct")}
                         for x in sorted((snap.get("funds_today") or []),
                                         key=lambda x: (x.get("flow") or 0))[:3]],
+            # 双线校验浓缩要点（核心池口径）；R=radar, F=funds_today
+            "core_dual": (lambda R, F, C: {
+                "net_yi": round(sum((x.get("flow") or 0) for x in R) / 1e8, 1),
+                "top_share": round((max(R, key=lambda x: x.get("flow") or 0, default={}).get("flow") or 0) / sum(max(0, x.get("flow") or 0) for x in R) * 100) if sum(max(0, x.get("flow") or 0) for x in R) > 0 else 0,
+                "top_name": max(R, key=lambda x: x.get("flow") or 0, default={}).get("name"),
+                "coverage": round(sum(max(0, x.get("flow") or 0) for x in F if x.get("code") in C) / sum(max(0, x.get("flow") or 0) for x in F) * 100, 1) if sum(max(0, x.get("flow") or 0) for x in F) > 0 else None,
+                "gap": (lambda g: {"name": g.get("name"), "yi": yi(g.get("flow"))} if g else None)(max((x for x in F if x.get("code") not in C and (x.get("flow") or 0) > 0), key=lambda x: x.get("flow") or 0, default=None)),
+            })(snap.get("radar") or [], snap.get("funds_today") or [], {x.get("code") for x in (snap.get("radar") or [])}),
         },
     }
     regime = {

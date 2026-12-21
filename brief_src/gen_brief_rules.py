@@ -47,7 +47,7 @@ def etf_today_lines():
     dn_strong = (au is not None and ad is not None and au + ad > 0
                  and ad / (au + ad) >= 0.7)     # 七成以上下跌
 
-    # 精简版（语音 300s 硬上限）：3 句内讲清「当日增减 vs 涨跌」的背离，细节留在指标卡/页面
+    # 精简版（语音 360s 硬上限，原 300s）：3 句内讲清「当日增减 vs 涨跌」的背离，细节留在指标卡/页面
     flow_txt = f"净赎回{abs(nf)}亿" if nf < 0 else (f"净申购{nf}亿" if nf > 0 else "申赎基本持平")
     updown = f"{au}只涨、{ad}只跌" if (au is not None and ad is not None) else ""
     head = f"再看当天这一笔，全池{flow_txt}" + (f"，{updown}" if updown else "") + "。"
@@ -73,6 +73,20 @@ def etf_today_lines():
         o, i = outs[0], ins[0]
         second += (f"拆开看，{o['name']}单日撤了{abs(o['flow_yi'])}亿是主要拖累，"
                    f"但{i['name']}反倒进了{i['flow_yi']}亿——撤的是宽基，进的是成长。")
+    # v2.3 双线校验浓缩：核心池净申购的集中度/覆盖率/缺口，一句话讲清"钱主攻哪里"
+    CD = T.get("core_dual") or {}
+    if nf > 0 and CD.get("net_yi") is not None and CD.get("net_yi") > 0:  # 仅净申购语境追加，避免与"价涨钱撤"叙事冲突
+        net, share, cov = CD["net_yi"], CD.get("top_share") or 0, CD.get("coverage")
+        tn, gap = CD.get("top_name") or "头部宽基", CD.get("gap")
+        if share >= 60 and cov is not None and cov >= 85:
+            second += f"双线校验看，核心池净申购{net}亿，{share}%集中在{tn}，覆盖已铺到{cov}%——主攻方向很明确。"
+        elif share >= 60:
+            gtxt = f"缺口主要在{gap['name']}，约{gap['yi']}亿" if gap else "中小盘还没覆盖"
+            second += f"拆开核心池，净申购{net}亿，{share}%砸在{tn}这类大盘宽基，是典型的大盘托底；覆盖率{cov if cov is not None else '—'}%，{gtxt}。"
+        elif share >= 35:
+            second += f"核心池净申购{net}亿，{share}%集中在{tn}，覆盖率{cov if cov is not None else '—'}%，承接面相对分散。"
+        else:
+            second += f"核心池净申购{net}亿但资金分散，覆盖率{cov if cov is not None else '—'}%，托盘意图不明确。"
     # 评判已由 second 给出；免责套话只在结尾统一说一次，中间不重复
     return [head, second], verdict
 

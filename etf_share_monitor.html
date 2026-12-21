@@ -260,6 +260,7 @@ footer a:hover{color:var(--cyan)}
 .verdict b{color:var(--text);font-family:var(--mono);font-weight:600}
 .verdict .vl{display:inline-block;font-size:10px;letter-spacing:1px;color:var(--cyan);border:1px solid rgba(0,229,255,.35);border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px}
 .verdict .tier{vertical-align:0}
+.verdict .readout{color:var(--cyan);opacity:.92}
 .tier{display:inline-block;font-size:11px;font-weight:600;border-radius:5px;padding:1px 8px;line-height:1.6}
 .tier.strong{color:#fff;background:rgba(255,59,82,.78)}
 .tier.watch{color:#1a1205;background:var(--gold)}
@@ -889,6 +890,14 @@ footer a:hover{color:var(--cyan)}
       '<span class="t3 '+ge[0]+'">'+(R.live?'溢价':'超额')+' '+ge[1]+' '+(R.ex>=0?'+':'')+R.ex.toFixed(2)+'%</span></div>';
   }
 
+  // v2.3：结构智能解读——按集中度/覆盖率/缺口自动成句，随数据变化
+  function structReadout(coreNet,topShare,cov,unc,uncGap){
+    if(coreNet<0)return '核心池整体净赎回，承接力度需重估，以下集中度仅作结构参考。';
+    if(topShare>=60&&cov>=85)return '托底高度集中于大盘宽基且覆盖已较充分——资金主攻方向明确，几乎铺满全市场正向净申购。';
+    if(topShare>=60)return '资金高度集中于沪深300等大盘宽基，是典型的大盘托底形态；中小盘尚未被覆盖'+(unc?('，缺口主要在 '+esc(unc.name)+'（'+yi(uncGap,1)+'）'):'')+'。';
+    if(topShare>=35)return '资金以大盘宽基为主但相对分散，承接面较广；覆盖率 '+(cov!=null?cov.toFixed(1)+'%':'—')+'，'+(cov>=80?'结构较均衡':(unc?('缺口在 '+esc(unc.name)):'仍有缺口'))+'。';
+    return '资金分散在多个标的，无明显单一主导，托盘意图不明确；覆盖率 '+(cov!=null?cov.toFixed(1)+'%':'—')+'。';
+  }
   function renderVerdict(m,now){
     var el=document.getElementById('verdict'); if(!el||!snap)return;
     var r=(snap.radar||[]).slice();
@@ -900,11 +909,14 @@ footer a:hover{color:var(--cyan)}
     var funds=snap.funds_today||[], coreCodes={}; r.forEach(function(x){coreCodes[x.code]=1;});
     var allPos=0,coreP=0; funds.forEach(function(x){var f=Math.max(0,x.flow||0);allPos+=f;if(coreCodes[x.code])coreP+=f;});
     var unc=funds.filter(function(x){return !coreCodes[x.code]&&(x.flow||0)>0;}).sort(function(a,b){return b.flow-a.flow;})[0];
+    var cov=allPos>0?coreP/allPos*100:null;
+    var topShare=corePos>0?top.flow/corePos*100:0;
     var tail=(cm&&cm.shT!=null)?('，近30分/尾盘占 <b>'+(cm.shT*100).toFixed(1)+'%</b>（5日均 '+(cm.shB!=null?(cm.shB*100).toFixed(1)+'%':'—')+'）'):'';
     var dateHtml=HIST_VIEW?'缓存快照 ':'收盘读数 ';
     el.innerHTML='<span class="vl">'+dateHtml+(snap.trade_date||'')+'</span>'+
       '核心池净申购 <b class="'+(coreNet>=0?'up':'down')+'">'+(coreNet>=0?'+':'')+yi(coreNet,1)+'</b>（20日分位 <b>'+fmt(R.pr,0)+'%</b>）· 成交额 <b>'+yi(cm?cm.total:(m.core_amount||0),1)+'</b>（同时点 <b>×'+fmt(k,2)+'</b> · 全天达成 <b>'+fmt(cm?cm.dayPct:null,0)+'%</b>）'+tail+' · 超额 <b>'+((R.ex>=0?'+':'')+R.ex.toFixed(2)+'%')+'</b> → 综合雷达 <b>'+R.score+'</b>/100 <span class="tier '+R.tier.k+'">'+R.tier.n+'</span>'+
-      '<br><span class="muted">结构：</span>第一大 '+esc(top.name)+' <b>'+yi(top.flow,1)+'</b>（占核心池正申购 '+((corePos>0?top.flow/corePos*100:0).toFixed(0))+'%）· 覆盖率 <b>'+(allPos>0?(coreP/allPos*100).toFixed(1):'—')+'%</b>'+(unc?('，缺口主要在 '+esc(unc.name)+'（'+yi(unc.flow,1)+'）'):'')+'。';
+      '<br><span class="muted">结构：</span>第一大 '+esc(top.name)+' <b>'+yi(top.flow,1)+'</b>（占核心池正申购 '+topShare.toFixed(0)+'%）· 覆盖率 <b>'+(cov!=null?cov.toFixed(1):'—')+'%</b>'+(unc?('，缺口主要在 '+esc(unc.name)+'（'+yi(unc.flow,1)+'）'):'')+'。'+
+      '<br><span class="readout">解读：'+structReadout(coreNet,topShare,cov,unc,unc?(unc.v||unc.flow||0):0)+'</span>';
   }
 
   function renderKpis(m,now){
