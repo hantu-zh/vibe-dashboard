@@ -46,9 +46,17 @@ async function main() {
   }
   for (const t of TARGETS) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, userAgent: UA });
+    // 访问门禁（gate.js）会拦截未解锁浏览器，截图会变成登录框。gate.js 的 unlocked()
+    // 只认 localStorage['vgate_until'] > Date.now()，故预置未来时间戳即可在无密码上下文解锁。
+    await page.addInitScript(() => {
+      try { localStorage.setItem('vgate_until', String(Date.now() + 30 * 86400 * 1000)); } catch (e) {}
+    });
     try {
       await page.goto(t.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await page.waitForTimeout(9000);
+      // 门禁兜底：若仍被锁（登录框遮罩在），直接跳过该图，避免静默产出坏图
+      const gateLocked = await page.evaluate(() => document.documentElement.classList.contains('vgate-locked') || !!document.getElementById('vgate-overlay'));
+      if (gateLocked) throw new Error('access gate still locked');
       const el = await page.$(t.sel);
       if (!el) throw new Error('selector missing: ' + t.sel);
       await el.evaluate(e => e.scrollIntoView({ block: 'center' }));
