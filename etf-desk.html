@@ -1272,20 +1272,21 @@ function loadHistory(){
   codes.forEach(c => { try{ window[vn(c)] = undefined; }catch(e){} });
   let done = 0, finished = false, okCount = 0;
   const parseObj = raw => {
+    if(raw && typeof raw === "object") return raw;   // _var 返回全局对象赋值
     try{ return JSON.parse(raw.slice(raw.indexOf("=") + 1)); }catch(e){ return null; }
   };
   const finish = force => {
     if(finished) return;
     if(!force && done < codes.length) return;
     finished = true; histLoading = false;
-    const bRaw = window[vn("sh000300")], bj = typeof bRaw === "string" ? parseObj(bRaw) : null;
+    const bRaw = window[vn("sh000300")], bj = parseObj(bRaw);
     const bd = bj && bj.data && bj.data["sh000300"];
     const brows = (bd && (bd.qfqday || bd.day)) || [];
     const benchR20 = brows.length > TREND_N
       ? (parseFloat(brows[brows.length-1][2]) / parseFloat(brows[brows.length-1-TREND_N][2]) - 1) * 100 : null;
     targets.forEach(it => {
       const c = it.mkt + it.code, raw = window[vn(c)];
-      if(typeof raw !== "string" || benchR20 === null) return;
+      if(!raw || benchR20 === null) return;
       const j = parseObj(raw), d = j && j.data && j.data[c];
       const rows = (d && (d.qfqday || d.day)) || [];
       if(rows.length < TREND_N + 1) return;
