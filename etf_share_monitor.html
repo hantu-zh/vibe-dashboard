@@ -352,6 +352,7 @@ footer a:hover{color:var(--cyan)}
 
   <!-- ③ 两张走势图 -->
   <section class="two">
+    <div class="hint" id="chartSnapHint" style="grid-column:1/-1;margin:0 0 -2px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02);color:var(--text2)"></div>
     <div class="panel" style="margin:0">
       <h2><span class="n">03a</span>当日累计成交额 vs 同时点 20 日均线</h2>
       <p class="hint">蓝线＝核心池当日累计成交额 · 金色虚线＝<b>同时点</b> 20 日均线（近 20 日均额 × 近 5 日上证分时形态，近似）· 读数＝同时点倍数 与 全天达成率 · 盘中可看曲线是否站在均线上方</p>
@@ -754,6 +755,16 @@ footer a:hover{color:var(--cyan)}
     var sd=document.getElementById('sbDate'); if(sd)sd.textContent=(snap.trade_date||'—')+(HIST_VIEW?' · 缓存':'');
     var fm=document.getElementById('footMeta');
     if(fm)fm.textContent='数据源：ETF snapshot.json（份额/净申赎/分时）+ signal.json（1860日历史）+ 腾讯行情实时层（盘中 60s）· 快照 '+(snap.trade_date||'—')+' 生成于 '+((snap.generated_at||'—')+'').replace('T',' ').slice(0,16);
+    /* 2026-12-24：与 etf-desk.html 同口径，明确收盘快照日期及下个交易日更新时间 */
+    var ch=document.getElementById('chartSnapHint');
+    if(ch){
+      var p=String(snap.trade_date||'').split('-').map(Number), dt=p.length===3?new Date(Date.UTC(p[0],p[1]-1,p[2])):null;
+      var nx=dt?new Date(dt.getTime()+86400000):null;
+      while(nx&&(nx.getUTCDay()===0||nx.getUTCDay()===6))nx.setUTCDate(nx.getUTCDate()+1);
+      var md=function(x){return x?String(x.getUTCMonth()+1).padStart(2,'0')+'-'+String(x.getUTCDate()).padStart(2,'0'):'—';};
+      ch.textContent='截至 '+md(dt)+' 收盘（'+md(nx)+' 数据约 19:20 更新）';
+      ch.title='两张走势图为完整交易日快照，与上方实时报价分开；约 19:20 由 etf_flow_sync.yml 更新';
+    }
     renderVerdict(m,now);
     renderKpis(m,now);
     renderCoverage(m);
