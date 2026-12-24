@@ -822,7 +822,14 @@ function bindFlowHover(svgId, tipId, cm){
 function renderFlowCharts(){
   const cm = FLOW_CM = flowModel(), s = FLOW_SNAP;
   const d = String(s.trade_date || "").replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3") || s.trade_date || "—";
-  document.getElementById("fcMeta").textContent = "核心池 20 只 · " + d + " 收盘快照 · 同源 vibe-dashboard（与 30s 实时行情分开）";
+  /* 2026-12-24：明确「截至哪天收盘 + 下个交易日何时更新」，避免把 T-1 快照误读为滞后故障 */
+  const p = d.split("-").map(Number), dt = p.length === 3 ? new Date(Date.UTC(p[0], p[1] - 1, p[2])) : null;
+  const nx = dt ? new Date(dt.getTime() + 86400000) : null;
+  while(nx && (nx.getUTCDay() === 0 || nx.getUTCDay() === 6)) nx.setUTCDate(nx.getUTCDate() + 1);
+  const md = x => x ? String(x.getUTCMonth() + 1).padStart(2, "0") + "-" + String(x.getUTCDate()).padStart(2, "0") : "—";
+  const fcEl = document.getElementById("fcMeta");
+  fcEl.textContent = "截至 " + md(dt) + " 收盘（" + md(nx) + " 数据约 19:20 更新）";
+  fcEl.title = "核心池 20 只 · " + d + " 完整交易日收盘快照 · 同源 vibe-dashboard（与 30s 实时行情分开）";
   document.getElementById("flowChartsBody").innerHTML = drawFlowCum(cm) + drawFlowMin(cm);
   bindFlowHover("svgFlowCum", "tipFlowCum", cm);
   bindFlowHover("svgFlowMin", "tipFlowMin", cm);
