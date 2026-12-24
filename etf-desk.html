@@ -159,7 +159,8 @@ html[data-theme="dark"] .chip-btn.active{background:var(--accent-ink);border-col
 .idle-pool>summary{font-size:13px;font-weight:600;color:var(--obs);cursor:pointer}
 .idle-pool[open]>summary{padding-bottom:9px;border-bottom:1px dashed var(--line)}
 .idle-pool .grid{margin-top:12px}
-.price-row{display:flex;align-items:baseline;gap:10px;margin:10px 0 8px}
+.price-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:10px 0 8px}
+.spark{flex:0 0 auto;align-self:center;width:118px;height:30px;overflow:visible}
 .price{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
 .chg{font-weight:600;font-variant-numeric:tabular-nums;font-size:14px}
 .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--flat)}
@@ -1033,6 +1034,24 @@ function premCapHTML(item){
     + '<span class="prem-sub">IOPV 偏离 ' + signed + ' · 快照</span>';
 }
 
+/* 卡片迷你走势：近 20 交易日收盘折线（琥珀黄，末端点跟随页面涨跌色） */
+function sparkHTML(item){
+  const s = item.hist && item.hist.series;
+  if(!s || s.length < 2) return '';
+  const W = 118, H = 30, PAD = 3, n = s.length;
+  const lo = Math.min.apply(null, s), hi = Math.max.apply(null, s);
+  const span = (hi - lo) || (hi * 0.001) || 1;
+  const X = i => (i / (n - 1) * (W - 2 * PAD) + PAD);
+  const Y = v => (H - PAD - (v - lo) / span * (H - 2 * PAD));
+  const pts = s.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ');
+  const last = s[n - 1], first = s[0], r20 = item.hist.r20;
+  const dot = last >= first ? 'var(--up)' : 'var(--down)';
+  const tip = '近 ' + n + ' 个交易日收盘走势' + (Number.isFinite(r20) ? ' · 20日 ' + (r20 > 0 ? '+' : '') + r20.toFixed(2) + '%' : '');
+  return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" title="' + tip + '" aria-label="' + tip + '">'
+    + '<polyline fill="none" stroke="var(--watch)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="' + pts + '"/>'
+    + '<circle cx="' + X(n - 1).toFixed(1) + '" cy="' + Y(last).toFixed(1) + '" r="2.4" fill="' + dot + '"/>'
+    + '</svg>';
+}
 function cardHTML(item, isTop){
   const d = item.data, c = chgText(d.chg), sig = computeSignal(item), sc = scoreItem(item);
   const scoreReasons = sc.parts.map(x => '<li>' + x.text + '：<b>' + (x.delta > 0 ? '+' : '') + x.delta + '</b></li>').join("");
@@ -1061,7 +1080,7 @@ function cardHTML(item, isTop){
     + '<div class="bar"><i style="width:' + sc.score + '%"></i></div></div></div>'
     + premHTML
     + trendHTML
-    + '<div class="price-row"><span class="price">' + fmt(d.price,3) + '</span><span class="chg ' + c.cls + '">' + c.text + '</span></div>'
+    + '<div class="price-row"><span class="price">' + fmt(d.price,3) + '</span><span class="chg ' + c.cls + '">' + c.text + '</span>' + sparkHTML(item) + '</div>'
     + '<div class="meta-line" title="' + metaTip + '">' + meta + '</div>'
     + '<div class="signal"><span class="badge ' + sig.level + '">' + sig.label + '</span><span class="badge ' + sc.level + '">' + sc.score + ' 分 · ' + sc.verdict + '</span></div>'
     + '<details><summary>信号依据 / 评分拆解<span class="arrow">▸</span></summary>'
@@ -1246,7 +1265,8 @@ function updateStateText(){
 function loadHistory(){
   if(histLoading) return;
   histLoading = true;
-  const targets = UNIVERSE.filter(it => it.group === "short" && (it.premium === null || it.premium <= 5));
+  /* 2026-12-24：全量 21 只拉日 K，供卡片迷你走势使用；原有 MA20/超额口径不变 */
+  const targets = UNIVERSE;
   const codes = targets.map(it => it.mkt + it.code).concat(["sh000300"]);
   const vn = c => "etfk_" + c;
   codes.forEach(c => { try{ window[vn(c)] = undefined; }catch(e){} });
@@ -1274,7 +1294,7 @@ function loadHistory(){
       const close = closes[closes.length-1];
       it.hist = {close, ma20:closes.slice(-TREND_N).reduce((a,b) => a+b, 0)/TREND_N,
         r20:(close/closes[closes.length-1-TREND_N]-1)*100, benchR20,
-        date:rows[rows.length-1][0], n:rows.length};
+        date:rows[rows.length-1][0], n:rows.length, series:closes.slice(-TREND_N)};
       okCount++;
     });
     histLoaded = okCount > 0;
