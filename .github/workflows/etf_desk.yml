@@ -1,0 +1,84 @@
+name: etf desk snapshot
+
+# ETF 交易台（etf-desk.html）每日快照：
+#   1) etf_sync.py 刷新 4 份同源镜像（VETO / 净申赎 / 份额成交 / 缠论），
+#      再按东财 push2 f43 现价 + f71 IOPV 重算 28 只 ETF 折溢价 → etf-desk-data.json
+#   2) 只回写 5 个 etf-desk-*.json（不碰 html / index.html）；
+#      覆盖率未达阈值（>=10 只且 >=60%）时 etf_sync.py 返回非 0 且不覆盖旧 JSON
+# 时间：北京 18:45 / 19:15 备用，仅工作日；与 etf_flow_sync 同样发版前错峰。
+
+on:
+  schedule:
+    - cron: '45 10 * * 1-5'   # 北京 18:45
+    - cron: '15 11 * * 1-5'   # 北京 19:15 备用
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只抓取校验、不提交（测试用）'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: etf-desk-snapshot
+  cancel-in-progress: false
+
+env:
+  TZ: Asia/Shanghai
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Refresh ETF desk snapshot
+        run: |
+          ok=0
+          for i in 1 2 3; do
+            if python etf_sync.py; then ok=1; break; fi
+            echo "第 $i 次抓取未达阈值/失败（脚本已保留旧 JSON 不覆盖），75s 后重试"
+            sleep 75
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::etf_sync.py 3 次均未达标（IOPV 覆盖不足），旧快照未覆盖，本次不发版"
+            exit 1
+          fi
+          python -c "import json; d=json.load(open('etf-desk-data.json',encoding='utf-8')); c=d.get('coverage',{}); assert c.get('ok',0)>=10 and c.get('rate',0)>=0.6, c; print('version', d.get('version'), 'coverage', c, 'incomplete', d.get('incomplete'))"
+
+      - name: Commit & push
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch --quiet origin main
+          git reset --mixed FETCH_HEAD
+          if git diff --quiet -- etf-desk-data.json etf-desk-veto.json etf-desk-signal.json etf-desk-pulse.json etf-desk-chan.json; then
+            echo "no snapshot change, skip commit"
+            exit 0
+          fi
+          git add etf-desk-data.json etf-desk-veto.json etf-desk-signal.json etf-desk-pulse.json etf-desk-chan.json
+          git commit -m "data(etf-desk): 同步交易台快照 $(date '+%Y-%m-%d %H:%M') [skip ci]"
+          for i in 1 2 3 4 5; do
+            if git push origin HEAD:main; then
+              echo "pushed on attempt $i"
+              exit 0
+            fi
+            echo "push rejected (attempt $i), re-align with remote and retry"
+            git fetch --quiet origin main
+            git rebase --autostash FETCH_HEAD || git rebase --abort
+            sleep $((i * 5))
+          done
+          echo "::error::推送失败：5 次重试后仍无法回写 etf-desk 快照"
+          exit 1

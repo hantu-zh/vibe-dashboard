@@ -1,199 +1,252 @@
 # -*- coding: utf-8 -*-
+"""ETF 交易台快照生成器：抓东财 IOPV -> 算折溢价 -> 生成 etf-desk-data.json。
+失败时不覆盖上一版有效 JSON；--force 允许低覆盖率写出（用于首次搭链路/测试）。
 """
-etf_sync.py - ETF实时数据同步脚本
-1. 调用 etf_data.py 抓取ETF数据
-2. 注入 index.html 的 etf-embed 标签
-3. 推送到 GitHub
-"""
-import sys, os, json, base64, ssl, urllib.request, urllib.error, time
-from datetime import datetime
+import argparse
+import concurrent.futures
+import json
+import os
+import random
+import re
+import shutil
+import sys
+import time
+import urllib.request
+from datetime import datetime, timedelta, timezone
 
-sys.stdout.reconfigure(encoding='utf-8')
+ROOT = os.path.dirname(os.path.abspath(__file__))
+HTML = os.path.join(ROOT, "etf-desk.html")
+OUT = os.path.join(ROOT, "etf-desk-data.json")
+BAK_DIR = os.path.join(ROOT, "_sync", "snapshots")
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
+      "Referer": "https://quote.eastmoney.com/"}
+TZ = timezone(timedelta(hours=8))
+MIN_OK = 10          # 至少成功 10 只才算有效抓取
+MIN_RATE = 0.60      # 覆盖率 >= 60% 才算有效抓取
+RETRIES = 3
 
-# etf_data 与本脚本同目录，延迟导入（缺模块时优雅跳过）
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, BASE_DIR)
+# vibe-dashboard 线上 JSON -> 本地同源镜像（预览面板 CSP connect-src 只放行同源，直连 github.io 会被拦）
+MIRROR_BASE = "https://hantu-zh.github.io/vibe-dashboard/"
+MIRRORS = [
+    ("etf-desk-veto.json", "etf_veto_comment.json", "VETO 三层仲裁"),
+    ("etf-desk-signal.json", "etf/data/signal.json", "核心池净申赎信号"),
+    ("etf-desk-pulse.json", "etf/data/snapshot.json", "份额与成交快照"),
+    ("etf-desk-chan.json", "chan_overlay.json", "日线缠论中枢"),
+]
 
-# === 配置 ===
-def _gh_token():
-    import os
-    t = os.environ.get('GITHUB_TOKEN')
-    if t:
-        return t
+
+def refresh_mirrors():
+    """拉取 4 份 vibe-dashboard JSON 写成本地镜像；校验失败/网络失败则保留旧镜像不覆盖。"""
+    ok_n = 0
+    for name, remote, label in MIRRORS:
+        dst = os.path.join(ROOT, name)
+        url = MIRROR_BASE + remote + "?t=" + str(int(time.time()))
+        done = False
+        for attempt in range(2):
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    raw = r.read()
+                data = json.loads(raw.decode("utf-8", "replace"))
+                if not isinstance(data, dict) or not data:
+                    raise ValueError("空对象或非对象 JSON")
+                tmp = dst + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+                os.replace(tmp, dst)
+                print("MIRROR %-22s <- %-26s %d KB  %s" % (name, remote, len(raw) // 1024, label))
+                ok_n += 1
+                done = True
+                break
+            except Exception as e:
+                err = type(e).__name__ + ": " + str(e)[:70]
+                time.sleep(0.6)
+        if not done:
+            print("MIRROR FAIL %s (%s) -> 保留旧镜像：%s" % (name, label, err))
+    print("MIRROR: %d/%d 刷新成功" % (ok_n, len(MIRRORS)))
+    return ok_n
+
+
+def parse_html_snapshot():
+    txt = open(HTML, encoding="utf-8").read()
+    snap_time = re.search(r'(?:const|let)\s+SNAP_TIME\s*=\s*"([^"]+)"', txt).group(1)
+    snap_date = re.search(r'(?:const|let)\s+SNAP_DATE\s*=\s*"([^"]+)"', txt).group(1)
+    block = re.search(r'const UNIVERSE\s*=\s*\[([\s\S]*?)\n\];', txt).group(1)
+    items = []
+    for m in re.finditer(r'\{code:"(\d{6})",\s*mkt:"(sh|sz)",\s*name:"([^"]+)",\s*group:"(\w+)",\s*kind:"(\w+)",\s*idx:"([^"]*)",\s*t0:(true|false),\s*premium:([^,}]+)', block):
+        code, mkt, name, group, kind, idx, t0, prem = m.groups()
+        p = None if prem.strip() == "null" else float(prem)
+        items.append({"code": code, "mkt": mkt, "name": name, "group": group,
+                      "kind": kind, "idx": idx, "t0": t0 == "true", "basePremium": p})
+    return snap_time, snap_date, items
+
+
+def fetch_one(it):
+    secid = ("1." if it["mkt"] == "sh" else "0.") + it["code"]
+    url = ("https://push2.eastmoney.com/api/qt/stock/get?secid=" + secid
+           + "&fields=f43,f57,f58,f71,f168,f170&fltt=2&r=" + str(int(time.time() * 1000))
+           + str(random.randint(100, 999)))
+    last = ""
+    for attempt in range(RETRIES):
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=7) as r:
+                d = json.loads(r.read().decode("utf-8", "replace"))
+            data = d.get("data") or {}
+            price, iopv = data.get("f43"), data.get("f71")
+            if isinstance(price, (int, float)) and isinstance(iopv, (int, float)) and iopv > 0:
+                prem = round((price / iopv - 1) * 100, 2)
+                return {"ok": True, "code": it["code"], "name": data.get("f58") or it["name"],
+                        "price": price, "iopv": iopv, "premium": prem}
+            last = "IOPV 未提供"
+        except Exception as e:
+            last = type(e).__name__ + ": " + str(e)[:80]
+        time.sleep(0.35 * (attempt + 1) + random.random() * 0.25)
+    return {"ok": False, "code": it["code"], "name": it["name"], "error": last}
+
+
+def build_alerts(premiums, items, manual_rows):
+    name_map = {it["code"]: it["name"] for it in items}
+    covered = set()
+    for a in manual_rows:
+        covered.update(re.findall(r"\d{6}", a.get("data", "")))
+    rows = []
+    high = sorted([(c, p) for c, p in premiums.items() if p is not None and p > 5 and c not in covered], key=lambda x: -x[1])
+    for code, p in high:
+        rows.append({"lvl": "red", "tag": "禁买", "code": code, "name": name_map.get(code, code),
+                     "data": "实时 IOPV 折溢价 +%.2f%%（东财 f43/f71，快照）" % p,
+                     "meaning": "买入即先付 %.0f%% 稀缺价 + 溢价收敛风险" % p})
+    watch = sorted([(c, p) for c, p in premiums.items() if p is not None and 3 < p <= 5 and c not in covered], key=lambda x: -x[1])
+    for code, p in watch:
+        rows.append({"lvl": "amber", "tag": "暂不追高", "code": code, "name": name_map.get(code, code),
+                     "data": "实时 IOPV 折溢价 +%.2f%%（>3%% 关注区）" % p,
+                     "meaning": "溢价已偏高，暂不追高"})
+    rows.extend(manual_rows)
+    return rows
+
+
+def read_prev():
+    if not os.path.exists(OUT):
+        return None
     try:
-        with open(os.path.join(BASE_DIR, '.github_token'), encoding='utf-8-sig') as _f:
-            return _f.read().strip()
+        return json.load(open(OUT, encoding="utf-8"))
     except Exception:
         return None
-TOKEN = _gh_token()
-
-REPO = 'hantu-zh/vibe-dashboard'
-BRANCH = 'main'
-LOCAL_HTML = os.path.join(BASE_DIR, 'index.html')
-API = 'https://api.github.com'
-
-ctx = ssl.create_default_context()
-ctx.check_hostname = False
-ctx.verify_mode = ssl.CERT_NONE
-
-headers = {
-    'Authorization': f'token {TOKEN}',
-    'Accept': 'application/vnd.github.v3+json',
-    'User-Agent': 'QClaw/1.0'
-}
-
-def api_get(path):
-    url = f'{API}/repos/{REPO}/contents/{path}?ref={BRANCH}'
-    req = urllib.request.Request(url, headers=headers)
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=30, context=ctx) as r:
-                return json.loads(r.read())
-        except Exception as e:
-            if attempt < 2:
-                time.sleep(2 ** attempt)
-                continue
-            print(f'[etf_sync] GET {path} failed: {e}')
-            return None
-
-def api_put(path, content_str, sha, msg):
-    url = f'{API}/repos/{REPO}/contents/{path}'
-    payload = {
-        'message': msg,
-        'content': base64.b64encode(content_str.encode('utf-8')).decode('ascii'),
-        'branch': BRANCH,
-    }
-    if sha:
-        payload['sha'] = sha
-    body = json.dumps(payload).encode('utf-8')
-    req = urllib.request.Request(url, data=body,
-                                 headers={**headers, 'Content-Type': 'application/json'},
-                                 method='PUT')
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=60, context=ctx) as r:
-                return json.loads(r.read())
-        except urllib.error.HTTPError as e:
-            if e.code == 409 and attempt < 2:
-                time.sleep(2)
-                sha_new = api_get(path)
-                if sha_new:
-                    payload['sha'] = sha_new['sha']
-                    body = json.dumps(payload).encode('utf-8')
-                    req = urllib.request.Request(url, data=body,
-                                                 headers={**headers, 'Content-Type': 'application/json'},
-                                                 method='PUT')
-                continue
-            if e.code >= 500 and attempt < 2:
-                time.sleep(3 ** attempt)
-                continue
-            resp = e.read().decode('utf-8', errors='replace')
-            print(f'[etf_sync] HTTP {e.code}: {resp[:200]}')
-            return None
-        except Exception as e:
-            if attempt < 2:
-                time.sleep(3 ** attempt)
-                continue
-            print(f'[etf_sync] Error: {e}')
-            return None
-    return None
-
-def push_file(path, content_str, msg):
-    info = api_get(path)
-    sha = info['sha'] if info else None
-    print(f'[etf_sync] Pushing {path} (SHA: {sha[:8] if sha else "new"}...)')
-    result = api_put(path, content_str, sha, msg)
-    if result:
-        print(f'[etf_sync] ✅ {path} pushed')
-        return True
-    else:
-        print(f'[etf_sync] ❌ {path} push failed')
-        return False
-
-def get_remote_html(path='index.html'):
-    """以 GitHub 远端最新版为基准读取文件内容（自续调度 job 的本地工作副本可能陈旧，
-    直接读本地会把手动前端改动整篇覆盖，故优先走 API 取最新提交）。文件<=1MB 走 contents API。"""
-    info = api_get(path)
-    if not info or 'content' not in info:
-        # 大文件（contents API 不返回 content）或网络异常 -> 回退本地
-        return None
-    try:
-        return base64.b64decode(info['content']).decode('utf-8')
-    except Exception:
-        return None
 
 
-def _replace_embed(html, tag_id, data):
-    """替换指定embed标签的内容"""
-    START_TAG = f'<script id="{tag_id}" type="application/json">'
-    END_TAG = '</script>'
-    start_idx = html.find(START_TAG)
-    if start_idx < 0:
-        print(f'[etf_sync] ⚠️ {tag_id} tag not found in HTML')
-        return None
-    content_start = start_idx + len(START_TAG)
-    end_idx = html.find(END_TAG, content_start)
-    if end_idx < 0:
-        print(f'[etf_sync] ⚠️ {tag_id} closing tag not found')
-        return None
-    embed_json = json.dumps(data, ensure_ascii=False, indent=2)
-    result = html[:content_start] + '\n' + embed_json + '\n' + html[end_idx:]
-    print(f'[etf_sync] {tag_id} updated')
-    return result
+def compute_changes(prev, premiums, items):
+    if not prev:
+        return ["首次生成外置快照（基线来自 etf-desk.html 内嵌快照）"]
+    old = prev.get("premiums") or {}
+    name_map = {it["code"]: it["name"] for it in items}
+    out = []
+    old_ban = {c for c, p in old.items() if p is not None and p > 5}
+    new_ban = {c for c, p in premiums.items() if p is not None and p > 5}
+    for c in sorted(new_ban - old_ban):
+        out.append("新增高溢价禁买：%s %s（+%.2f%%）" % (c, name_map.get(c, ""), premiums[c]))
+    for c in sorted(old_ban - new_ban):
+        out.append("解除高溢价禁买：%s %s（现 %s）" % (c, name_map.get(c, ""),
+                   ("%+.2f%%" % premiums[c]) if premiums.get(c) is not None else "无数据"))
+    for c in sorted(set(old) | set(premiums)):
+        a, b = old.get(c), premiums.get(c)
+        if a is None or b is None:
+            continue
+        if (a <= 3 < b) or (a > 3 >= b):
+            out.append("溢价跨 3%% 线：%s %s（%+.2f%% → %+.2f%%）" % (c, name_map.get(c, ""), a, b))
+    old_codes = set((prev.get("universe") or {}).keys()) or set(old.keys())
+    new_codes = {it["code"] for it in items}
+    if old_codes - new_codes:
+        out.append("白名单待人工确认移除：" + "、".join(sorted(old_codes - new_codes)))
+    if new_codes - old_codes:
+        out.append("白名单待人工确认新增：" + "、".join(sorted(new_codes - old_codes)))
+    return out or ["折溢价与禁买名单无阈值变化"]
+
 
 def main():
-    try:
-        import etf_data
-    except Exception as e:
-        print(f'[etf_sync] ⚠️ 依赖模块 etf_data 未找到，跳过 ETF 同步: {e}')
-        return False
-    now = datetime.now().strftime('%Y-%m-%d %H:%M')
-    print(f'\n[etf_sync] ===== ETF同步开始 [{now}] =====')
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--force", action="store_true", help="允许低覆盖率写出（仅用于首次搭链路）")
+    args = ap.parse_args()
+    refresh_mirrors()
+    snap_time, snap_date, items = parse_html_snapshot()
+    if len(items) < 20:
+        print("ERR: 解析 UNIVERSE 失败，仅得 %d 只" % len(items))
+        return 2
+    print("UNIVERSE: %d 只，内嵌基线 %s" % (len(items), snap_time))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        results = list(ex.map(fetch_one, items))
+    ok = [r for r in results if r["ok"]]
+    rate = len(ok) / len(items)
+    print("东财 IOPV 抓取：%d/%d (%.0f%%)" % (len(ok), len(items), rate * 100))
+    if results and len(ok) < MIN_OK or rate < MIN_RATE:
+        print("WARN: 未达有效阈值（>=%d 只且 >=%.0f%%）" % (MIN_OK, MIN_RATE * 100))
+        for r in results:
+            if not r["ok"]:
+                print("  FAIL", r["code"], r["error"])
+                break
+        if not args.force:
+            print("STOP: 保留上一版 etf-desk-data.json，不覆盖")
+            return 1
+        print("FORCE: 按要求写出不完整快照，并在 JSON 中标注 incomplete=true")
 
-    # 1. 抓取ETF数据
-    etf_list = etf_data.fetch_etf_data()
-    if not etf_list:
-        print('[etf_sync] ❌ 无ETF数据，退出')
-        return False
+    prev = read_prev()
+    premiums = {it["code"]: it["basePremium"] for it in items}
+    iopv = {}
+    for r in ok:
+        premiums[r["code"]] = r["premium"]
+        iopv[r["code"]] = r["iopv"]
+    stale = sorted(set(premiums) - {r["code"] for r in ok})
 
-    etf_payload = {
-        'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-        'count': len(etf_list),
-        'etfs': etf_list,
+    now = datetime.now(TZ)
+    version = now.strftime("%Y%m%d.%H%M")
+    data_date = now.strftime("%Y-%m-%d")
+    changes = compute_changes(prev, premiums, items)
+    changes.append("本次 IOPV 抓取 %d/%d 只%s" % (len(ok), len(items), "（不完整，沿用旧值/基线）" if stale else ""))
+
+    prev_alerts = (prev or {}).get("alerts") or []
+    manual = [a for a in prev_alerts if a.get("lvl") == "amber" and "临停" in (a.get("name") or "")]
+    if not manual:
+        manual = [{
+            "lvl": "amber", "tag": "事件", "code": "16 只", "name": "跨境 ETF 集体临停",
+            "data": "12-23 开市起停牌至 10:30（国泰、博时、富国等公告），含 513100 / 513110 / 513390 / 513500 / 513870 / 159941 等",
+            "meaning": "公告类快照需人工核对基金公司/交易所原文，不随 IOPV 自动刷新"
+        }]
+    alerts = build_alerts(premiums, items, manual)
+
+    payload = {
+        "version": version,
+        "updatedAt": now.strftime("%Y-%m-%d %H:%M:%S"),
+        "snapDate": data_date,
+        "snapTime": data_date + " 收盘",
+        "snapNoteTime": data_date + " 收盘",
+        "source": "东方财富 push2 stock/get（f43 现价 / f71 IOPV）",
+        "coverage": {"ok": len(ok), "total": len(items), "rate": round(rate, 3)},
+        "incomplete": bool(stale),
+        "staleCodes": stale,
+        "premiums": premiums,
+        "iopv": iopv,
+        "alerts": alerts,
+        "universe": {it["code"]: {"name": it["name"], "group": it["group"], "mkt": it["mkt"]} for it in items},
+        "changes": changes,
+        "prevVersion": (prev or {}).get("version")
     }
+    os.makedirs(BAK_DIR, exist_ok=True)
+    if prev:
+        shutil.copy2(OUT, os.path.join(BAK_DIR, "etf-desk-data-%s.json" % (prev.get("version") or "prev")))
+        baks = sorted(os.listdir(BAK_DIR))
+        for f in baks[:-10]:
+            try:
+                os.remove(os.path.join(BAK_DIR, f))
+            except OSError:
+                pass
+    tmp = OUT + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, OUT)
+    print("WROTE", OUT, "version", version, "incomplete", payload["incomplete"])
+    for c in changes:
+        print("  -", c)
+    return 0
 
-    # 2. 保存本地JSON（到 vibe-dashboard 目录，Dashboard 直接读取这个文件）
-    local_json = os.path.join(BASE_DIR, 'etf_data.json')
-    etf_data.save_etf_data(etf_list, local_json)
 
-    # 3. 读取index.html（优先以【远端最新版】为基准，避免自续调度 job 的陈旧工作副本把手动前端改动整篇覆盖）
-    html = get_remote_html('index.html')
-    if html is None:
-        try:
-            with open(LOCAL_HTML, 'r', encoding='utf-8') as f:
-                html = f.read()
-        except Exception as e:
-            print(f'[etf_sync] ❌ 读取index.html失败: {e}')
-            return False
-    print(f'[etf_sync] index.html base loaded: {len(html):,} bytes (remote-preferred)')
-
-    # 4. 替换etf-embed标签
-    html_new = _replace_embed(html, 'etf-embed', etf_payload)
-    if html_new is None:
-        print('[etf_sync] ⚠️ etf-embed标签不存在，跳过HTML注入（仅推送JSON）')
-        html_new = html
-    
-    # 5. 推送到GitHub
-    success1 = push_file('index.html', html_new, f'etf sync: {now}')
-    
-    # 6. 更新本地HTML
-    if success1 and html_new != html:
-        with open(LOCAL_HTML, 'w', encoding='utf-8') as f:
-            f.write(html_new)
-        print('[etf_sync] Local index.html updated')
-
-    print(f'[etf_sync] ===== 同步完成: {"✅" if success1 else "❌"} =====\n')
-    return success1
-
-if __name__ == '__main__':
-    main()
+if __name__ == "__main__":
+    sys.exit(main())
