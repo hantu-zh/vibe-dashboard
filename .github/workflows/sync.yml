@@ -170,9 +170,8 @@ jobs:
             run_task us_picks 07:00 gaoxin_us_picks_v2.py
           fi
           if [ "$TRADING" = "1" ]; then
-            # 收盘点评提到最前：原排倒数第二，受 CATCHED=2 预算长期拿不到执行槽位而停更；
-            # 时间门控仍在 16:00（should-run 在 16:00 前返回 false），仅为 16:00 后提升优先级
-            run_task market_review  16:00 market_review.py --verify market_review.json   # 收盘点评（date!=今天则自动补跑，避免静默漏更）
+            # 2026-12-24：fourweek 提到 TRADING 块最前（时点仍 15:45），避免被每轮
+            # 8 任务 / 780s 预算挤掉；15:45 后一开轮即优先跑，不再等到 16:08。
             # 四周新高（strong.html 第 4 个 tab）：2026-10-13 补上调度。
             # 该 tab 的生成器 dashboard-gen/gen_fourweek_newhigh.py 自 2026-10-01 上线后
             # 从未被任何 workflow 调用过（数据冻在 10-01），且 sync_func.py 推送清单也不含
@@ -181,6 +180,9 @@ jobs:
             # 收盘后 15:45 出当日冻结快照；--verify 用最新快照的 date 字段把关，
             # 「退出 0 但没写数据」不会标记完成，下一轮 run 自动补跑。
             run_task fourweek      15:45 dashboard-gen/gen_fourweek_newhigh.py --verify fourweek_newhigh.json
+            # 收盘点评提到最前：原排倒数第二，受 CATCHED=2 预算长期拿不到执行槽位而停更；
+            # 时间门控仍在 16:00（should-run 在 16:00 前返回 false），仅为 16:00 后提升优先级
+            run_task market_review  16:00 market_review.py --verify market_review.json   # 收盘点评（date!=今天则自动补跑，避免静默漏更）
             # 全市场板块温度计快照（index.html「市场板块温度计」数据源）：
             # 生成器 gen_sector_snapshot.py 此前从未被任何 workflow 调度（sync_func 推送函数已存在，
             # 但没人跑生成器），导致 sector_snapshot.json 冻在 2026-09-30。补上 TRADING 内调度即可闭环。
@@ -280,6 +282,18 @@ jobs:
                 echo ">> $2 失败/超时"
               fi
             }
+            # 2026-12-24：fourweek 独立于 FORCE_CATCHED 配额强制补跑（原手动 dispatch 的
+            # force 列表不含 fourweek，导致「手动 dispatch 补跑 fourweek」名不副实）。
+            # 先用 should-run 判断今日是否已成功标记，避免同一轮重复跑。
+            if python task_state.py should-run fourweek 15:45 >/dev/null; then
+              echo ">> FORCE run fourweek (timeout 600s)"
+              if timeout 600 python dashboard-gen/gen_fourweek_newhigh.py; then
+                python _verify_data.py fourweek_newhigh.json && python task_state.py mark fourweek \
+                  || echo ">> fourweek 退出0但未产出数据，后续 run 自动补跑"
+              else
+                echo ">> fourweek 失败/超时"
+              fi
+            fi
             force_run chen_xiaoqun  chen_xiaoqun_pick.py  --verify chen_xiaoqun_result.json   || true
             force_run popeye_after  popeye_afternoon.py  --verify 大力水手下午                 || true
             run_if_exists yimeng_strongbuy.py
@@ -406,9 +420,9 @@ jobs:
               fi
             fi
             S=$(TZ=Asia/Shanghai date +%S); S=$((10#$S))
-            WAIT=$(( (15 - M % 15) * 60 - S + 120 ))     # 下一个刻度 + 2 分钟缓冲
-            if [ "$WAIT" -lt 180 ]; then WAIT=$((WAIT + 900)); fi
-            [ "$WAIT" -gt 1100 ] && WAIT=1100            # 最多等 18 分钟，留足收尾时间
+            WAIT=$(( (15 - M % 15) * 60 - S + 60 ))      # 下一个刻度 + 1 分钟缓冲（2026-12-24 收紧，减少跨刻度空档）
+            if [ "$WAIT" -lt 120 ]; then WAIT=$((WAIT + 900)); fi
+            [ "$WAIT" -gt 900 ] && WAIT=900             # 最多等 15 分钟，不跨过下一个刻度
             echo "${WAIT}s 后触发下一次同步..."
             sleep "$WAIT"
             gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/sync.yml/dispatches" -f ref=main -f 'inputs[trigger]=auto' \
