@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""ETF 交易台快照生成器：抓东财 IOPV -> 算折溢价 -> 生成 etf-desk-data.json。
+"""ETF 交易台快照生成器：批量抓东财 IOPV/折溢价 -> 算折溢价 -> 生成 etf-desk-data.json。
+数据源：push2 ulist.np/get 单次批量（f2 现价 / f402 折溢价率 / f71 IOPV），
+主域名失败自动切 push2delay；避免逐只多次请求触发东财 TLS 重置/IP 限流。
 失败时不覆盖上一版有效 JSON；--force 允许低覆盖率写出（用于首次搭链路/测试）。
 """
 import argparse
-import concurrent.futures
 import json
 import os
 import random
@@ -81,28 +82,53 @@ def parse_html_snapshot():
     return snap_time, snap_date, items
 
 
-def fetch_one(it):
-    secid = ("1." if it["mkt"] == "sh" else "0.") + it["code"]
-    url = ("https://push2.eastmoney.com/api/qt/stock/get?secid=" + secid
-           + "&fields=f43,f57,f58,f71,f168,f170&fltt=2&r=" + str(int(time.time() * 1000))
-           + str(random.randint(100, 999)))
-    last = ""
-    for attempt in range(RETRIES):
-        try:
-            req = urllib.request.Request(url, headers=UA)
-            with urllib.request.urlopen(req, timeout=7) as r:
-                d = json.loads(r.read().decode("utf-8", "replace"))
-            data = d.get("data") or {}
-            price, iopv = data.get("f43"), data.get("f71")
-            if isinstance(price, (int, float)) and isinstance(iopv, (int, float)) and iopv > 0:
-                prem = round((price / iopv - 1) * 100, 2)
-                return {"ok": True, "code": it["code"], "name": data.get("f58") or it["name"],
-                        "price": price, "iopv": iopv, "premium": prem}
-            last = "IOPV 未提供"
-        except Exception as e:
-            last = type(e).__name__ + ": " + str(e)[:80]
-        time.sleep(0.35 * (attempt + 1) + random.random() * 0.25)
-    return {"ok": False, "code": it["code"], "name": it["name"], "error": last}
+BATCH_HOSTS = ["push2.eastmoney.com", "push2delay.eastmoney.com"]
+BATCH_FIELDS = "f12,f13,f14,f2,f71,f402"
+
+
+def fetch_all(items):
+    """一次批量请求取回全部 UNIVERSE 的现价/IOPV/折溢价；主域名失败切备用域名。"""
+    secids = ",".join(("1." if it["mkt"] == "sh" else "0.") + it["code"] for it in items)
+    err = "IOPV 未提供"
+    for host in BATCH_HOSTS:
+        for attempt in range(RETRIES):
+            url = ("https://" + host + "/api/qt/ulist.np/get?fltt=2&secids=" + secids
+                   + "&fields=" + BATCH_FIELDS + "&r=" + str(int(time.time() * 1000))
+                   + str(random.randint(100, 999)))
+            try:
+                req = urllib.request.Request(url, headers=UA)
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    d = json.loads(r.read().decode("utf-8", "replace"))
+                diff = ((d.get("data") or {}).get("diff") or [])
+                rows = diff.values() if isinstance(diff, dict) else diff
+                by_code = {str(row.get("f12")): row for row in rows if row.get("f12")}
+                results, bad = [], []
+                for it in items:
+                    row = by_code.get(it["code"]) or {}
+                    price, iopv, f402 = row.get("f2"), row.get("f71"), row.get("f402")
+                    prem = None
+                    if isinstance(f402, (int, float)):
+                        prem = round(-f402, 2)  # f402 = (净值-现价)/净值*100，负值代表溢价
+                        iopv = round(price / (1 + prem / 100), 4) if isinstance(price, (int, float)) and price > 0 and prem > -100 else None
+                    elif isinstance(price, (int, float)) and isinstance(iopv, (int, float)) and iopv > 0:
+                        prem = round((price / iopv - 1) * 100, 2)
+                    if isinstance(price, (int, float)) and price > 0 and prem is not None and isinstance(iopv, (int, float)) and iopv > 0:
+                        results.append({"ok": True, "code": it["code"], "name": row.get("f14") or it["name"],
+                                        "price": price, "iopv": iopv, "premium": prem})
+                    else:
+                        bad.append({"ok": False, "code": it["code"], "name": it["name"], "error": "IOPV 未提供"})
+                if len(results) >= MIN_OK and len(results) / len(items) >= MIN_RATE:
+                    if bad:
+                        print("BATCH %s: %d/%d 达标，跳过 %d 只（%s）" % (
+                            host, len(results), len(items), len(bad), ",".join(b["code"] for b in bad[:5])))
+                    return results + bad
+                err = "批量覆盖率不足 %d/%d" % (len(results), len(items))
+            except Exception as e:
+                err = type(e).__name__ + ": " + str(e)[:80]
+            if attempt < RETRIES - 1:
+                time.sleep(0.6 * (attempt + 1) + random.random() * 0.3)
+        print("BATCH FAIL %s: %s" % (host, err))
+    return [{"ok": False, "code": it["code"], "name": it["name"], "error": err} for it in items]
 
 
 def build_alerts(premiums, items, manual_rows):
@@ -172,11 +198,10 @@ def main():
         print("ERR: 解析 UNIVERSE 失败，仅得 %d 只" % len(items))
         return 2
     print("UNIVERSE: %d 只，内嵌基线 %s" % (len(items), snap_time))
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
-        results = list(ex.map(fetch_one, items))
+    results = fetch_all(items)
     ok = [r for r in results if r["ok"]]
     rate = len(ok) / len(items)
-    print("东财 IOPV 抓取：%d/%d (%.0f%%)" % (len(ok), len(items), rate * 100))
+    print("东财 IOPV 批量抓取：%d/%d (%.0f%%)" % (len(ok), len(items), rate * 100))
     if results and len(ok) < MIN_OK or rate < MIN_RATE:
         print("WARN: 未达有效阈值（>=%d 只且 >=%.0f%%）" % (MIN_OK, MIN_RATE * 100))
         for r in results:
