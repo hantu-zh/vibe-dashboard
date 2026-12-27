@@ -56,16 +56,152 @@ def md(d):
     return '%d-%d' % (int(d[5:7]), int(d[8:10])) if d else 'N/A'
 
 
+def md2(d):
+    """2026-11-06 -> 11-06，保留前导零，用于叙述性段落的日期。"""
+    return '%s-%s' % (d[5:7], d[8:10]) if d else 'N/A'
+
+
 def week_span(y, w):
     """ISO 周 -> (周一, 周日)，用于展示末周区间。"""
     mon = datetime.strptime('%04d-W%02d-1' % (y, w), '%G-W%V-%u')
     return mon.strftime('%Y-%m-%d'), (mon + timedelta(days=6)).strftime('%Y-%m-%d')
 
 
-def build_kv(r, signal, bond, sig_date, sig_state, sig_days, week):
+def _same_down(rec):
+    """严格同周双确认：融资与指数周环比均为负。"""
+    return (rec['fin_pct'] is not None and rec['idx_pct'] is not None
+            and rec['fin_pct'] < 0 and rec['idx_pct'] < 0)
+
+
+def _veto_span(r):
+    """从真实周序列提取最近一段 VETO 连续触发及之后的中断/断链事实。"""
+    recs, evs = r['records'], r['veto_events']
+    if not evs:
+        return None
+    last_ev = evs[-1]
+    i = next((j for j, x in enumerate(recs) if x is last_ev), -1)
+    if i < 0:
+        return None
+    s = i
+    while s > 0 and _same_down(recs[s - 1]):
+        s -= 1
+    seg = recs[s:i + 1]
+    ev_ids = {id(x) for x in evs}
+    triggers = [x for x in seg if id(x) in ev_ids]
+    after = recs[i + 1:]
+    red = next((x for x in after if x['idx_pct'] is not None and x['idx_pct'] > 0), None)
+    finup = next((x for x in after if x['fin_pct'] is not None and x['fin_pct'] > 0), None)
+    return dict(seg=seg, triggers=triggers, red=red, finup=finup)
+
+
+def build_narrative(r, mr=None):
+    """把原先写死在 HTML 里的客观叙述也模板化（保留人工主观历史复盘）。
+
+    覆盖：怎么读末周、否决层 warn、N 值样本区间、指数图脚注模板、宽度快照。
+    主观复盘（29次/20对9错口径、ccMore、DC_EVENTS）仍由人工维护。
+    """
+    last = r['last']
+    fin_pct, idx_pct = last['fin_pct'], last['idx_pct']
+    streak = r['fin_streak']
+    fin_last, idx_last = r['fin_last_date'], r['idx_last_date']
+    t1_missing = fin_last < idx_last
+    wmon, _ = week_span(*r['weeks'][-1])
+    wsun = idx_last
+    span = _veto_span(r)
+    kv = {}
+
+    # —— 「怎么读」：最近一段连续同向→中断→断链 + 末周当前态 ——
+    clauses = [u'蓝柱和绿柱<b>都朝下</b>的那一周，底部琥珀条点亮 = 双确认成立。']
+    if span:
+        seg, tr = span['seg'], span['triggers']
+        s = u'{}→{} 连续{}周同向朝下'.format(md2(seg[0]['date']), md2(seg[-1]['date']), len(seg))
+        if tr:
+            s += u'，VETO 在 {} 连续{}次触发'.format(
+                '/'.join(md2(x['date']) for x in tr), len(tr))
+        clauses.append(s + u'。')
+        if span['red']:
+            x = span['red']
+            clauses.append(u'<b>{} {}柱朝上</b>（指数 {}）→ 双确认中断、否决解除；'.format(
+                md2(x['date']), u'红' if x['idx_pct'] > 0 else u'绿', escape(pct(x['idx_pct']))))
+        if span['finup']:
+            x = span['finup']
+            clauses.append(u'<b>{} 当周融资微升 {}</b> → 连续净降链条断裂（计数归零重计）；'.format(
+                md2(x['date']), escape(pct(x['fin_pct']))))
+    direction = (u'两柱同向朝下' if _same_down(last) else
+                 u'两柱未同向朝下' if fin_pct is not None and idx_pct is not None else u'数据缺失')
+    verdict_tail = (u'但连降计数只有 {} 周 &lt; N={} → VETO 仍不触发'.format(streak, N)
+                    if not r['veto_now'] else
+                    u'且连降计数已达 {} 周 ≥ N={} → VETO 触发'.format(streak, N))
+    clauses.append(u'<b>末周（{}~{}）{}</b>（融资 {}、指数 {}），{}'.format(
+        md2(wmon), md2(wsun), direction, escape(pct(fin_pct)), escape(pct(idx_pct)), verdict_tail))
+    if t1_missing:
+        clauses.append(u'。*末周融资 T+1 未出（缺 {}），周末值暂取 {}，属数据尾部不完整。'.format(
+            md2(idx_last), md2(fin_last)))
+    kv['howto_read'] = u'<b>怎么读：</b>' + u''.join(clauses)
+
+    # —— 否决层 warn：历史真双确认区间 + 当前为何触发/不触发 ——
+    tr = span['triggers'] if span else []
+    if tr:
+        head = u'<b>这正是"宁钝勿滥"在起作用：</b>严格对齐后，{} 至 {} 连续 {} 周是"融资降 + 指数同跌"的真双确认区间；'.format(
+            md2(tr[0]['date']), md2(tr[-1]['date']), len(tr))
+    else:
+        head = u'<b>这正是"宁钝勿滥"在起作用：</b>严格对齐后，当前尚无连续真双确认区间；'
+    if idx_pct is not None and idx_pct > 0:
+        tail = u'但最近一周指数反弹（{}），链条中断 → 否决自动解除，不强行维持。钝版会晚触发、也会早解除，代价与收益对称。'.format(
+            escape(pct(idx_pct)))
+    elif r['veto_now']:
+        tail = u'且融资连降已达 {} 周 ≥ N={}，否决层已触发 → 冻结加仓。钝版会晚触发，代价与收益对称。'.format(
+            streak, N)
+    else:
+        tail = u'末周两路同向朝下，但融资连降计数仅 {} 周 &lt; N={} → 不触发，不强行维持。钝版会晚触发、也会早解除，代价与收益对称。'.format(
+            streak, N)
+    kv['veto_warn'] = head + tail
+
+    # —— N 值回看样本区间 & 字段核实清单样本注释 ——
+    span_txt = u'{} → {}（约 {} 周）'.format(
+        r['records'][0]['date'][:7], r['idx_raw'][-1]['date'][:7], len(r['weeks']))
+    kv['nval_range'] = span_txt
+    kv['nval_short'] = u'见下表；样本区间 {} 周，标注待持续校准'.format(len(r['weeks']))
+
+    # —— 指数线性图脚注模板（保留 {name}/{asof} 占位，由前端 dcUpdateFoot 填充） ——
+    if t1_missing:
+        ftail = (u'双确认判定末周（融资 {} / 指数 {}）T+1 缺 {} 融资，'
+                 u'<b>数据尾部不完整</b>，到位后重跑引擎确认，勿把指数新高误当成新信号。'
+                 .format(md2(fin_last), md2(idx_last), md2(idx_last)))
+    else:
+        ftail = u'与双确认判定末日（融资 {} / 指数 {}）对齐，判定已完整。'.format(
+            md2(fin_last), md2(idx_last))
+    kv['line_foot_tpl'] = (
+        u'主线 = 收盘价（蓝）；淡线 = MA20 / MA60。▼ = VETO 触发周；'
+        u'琥珀细条 = 当周"融资降+指数跌"双确认成立；红虚线 = 重大事件。'
+        u'{name} 日K截至 <b>{asof}</b>，' + ftail)
+
+    # —— 当日市场宽度快照（market_review.json 已在 sync.yml 16:00 链路，早于本生成器 23:40） ——
+    mr = mr or {}
+    mr_date = mr.get('date') or (mr.get('_meta') or {}).get('asof') or ''
+    bd = ((mr.get('dims') or {}).get('money') or {}).get('breadth') or {}
+    up, dn, fl = bd.get('up'), bd.get('down'), bd.get('flat')
+    if mr_date and up is not None and dn is not None and fl is not None and dn > 0:
+        ratio = up / dn
+        desc = (u'（指数被权重托住，多数股票在跌）' if ratio < 0.5 else
+                u'（多数股票上涨）' if ratio > 1.5 else u'（涨跌基本均衡）')
+        kv['asof_breadth'] = u'宽度快照 <b>{} 当日</b> · market_review.json'.format(md2(mr_date))
+        kv['breadth_val'] = u'涨 <b class="num">{}</b> / 跌 <b class="num">{}</b> / 平 {} → 涨跌比 <b class="num">{:.2f}</b>{}'.format(
+            up, dn, fl, ratio, desc)
+        kv['breadth_src'] = u'market_review.json · 仅 {} 当日，无历史序列 · 按约定只做体温计，不作连续判定、不进否决层'.format(
+            md2(mr_date))
+        pt = ((mr.get('indices') or {}).get('沪深300') or {}).get('price')
+        if pt is not None:
+            kv['mr_idx_point'] = u'其 indices 为当日价格快照（沪深300={:.2f}），无历史序列 → 只做宽度体温计，不做破位判定'.format(
+                pt)
+    return kv
+
+
+def build_kv(r, signal, bond, sig_date, sig_state, sig_days, week, mr=None):
     """生成「按 key 覆盖 DOM」的文案表。
 
-    只包含客观数字/日期/状态；历史复盘统计（如 20对9错）与策展性叙述
+    包含客观数字/日期/状态，以及由真实序列模板化的客观叙述（怎么读、否决层 warn、
+    样本区间、图脚注、宽度快照）；主观历史复盘统计（如 20对9错）与策展性叙述
     口径与引擎不统一，保留页面人工撰写，不在此覆盖。
     前端 fetch 成功后按 [data-kv="key"] 逐项替换 innerHTML，失败则用内联兜底。
     """
@@ -237,6 +373,7 @@ def build_kv(r, signal, bond, sig_date, sig_state, sig_days, week):
         r['idx_raw'][0]['date'], r['idx_raw'][-1]['date'])
     kv['field_weeks'] = u'融资周环比与指数周环比取同一 isocalendar 周，两者同号才算，{} 个共同周覆盖'.format(len(r['weeks']))
     kv['nval_count'] = u'{} 次'.format(len(r['veto_events']))
+    kv.update(build_narrative(r, mr))
 
     return kv
 
@@ -256,6 +393,11 @@ def main():
 
     signal = load('signal.json')
     bond = load('bond_stock_gap.json')
+    mr = {}
+    try:
+        mr = load('market_review.json')
+    except (OSError, ValueError):
+        mr = {}
     sig_now = signal.get('now') or {}
     sig_date = sig_now.get('date') or signal.get('generated_at', '')[:10]
     sig_state = sig_now.get('state', 'unknown')
@@ -334,6 +476,7 @@ def main():
             'hs300': r['idx_last_date'],
             'signal': sig_date,
             'erp': bond.get('updated', ''),
+            'breadth': mr.get('date', ''),
         },
         'status': {
             'week': week,
@@ -359,7 +502,7 @@ def main():
                 't1_missing': r['fin_last_date'] < r['idx_last_date'],
             },
         },
-        'kv': build_kv(r, signal, bond, sig_date, sig_state, sig_days, week),
+        'kv': build_kv(r, signal, bond, sig_date, sig_state, sig_days, week, mr),
     }
     out = stamp(out, source="eastmoney+datacenter", asof=r['fin_last_date'])
     with open(OUT, 'w', encoding='utf-8', newline='') as f:

@@ -279,7 +279,7 @@
       <span class="chip" data-kv="asof_idx">沪深300 <b>截至 11-20</b></span>
       <span class="chip" data-kv="asof_erp">ERP <b>截至 11-20</b> · 建模值</span>
       <span class="chip" data-kv="asof_sig">ETF净申赎 <b>截至 11-20</b></span>
-      <span class="chip">宽度快照 <b>11-06 当日</b> · market_review.json</span>
+      <span class="chip" data-kv="asof_breadth">宽度快照 <b>12-25 当日</b> · market_review.json</span>
     </div>
     <div class="rule" style="margin-top:11px" data-kv="asof_rule">融资余额为 T+1 公布：11-20（周五）的数据要到下一同步周期才出现，因此末周（11-16~11-20）的融资周末值暂取 11-19，<b>该周判定为数据尾部不完整</b>，11-20 数据到位后需重跑引擎确认。判定按各组数据<b>各自可用末日</b>计算，不做强行对齐。</div>
   </div>
@@ -331,7 +331,7 @@
     <span class="dc-hint" id="dcHint">▼ VETO触发 · 琥珀条=双确认周 · 与下图共用周期 · 移动鼠标看同步虚十字线</span>
   </div>
   <div id="lineChart"></div>
-  <div class="foot" id="dcFoot" style="margin-top:2px;font-size:11px;color:var(--ink3)">上图：主线 = 收盘价（蓝）；淡线 = MA20 / MA60。指数日K截至 11-27，比双确认判定（融资11-19/指数11-20）<b>新一周</b>，末周暂无融资判定，勿把指数新高误当成新信号。</div>
+  <div class="foot" id="dcFoot" style="margin-top:2px;font-size:11px;color:var(--ink3)">上图：主线 = 收盘价（蓝）；淡线 = MA20 / MA60。指数日K截至 12-25，双确认判定末周（融资 12-24 / 指数 12-25）T+1 缺 12-25 融资，<b>数据尾部不完整</b>，到位后重跑引擎确认。</div>
 
   <!-- 下图：双确认柱状 -->
   <div class="dc-tabs" style="margin-top:14px">
@@ -339,7 +339,7 @@
   </div>
   <div id="dcChart"></div>
   <div class="foot" style="margin-top:2px;font-size:11px;color:var(--ink3)">下图：① 琥珀底条 = 当周"融资降+指数跌"双确认成立；② 红色小三角 ▲ = VETO 真实触发周（29 次之一）；③ 虚线标注 = 重大事件（"924"行情：2024-09-13 否决触发后 4 周指数 +24.34%，全历史最大误报）。周期切换不改变任何判定，只改变可视窗口。</div>
-  <div class="foot" style="margin-top:6px"><b>怎么读：</b>蓝柱和绿柱<b>都朝下</b>的那一周，底部琥珀条点亮 = 双确认成立。09-24→10-30 连续6周同向朝下，VETO 在 10-16/10-23/10-30 连续三次触发。<b>11-06 红柱朝上</b>（指数 +1.73%）→ 双确认中断、否决解除；<b>11-13 当周融资微升 +0.10%</b> → 连续净降链条断裂（计数归零重计）；<b>末周（11-16~11-20）两柱重新同向朝下</b>（融资 -2.86%*、指数 -1.54%）但连降计数只有 1 周 → VETO 仍不触发。*末周融资 T+1 未出（缺 11-20），周末值暂取 11-19，属数据尾部不完整。</div>
+  <div class="foot" style="margin-top:6px" data-kv="howto_read"><b>怎么读：</b>蓝柱和绿柱<b>都朝下</b>的那一周，底部琥珀条点亮 = 双确认成立。09-24→10-30 连续6周同向朝下，VETO 在 10-16/10-23/10-30 连续3次触发。<b>11-06 红柱朝上</b>（指数 +1.73%）→ 双确认中断、否决解除；<b>11-13 当周融资微升 +0.10%</b> → 连续净降链条断裂（计数归零重计）；<b>末周（12-21~12-25）两柱同向朝下</b>（融资 -0.59%、指数 -2.20%），但连降计数只有 1 周 &lt; N=4 → VETO 仍不触发。*末周融资 T+1 未出（缺 12-25），周末值暂取 12-24，属数据尾部不完整。</div>
   <div class="chart-comment">
     <div class="cc-t"><span id="ccTitleText">近期点评（生成于 2026-11-21 · 全部基于真实序列）</span><span class="badge b-gray" id="ccBadge" style="margin-left:8px">人工快照 · 不随数据自动更新</span></div>
     <ul id="ccList">
@@ -382,8 +382,8 @@
       <tr><td>B · 跌破均线 MA20/60/120</td><td>指数日K序列</td><td data-kv="probe_b">3954.57 全线下方 → 成立，仅作背景</td><td>不单独触发</td></tr>
       <tr><td>C · 跌破前低</td><td>历史低点序列</td><td>本机可算，未采用</td><td>质量最高，备选</td></tr>
     </table>
-    <div class="warn" style="margin-top:12px">
-      <b>这正是"宁钝勿滥"在起作用：</b>严格对齐后，10-16 至 10-30 连续 3 周是"融资降 + 指数同跌"的真双确认区间；但最近一周指数反弹，链条中断 → 否决自动解除，不强行维持。钝版会晚触发、也会早解除，代价与收益对称。
+    <div class="warn" style="margin-top:12px" data-kv="veto_warn">
+      <b>这正是"宁钝勿滥"在起作用：</b>严格对齐后，10-16 至 10-30 连续 3 周是"融资降 + 指数同跌"的真双确认区间；末周两路同向朝下，但融资连降计数仅 1 周 &lt; N=4 → 不触发，不强行维持。钝版会晚触发、也会早解除，代价与收益对称。
     </div>
   </div>
 
@@ -495,9 +495,9 @@
       <tr><td>融资绝对余额 or 比值？</td><td><b style="color:var(--green)">有绝对余额</b></td><td data-kv="field_fin_n">margin_m227.json 单条含 <span class="mono">fin_balance</span>（如 24273.7）= 余额绝对值，直接用周度差分，不用比值代理</td></tr>
       <tr><td>融资记录频率 / 周定义</td><td>日频 / 交易周</td><td data-kv="field_fin_rows">266 条日频（间隔多为1天）；按 isocalendar 聚合、每周取最后交易日值，避免自然周空周</td></tr>
       <tr><td>指数有历史序列吗？</td><td data-kv="field_idx_n"><b style="color:var(--green)">有 2505 根日K</b></td><td data-kv="field_idx_src">margin_hs300.json 的 <span class="mono">data</span> 含 date/close/pct/vol，2016-07-13→2026-11-06，可算均线/前低/周涨跌</td></tr>
-      <tr><td>market_review 有指数吗？</td><td>仅当日点位</td><td>其 indices 为当日价格快照（沪深300=4054.28），无历史序列 → 只做宽度体温计，不做破位判定</td></tr>
+      <tr><td>market_review 有指数吗？</td><td>仅当日点位</td><td data-kv="mr_idx_point">其 indices 为当日价格快照（沪深300=3902.84），无历史序列 → 只做宽度体温计，不做破位判定</td></tr>
       <tr><td>双确认对齐单位</td><td>交易周</td><td data-kv="field_weeks">融资周环比与指数周环比取同一 isocalendar 周，两者同号才算，58 个共同周覆盖</td></tr>
-      <tr><td>N 初值</td><td>4（已回看）</td><td>见下表；样本区间偏短（58周），标注待持续校准</td></tr>
+      <tr><td>N 初值</td><td>4（已回看）</td><td data-kv="nval_short">见下表；样本区间 535 周，标注待持续校准</td></tr>
     </table>
   </details>
 
@@ -505,7 +505,7 @@
     <div class="ttl">N 值历史回看 <span class="badge b-green">全历史重看 · 样本已扩至 2016→2026</span></div>
     <table>
       <tr><th>口径</th><th>样本</th><th>N=4 触发</th><th>结果</th></tr>
-      <tr class="cur"><td class="num"><b>全历史（融资序列拉长后）</b></td><td class="num">2016-07 → 2026-11（约 540 周）</td><td class="num" data-kv="nval_count"><b>29 次</b></td><td><b>20 对 · 9 错（胜率约 69%）。当前采用 N=4，仍标待校准</b></td></tr>
+      <tr class="cur"><td class="num"><b>全历史（融资序列拉长后）</b></td><td class="num" data-kv="nval_range">2016-07 → 2026-12（约 535 周）</td><td class="num" data-kv="nval_count"><b>29 次</b></td><td><b>20 对 · 9 错（胜率约 69%）。当前采用 N=4，仍标待校准</b></td></tr>
       <tr><td>旧窗口（误）</td><td class="num">2025-09 → 2026-11（约 58 周）</td><td class="num">4 次</td><td>3负1微正——曾误判为"零误报"，实为样本太短的假象</td></tr>
     </table>
     <table style="margin-top:12px">
@@ -581,8 +581,8 @@
     <div class="sig">
       <div class="sigbox na">
         <div class="sigttl">当日市场宽度 <span class="badge b-gray">当日快照</span></div>
-        <div class="sigval">涨 <b class="num">725</b> / 跌 <b class="num">4483</b> / 平 87 → 涨跌比 <b class="num">0.16</b>（指数被权重托住，多数股票在跌）</div>
-        <div class="src">market_review.json · 仅 11-06 当日，无历史序列 · 按约定只做体温计，不作连续判定、不进否决层</div>
+        <div class="sigval" data-kv="breadth_val">涨 <b class="num">725</b> / 跌 <b class="num">4508</b> / 平 61 → 涨跌比 <b class="num">0.16</b>（指数被权重托住，多数股票在跌）</div>
+        <div class="src" data-kv="breadth_src">market_review.json · 仅 12-25 当日，无历史序列 · 按约定只做体温计，不作连续判定、不进否决层</div>
       </div>
       <div class="sigbox na">
         <div class="sigttl">股债性价比 ERP <span class="badge b-gray">建模估算</span></div>
@@ -683,13 +683,13 @@ var VETO_WEEKS=["2026-10-30","2026-10-23","2026-10-16","2026-09-11","2026-07-31"
 // 决策当时的真实宏观快照（来自本机数据末日，写死在页面里，记录决策时冻结进 context）
 // 数字全部来自 veto_engine.py / signal.json 真实计算，非编造
 var MARKET_SNAPSHOT={
-  margin_balance_drop_weeks:1,      // 融资连续净降周数（11-13周断链后重新累计，末周-2.86%*）
-  margin_weekly_pct:-2.86,          // 末周融资余额周环比 %（11-16~11-19，T+1缺11-20，尾部不完整）
-  hs300_weekly_pct:-1.54,           // 末周沪深300周环比 %
+  margin_balance_drop_weeks:1,      // 融资连续净降周数（12-18周断链后重新累计，末周-0.59%*）
+  margin_weekly_pct:-0.59,          // 末周融资余额周环比 %（12-21~12-25，T+1缺12-25，尾部不完整）
+  hs300_weekly_pct:-2.2,            // 末周沪深300周环比 %
   veto_triggered:false,             // 真实判定：连降1周<N=4 → 否决未触发
-  etf_left_signal_days:0,           // 左侧信号11-20退出bottom区（state=neutral）→ 计数终止
+  etf_left_signal_days:0,           // 左侧信号12-24退出bottom区（state=warm）→ 计数终止
   suggested_tier:"防御档 30%-40%",  // 默认层：维持防御档（趋势流出+指数破位）
-  data_asof:"融资2026-11-19 / 指数2026-11-20 / ETF 2026-11-20"
+  data_asof:"融资2026-12-24 / 指数2026-12-25 / ETF 2026-12-25"
 };
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function loadDec(){try{return JSON.parse(localStorage.getItem(DEC_KEY)||"[]")}catch(e){return[]}}
@@ -923,7 +923,7 @@ function idxAtDate(data,dstr){
   for(var i=0;i<data.length;i++){if(data[i][0]>=dstr)return i}
   return -1;
 }
-var LINE_FOOT_TPL='主线 = 收盘价（蓝）；淡线 = MA20 / MA60。▼ = VETO 触发周；琥珀细条 = 当周"融资降+指数跌"双确认成立；红虚线 = 重大事件。{name} 日K截至 <b>{asof}</b>，比双确认判定（融资11-19/指数11-20）<b>新一周</b>，末周暂无融资判定，勿把指数新高误当成新信号。';
+var LINE_FOOT_TPL='主线 = 收盘价（蓝）；淡线 = MA20 / MA60。▼ = VETO 触发周；琥珀细条 = 当周"融资降+指数跌"双确认成立；红虚线 = 重大事件。{name} 日K截至 <b>{asof}</b>，双确认判定末周（融资 12-24 / 指数 12-25）T+1 缺 12-25 融资，<b>数据尾部不完整</b>，到位后重跑引擎确认，勿把指数新高误当成新信号。';
 var DUAL_FOOT='① 琥珀底条 = 当周"融资降+指数跌"双确认成立；② 红色小三角 ▲ = VETO 真实触发周（29 次之一）；③ 虚线标注 = 重大事件（"924"行情：2024-09-13 否决触发后 4 周指数 +24.34%，全历史最大误报）。切换周期不会改变任何判定，只改变可视窗口。';
 
 function lineRender(key,years){
@@ -1205,18 +1205,30 @@ document.getElementById('ccToggle').addEventListener('click',function(){
       b.className='badge b-green';
       l.innerHTML=d.items.map(function(x){return '<li>'+x+'</li>';}).join('');
       s.textContent=d.source||s.textContent;
-      // 客观数字/日期/状态按 key 覆盖 DOM；未标注节点保留人工文案（历史复盘/策展段落）
+      // 客观数字/日期/状态/模板化叙述按 key 覆盖 DOM；未标注节点保留人工文案（主观历史复盘/策展段落）
       if(d.kv){
         Object.keys(d.kv).forEach(function(k){
-          if(k==='chart_badge')return;  // 徽章由 chan_overlay.json 动态 asof 驱动，不覆盖快照旧值
+          if(k==='chart_badge'||k==='line_foot_tpl')return;  // 徽章由 chan_overlay.json 驱动；脚注模板走 dcUpdateFoot
           var ns=document.querySelectorAll('[data-kv="'+k+'"]');
           for(var i=0;i<ns.length;i++)ns[i].innerHTML=d.kv[k];
         });
+        if(d.kv.line_foot_tpl){LINE_FOOT_TPL=d.kv.line_foot_tpl;dcUpdateFoot();}
+      }
+      // 决策记录的真实宏观快照由 status/asof 驱动，避免冻结旧日期
+      if(d.status&&d.asof){
+        MARKET_SNAPSHOT.margin_balance_drop_weeks=d.status.fin_streak;
+        MARKET_SNAPSHOT.margin_weekly_pct=d.status.fin_pct;
+        MARKET_SNAPSHOT.hs300_weekly_pct=d.status.idx_pct;
+        MARKET_SNAPSHOT.veto_triggered=!!d.status.veto;
+        MARKET_SNAPSHOT.etf_left_signal_days=d.status.signal_days;
+        MARKET_SNAPSHOT.data_asof='融资'+(d.asof.margin||'')+' / 指数'+(d.asof.hs300||'')+' / ETF '+(d.asof.signal||'');
       }
       // 图表跟随同一份快照自动更新：覆盖数组与 meta，两图按当前选中周期一起重绘
       if(d.chart&&Array.isArray(d.chart.weeks)&&d.chart.weeks.length){
         CHART_WEEKS=d.chart.weeks;
         if(d.chart.meta)DC_META=d.chart.meta;
+        var vw=CHART_WEEKS.filter(function(r){return r[4]}).slice(-5).reverse().map(function(r){return r[0]});
+        if(vw.length){VETO_WEEKS=vw;if(document.getElementById('decWeek'))initWeekSelect();}
         DC_RANGE=(typeof DC_RANGE!=="undefined"&&DC_RANGE!==undefined)?DC_RANGE:0.5;
         renderCurrent();
       }
