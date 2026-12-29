@@ -175,12 +175,40 @@ def fetch_daily(code: str, market: str, days: int) -> list[dict]:
 
 
 def fetch_index(days: int) -> dict[str, float]:
+    """交易日轴：上证指数收盘。新浪为主，东财 / 腾讯日线兜底，避免单点失败白跑整轮。"""
+    n = max(days, 60)
     try:
         url = ("https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/"
-               f"CN_MarketData.getKLineData?symbol=sh000001&scale=240&datalen={max(days, 60)}")
-        arr = json.loads(http_get(url, "https://finance.sina.com.cn/"))
-        return {r["day"][:10]: num(r["close"]) for r in arr if num(r.get("close"))}
-    except Exception:  # noqa: BLE001
+               f"CN_MarketData.getKLineData?symbol=sh000001&scale=240&datalen={n}")
+        arr = json.loads(http_get(url, "https://finance.sina.com.cn/", timeout=12, tries=2))
+        out = {r["day"][:10]: num(r["close"]) for r in arr if num(r.get("close"))}
+        if out:
+            return out
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! index sina fail: {e}", file=sys.stderr)
+    try:
+        url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get"
+               "?secid=1.000001&fields1=f1,f2,f3,f4,f5,f6"
+               f"&fields2=f51,f52,f53,f54,f55,f56,f57,f58&klt=101&fqt=0&beg=0&end=20500101&lmt={n}")
+        d = json.loads(http_get(url, "https://quote.eastmoney.com/", timeout=12, tries=2))
+        out = {}
+        for line in (d.get("data") or {}).get("klines") or []:
+            p = str(line).split(",")
+            if len(p) > 2 and num(p[2]) is not None:
+                out[p[0][:10]] = num(p[2])
+        if out:
+            return out
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! index eastmoney fail: {e}", file=sys.stderr)
+    try:
+        url = ("https://ifzq.gtimg.cn/appstock/app/fqkline/get"
+               f"?param=sh000001,day,,,{min(n, 640)},qfq")
+        d = json.loads(http_get(url, "https://gu.qq.com/", timeout=12, tries=2))
+        node = d["data"]["sh000001"]
+        arr = node.get("qfqday") or node.get("day") or []
+        return {str(r[0])[:10]: num(r[2]) for r in arr if num(r[2]) is not None}
+    except Exception as e:  # noqa: BLE001
+        print(f"  ! index tencent fail: {e}", file=sys.stderr)
         return {}
 
 
