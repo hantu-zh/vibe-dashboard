@@ -64,14 +64,16 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          # 上游出数即原子同步 2 份交易台镜像，根治 etf_desk.yml 早于本作业跑导致的镜像永久滞后
+          python -c "import json;[(open(dst,'w',encoding='utf-8',newline='').write(json.dumps(json.load(open(src,encoding='utf-8')),ensure_ascii=False,separators=(',',':')))) for src,dst in [('etf/data/snapshot.json','etf-desk-pulse.json'),('etf/data/signal.json','etf-desk-signal.json')]]"
           git fetch --quiet origin main
           git reset --mixed FETCH_HEAD
-          git add etf/data/snapshot.json etf/data/signal.json
+          git add etf/data/snapshot.json etf/data/signal.json etf-desk-pulse.json etf-desk-signal.json
           if git diff --cached --quiet; then
             echo "no snapshot change, skip commit"
             exit 0
           fi
-          git commit -m "chore: etf flow snapshot [skip ci]"
+          git commit -m "chore: etf flow snapshot + desk mirrors [skip ci]"
           for i in 1 2 3 4 5; do
             if git push origin HEAD:main; then
               echo "pushed on attempt $i"
