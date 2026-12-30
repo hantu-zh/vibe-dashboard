@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -904,21 +902,21 @@ function draw(){
   const boundP=bandMode==='avg'?st[active.breakerIdx].avg:(bandMode==='ma'?ma20Now:+((curPrice-cfg.step).toFixed(2)));
   const bandOn=isFinite(boundP) && boundP>minP && boundP<maxP;
   const yB=bandOn?Y(boundP):0;
-  if(bandOn && bandMode==='avg'){
-    ctx.fillStyle='rgba(245,166,35,.06)';
-    ctx.fillRect(L,T,pw,Math.max(0,yB-T));
-    ctx.fillStyle='rgba(255,91,107,.12)';
-    ctx.fillRect(L,yB,pw,Math.max(0,T+ph-yB));
-  }
-  if(bandOn && bandMode==='ma'){
-    ctx.fillStyle='rgba(34,201,138,.07)';
-    ctx.fillRect(L,T,pw,Math.max(0,yB-T));
-    ctx.fillStyle='rgba(255,91,107,.10)';
-    ctx.fillRect(L,yB,pw,Math.max(0,T+ph-yB));
+  /* 色带只做「极浅底色 + 右轴 5px 色条」，不盖 K 线蜡烛 */
+  if(bandOn){
+    const topH=Math.max(0,yB-T), botH=Math.max(0,T+ph-yB);
+    const cTop=bandMode==='avg'?'rgba(245,166,35,.05)':'rgba(34,201,138,.05)';
+    const cBot='rgba(255,91,107,.06)';
+    const eTop=bandMode==='avg'?'rgba(245,166,35,.55)':'rgba(34,201,138,.55)';
+    const eBot='rgba(255,91,107,.6)';
+    ctx.fillStyle=cTop; ctx.fillRect(L,T,pw,topH);
+    ctx.fillStyle=cBot; ctx.fillRect(L,yB,pw,botH);
+    ctx.fillStyle=eTop; ctx.fillRect(w-R+1,T,5,topH);
+    ctx.fillStyle=eBot; ctx.fillRect(w-R+1,yB,5,botH);
   }
   (active.triggers||[]).forEach(ti=>{
     const x1=X(ti), x2=X(Math.min(bars.length-1,ti+cfg.cooldown));
-    ctx.fillStyle='rgba(255,91,107,.07)'; ctx.fillRect(x1,T,Math.max(1,x2-x1),ph);
+    ctx.fillStyle='rgba(255,91,107,.05)'; ctx.fillRect(x1,T,Math.max(1,x2-x1),ph);
   });
   const bw=Math.max(4,pw/bars.length*0.56);
   bars.forEach((b,i)=>{
