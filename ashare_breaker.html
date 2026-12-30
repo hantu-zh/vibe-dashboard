@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -227,6 +225,26 @@ details.oos-d>summary:hover{color:var(--cyan)}
 .verdict{font-weight:600}
 .verdict.gate{border-color:rgba(245,166,35,.65);background:rgba(245,166,35,.1);color:var(--amber)}
 .ab-gate{font-size:12px;font-weight:700;color:var(--danger);background:rgba(255,91,107,.12);border:1px solid rgba(255,91,107,.45);border-radius:4px;padding:4px 9px;white-space:nowrap}
+
+/* ===== 使用说明（折叠） ===== */
+.guide{margin:0 0 12px;background:#0d1720;border:1px solid #24384b;border-radius:8px;overflow:hidden}
+.guide>summary{cursor:pointer;padding:10px 14px;font-size:12px;font-weight:700;color:var(--text);background:#101c28;list-style:none;display:flex;align-items:center;gap:8px}
+.guide>summary::-webkit-details-marker{display:none}
+.guide>summary::before{content:'▸';color:var(--cyan);font-size:11px;transition:transform .15s}
+.guide[open]>summary::before{transform:rotate(90deg)}
+.guide>summary:hover{color:var(--cyan)}
+.guide>summary .gsub{margin-left:auto;font-weight:400;font-size:11px;color:var(--dim)}
+.gbody{padding:12px 16px 14px;font-size:12px;line-height:1.75;color:var(--muted);border-top:1px dashed #17324a}
+.gbody b{color:var(--text)}
+.gbody h4{margin:10px 0 4px;font-size:12px;color:var(--cyan);font-weight:700}
+.gbody h4:first-child{margin-top:0}
+.gbody ol,.gbody ul{margin:0 0 4px 18px;padding:0}
+.gbody li{margin:2px 0}
+.gbody code{font-family:var(--mono);background:#0a1a28;border:1px solid #1d3348;border-radius:3px;padding:0 4px;color:var(--text);font-size:11px}
+.g-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 18px;margin-top:4px}
+.g-legend div{display:flex;gap:8px;align-items:flex-start}
+.g-legend i{flex:none;width:10px;height:10px;border-radius:2px;margin-top:5px;display:inline-block}
+.g-warn{margin-top:8px;padding:7px 10px;border-radius:5px;background:rgba(245,166,35,.08);border:1px solid rgba(245,166,35,.35);color:var(--amber);font-size:11px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -307,6 +325,55 @@ details.oos-d>summary:hover{color:var(--cyan)}
           <p class="hintline">当前：<b id="dataName">贵州茅台 600519 日K</b><br>1 手 = 100 股、无杠杆；净值按「至少可买 10 手」自动取整；步长按现价百分比计；「无熔断」为不限敞口的理论推演。</p>
     </div>
   </section>
+
+  <details class="guide" id="guide">
+    <summary>📖 使用说明 · 怎么看这页（点击展开）<span class="gsub">输入代码 → 顶部预警 → 左栏基本面 → 中栏图 → 右栏纪律</span></summary>
+    <div class="gbody">
+      <h4>一、怎么开始（3 步）</h4>
+      <ol>
+        <li>在顶部输入 <b>6 位代码</b>（如 <code>600519</code> / <code>000001</code> / <code>300750</code>；指数加前缀 <code>sh000001</code>、<code>sz399001</code>），选周期（日K / 周K / 15分），点「加载行情」或回车 → 整页按这只股票重算，同时拉取财务档案与行业对比。</li>
+        <li>看 <b>顶部预警条</b>：颜色决定第一眼结论，红色 = 禁止放宽熔断 / 熔断中，橙色 = 预警待发（有持仓、限额占用≥40%、或均线压制），绿色 = 空仓且未熔断。</li>
+        <li>看 <b>右栏「熔断判定」</b>：六项核心条件命中 ≥2 项即硬熔断（❌ 命中 = 该项成立且变红闪烁）。</li>
+      </ol>
+
+      <h4>二、颜色与状态怎么读</h4>
+      <div class="g-legend">
+        <div><i style="background:var(--danger)"></i><span><b>红色预警 · 禁止放宽熔断</b>：未熔断，但基本面有雷区（净利/营收转负、负债率&gt;60%、ROE&lt;5%、经营现金流&lt;0）。可以按原计划加仓，但绝不能放宽规则。</span></div>
+        <div><i style="background:var(--danger)"></i><span><b>熔断中 · 禁止加仓 / 已平仓</b>：六项核心 ≥2 项命中，按所选动作（平仓 / 减半 / 冻结）执行；冷却期内解禁看「冷却期状态」。</span></div>
+        <div><i style="background:var(--amber)"></i><span><b>预警待发 · 未熔断</b>：尚未触发，但已有持仓或已用掉 40% 以上亏损限额，或价格在 MA20/60 下方。鼠标悬停顶部灯可看预警依据。</span></div>
+        <div><i style="background:var(--down)"></i><span><b>监控中 · 未熔断</b>：空仓、无雷区、无压制，按计划正常监控。</span></div>
+        <div><i style="background:var(--cyan)"></i><span><b>青色实线（副图）</b>：启用熔断后的累计敞口阶梯；<b>红色虚线</b>：不熔断会膨胀到多少（被截断的尾部）。</span></div>
+        <div><i style="background:var(--amber)"></i><span><b>琥珀小方块（主图）</b>：实际加仓点，数字 = 第 N 层；<b>红色竖虚线 + 阴影</b>：熔断触发与 12 根冷却区间。</span></div>
+      </div>
+
+      <h4>三、四个区域各回答什么问题</h4>
+      <ul>
+        <li><b>顶部预警条</b>：现在能不能动手？—— 状态灯 + 最大不利浮亏 MAE + 当前敞口 + 再跌 5% 浮亏 + 当前允许加仓（下一层几手 / 0 手禁止加仓）。</li>
+        <li><b>左栏 · 财务简单档案 + 板块对比</b>：基本面允不允许进攻？—— 雷区规则 + 同行业 PE 分位 + 同行个股（涨跌 / PE / 市值）。</li>
+        <li><b>中栏 · K 线 + 累计敞口阶梯图</b>：价格位置允不允许加？敞口被截在哪？—— 现价游标 + 下一层加仓价线；敞口峰值、无熔断峰值、峰值削减比。</li>
+        <li><b>右栏 · 熔断判定</b>：纪律让不让动手？—— 六项命中、三项辅助因子、置信度、冷却期、动作切换（平仓 / 减半 / 停加 / 不启用）与参数沙盒。</li>
+      </ul>
+
+      <h4>四、几个口径别误会</h4>
+      <ul>
+        <li><b>手数是模拟仓位</b>：1 手 = 100 股，按收盘价 ± 滑点成交，未计 T+1 / 涨跌停 / 佣金；各层手数按 <code>×2</code> 复利递增，是策略推演数字，不代表实盘能成交这么多。</li>
+        <li><b>「无熔断峰值 / MAE」是同一路径的理论对照</b>：不是预测，是「如果放任加仓会怎样」的镜像。峰值常打满 10 层上限，标「触顶」。</li>
+        <li><b>「拦下加仓信号 = 0」不等于没拦住</b>：动作是「停止并平仓」时，触发后已空仓，不会有后续加仓信号；被拦下的是整段敞口扩张（看峰值对比）。</li>
+        <li><b>「熔断触发 N 次」是样本内多波段累计</b>：平仓后冷却期满且收盘收复熔断均价，会重启新一轮重新计数。</li>
+        <li><b>「再跌 X% 浮亏」</b>：空仓时显示的是「若未熔断」的参考值，附注里会写「参考」；有持仓时才是真实敞口的浮亏。</li>
+        <li><b>样本外验收表</b>：固定随机种子 20261230 的 5 个情景基准，<b>不随个股变化</b>，用于证明机制有效，不是这只股票的回测。</li>
+      </ul>
+
+      <h4>五、可以动手调的东西</h4>
+      <ul>
+        <li><b>参数沙盒</b>（右栏）：加仓倍数、步长（占现价 %）、熔断层数、最大层数 —— 只影响本页模拟，不改 <code>circuit_breaker.py</code> 与线上规则；「保存预设 / 读取预设」存本地浏览器。</li>
+        <li><b>熔断后动作</b>：停止并平仓 / 减半 / 仅停止加仓 / 不启用熔断（切到「不启用」可直观对照无熔断的后果）。</li>
+        <li><b>CSV</b>：导入自己的 <code>时间,开,高,低,收</code> 数据，或导出当前口径清单。</li>
+      </ul>
+
+      <div class="g-warn">本页是风控机制与情景测算工具，不是投资建议；「加仓提示」是浮亏的滞后镜像，不是买入信号。数据来自腾讯行情（前复权）与东方财富公开接口，盘后有延迟，实盘请以交易软件为准。</div>
+    </div>
+  </details>
 
   <section class="alert-bar ok" id="alertBar">
     <div class="ab-lamp ok" id="abLamp"><span class="dot"></span><span id="abLampTxt">监控中 · 未熔断</span></div>
