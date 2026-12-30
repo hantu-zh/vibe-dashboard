@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -265,9 +263,9 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
           <div class="sec-title">六项核心条件（≥2 项即硬熔断）</div>
           <div class="cond"><span>连续加仓层数 ≥ <b id="cN">3</b></span><span class="mark no" id="m1">未命中</span></div>
           <div class="cond"><span>每加仓后创 <b id="cLB">20</b> 根新低</span><span class="mark no" id="m2">未命中</span></div>
-          <div class="cond"><span>加仓频率：<b>6</b> 根内 ≥ <b>3</b> 次</span><span class="mark no" id="m3">未命中</span></div>
+          <div class="cond"><span>加仓频率：<b id="cFreqW">6</b> 根内 ≥ <b id="cFreqT">3</b> 次</span><span class="mark no" id="m3">未命中</span></div>
           <div class="cond"><span>累计保证金 / 净值 &gt; <b>25%</b></span><span class="mark no" id="m4">未命中</span></div>
-          <div class="cond"><span>浮亏 / 净值 ≥ <b>2.0%</b></span><span class="mark no" id="m5">未命中</span></div>
+          <div class="cond"><span>浮亏 / 净值 ≥ <b id="cLoss">2.0%</b></span><span class="mark no" id="m5">未命中</span></div>
           <div class="cond"><span>名义敞口 / 净值 &gt; <b>500%</b></span><span class="mark no" id="m6">未命中</span></div>
           <div class="verdict" id="verdict">监控中：允许按计划加仓</div>
         </div>
@@ -278,7 +276,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
           <div class="auxrow"><span>ATR 波动率扩张（&gt;1.2×）</span><span class="mark no" id="a2">未确认</span></div>
           <div class="auxrow"><span class="tip" title="近 10 根 K 线：|最新收盘 − 10 根前收盘| ÷ 逐根涨跌绝对值之和，越接近 1 越单边">单边路径效率 ≥ 0.70（近10根）</span><span class="mark no" id="a3">未确认</span></div>
           <div class="cond" style="margin-top:4px"><span class="tip" title="口径：0.40 + 0.10×核心命中数 + 0.10×辅助因子确认数，上限 100%。表示「禁止加仓」的证据强度，不是价格涨跌概率预测">「禁止加仓」置信度</span><b id="confVal">0%</b></div>
-          <div class="cond"><span>冷却期 <b>12</b> 根 · 状态</span><b id="coolVal">未触发</b></div>
+          <div class="cond"><span>冷却期 <b id="cCool">12</b> 根 · 状态</span><b id="coolVal">未触发</b></div>
           <p class="hintline" id="coolNote">冷却期内仍可减仓 / 止损；解除条件：收盘收复熔断均价且趋势因子解除。</p>
         </div>
 
@@ -345,7 +343,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
   </section>
 
   <section class="panel" style="margin-top:12px">
-    <div class="panel-hd"><h2>样本外多情景验收 · 防过拟合（内置黄金基准，供口径参考）</h2><span class="tag">固定随机种子 20261230 · 与 circuit_breaker.py 输出一致</span>
+    <div class="panel-hd"><h2>样本外多情景验收 · 内置基准（固定样本，不随上方个股变化）</h2><span class="tag">固定随机种子 20261230 · 与 circuit_breaker.py 输出一致</span>
       <div class="right"><button class="chip" id="btnCsv">导出 CSV</button></div>
     </div>
     <div class="bottom-body">
@@ -664,6 +662,8 @@ function draw(){
   const price=bars[bars.length-1].c;
   const openLots=active.closed?0:last.lots;
   const pot10=openLots*price*0.02*100, pot20=openLots*price*0.05*100;
+  const refLots=active.closed?ghost.last.lots:openLots;
+  const refPot2=refLots*price*0.02*100, refPot5=refLots*price*0.05*100;
   const avg=last.lots?last.avg:0;
   const rebound=active.closed?0:Math.max(0,avg-price);
   document.getElementById('kLayers').innerHTML=last.layers+' <small>/ '+cfg.maxLayers+' 层</small>';
@@ -674,11 +674,11 @@ function draw(){
   document.getElementById('kStateNote').textContent=mode==='off'?'熔断未启用':active.triggered?'动作：'+({close:'停止并平仓',reduce_half:'减半',hold:'仅停止加仓'}[mode]):'六项核心命中 ≥2 即触发';
   document.getElementById('kMae').textContent=fmtUSD(-active.mae);
   document.getElementById('kMaeNote').textContent='无熔断对照 '+fmtUSD(-ghost.mae)+' · 削减 '+(ghost.mae>0?((1-active.mae/ghost.mae)*100).toFixed(1):'0.0')+'%';
-  document.getElementById('kPot').textContent=fmtUSD(-pot10);
+  document.getElementById('kPot').textContent=fmtUSD(-refPot2);
   const ghostNow=ghost.last.lots?(price-cfg.slippage-ghost.last.avg)*ghost.last.lots*100:0;
   document.getElementById('kPotNote').textContent=(active.closed
-    ? '已平仓 · 敞口 0；若未熔断按现价浮亏约 '+fmtUSD(ghostNow)
-    : '再跌 5% → '+fmtUSD(-pot20)+(rebound>0?' · 反弹 ¥'+rebound.toFixed(2)+' 回本':''));
+    ? '已平仓 · 敞口 0；参考：若未熔断，按现价浮亏约 '+fmtUSD(ghostNow)+'，再跌 5% → '+fmtUSD(-refPot5)
+    : '再跌 2% → '+fmtUSD(-pot10)+' · 再跌 5% → '+fmtUSD(-pot20)+(rebound>0?' · 反弹 ¥'+rebound.toFixed(2)+' 回本':''));
   document.getElementById('tkPrice').textContent=price.toFixed(2);
   const base0=bars.length?bars[0].c:1;
   document.getElementById('tkDrop').textContent=((price/base0-1)*100).toFixed(2)+'%';
@@ -706,12 +706,13 @@ function draw(){
   else v.textContent='监控中：允许按计划加仓（核心命中 '+hits+' 项，需 ≥2 项）';
   document.getElementById('cN').textContent=cfg.breakerLayers;
   document.getElementById('cLB').textContent=cfg.lookback;
+  ['cFreqW','cFreqT','cLoss','cCool'].forEach((id,k)=>{const el=document.getElementById(id);if(el)el.textContent=[cfg.freqWindow,cfg.freqThreshold,(cfg.lossRatio*100).toFixed(1)+'%',cfg.cooldown][k];});
   const tb=document.getElementById('posBody');
   const markPx=active.closed?bars[active.breakerIdx].c-cfg.slippage:price;
   tb.innerHTML=active.layers.length?active.layers.map((l,k)=>'<tr><td>'+(k+1)+'</td><td>'+l.lots.toFixed(2)+'</td><td>'+l.price.toFixed(2)+'</td><td class="green">'+fmtUSD((markPx-l.price)*l.lots*100)+'</td><td class="'+(active.closed?'amber':'')+'">'+(active.closed?'已平仓(熔断)':(mode==='reduce_half'&&active.triggered?'已减半':'持仓'))+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">尚未触发加仓</td></tr>';
   document.getElementById('cmpBad').textContent=fmtUSD(-ghost.mae);
   document.getElementById('cmpGood').textContent=fmtUSD(-active.mae);
-  document.getElementById('cmpText').innerHTML='同一路径下：无熔断累计 <b>'+ghost.last.lots.toFixed(2)+' 手</b>；启用熔断后 <b>'+last.lots.toFixed(2)+' 手</b>，拦截 <b>'+active.blocked+'</b> 次加仓，最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 收敛至 '+fmtUSD(-active.mae)+'。<br>若当前持仓再跌 2% / 5%，新增浮亏 <b>'+fmtUSD(-pot10)+' / '+fmtUSD(-pot20)+'</b>。核心不是预测底部，而是<b>在判断被连续证伪时强行停止放大敞口</b>。';
+  document.getElementById('cmpText').innerHTML='同一路径下：无熔断累计 <b>'+ghost.last.lots.toFixed(2)+' 手</b>；启用熔断后 <b>'+last.lots.toFixed(2)+' 手</b>，拦截 <b>'+active.blocked+'</b> 次加仓，最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 收敛至 '+fmtUSD(-active.mae)+'。<br>'+(active.closed?'若未熔断，再跌 2% / 5% 浮亏约 <b>'+fmtUSD(-refPot2)+' / '+fmtUSD(-refPot5)+'</b>。':'若当前持仓再跌 2% / 5%，新增浮亏 <b>'+fmtUSD(-pot10)+' / '+fmtUSD(-pot20)+'</b>。')+'核心不是预测底部，而是<b>在判断被连续证伪时强行停止放大敞口</b>。';
 }
 const DEFAULTS=Object.assign({},cfg);
 let rafPending=false;
