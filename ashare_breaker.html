@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -49,6 +47,16 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);fon
 .chip.warn{color:var(--amber);border-color:var(--amber)}
 .chip.danger{color:var(--danger);border-color:var(--danger)}
 .chart-wrap{padding:8px 8px 4px}
+.col-left{display:flex;flex-direction:column;gap:12px;min-width:0}
+.expo-stats{display:flex;flex-wrap:wrap;gap:6px 26px;padding:10px 14px 4px;font-size:11px;color:var(--muted)}
+.expo-stats div{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.expo-stats b{font-family:var(--mono);font-size:17px;font-weight:600;color:var(--text)}
+.expo-stats b.cy{color:var(--cyan)} .expo-stats b.rd{color:var(--danger)} .expo-stats b.gn{color:var(--down)}
+.heat{position:relative;height:7px;border-radius:4px;background:#12344a;margin-top:9px;overflow:hidden}
+.heat i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--down);border-radius:4px;transition:width .25s}
+.heat-tag{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:11px;color:var(--muted)}
+.heat-tag span:first-child{font-weight:600}
+.share{color:var(--dim);font-size:10px;margin-left:2px}
 canvas{display:block;width:100%}
 .legend{display:flex;flex-wrap:wrap;gap:14px;padding:6px 12px 10px;font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
@@ -212,10 +220,13 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
       <div class="val" id="kLayers">0 <small>/ 10 层</small></div>
       <div class="note" id="kLayersNote">熔断阈值 3 层</div>
     </div>
-    <div class="kpi amber">
+    <div class="kpi amber" id="kpiExpo">
       <div class="lbl">累计敞口 / 占用资金（1手=100股）</div>
       <div class="val" id="kLots">0.00 <small>手</small></div>
-      <div class="note" id="kMargin">占用资金 ¥0</div>
+      <div class="heat"><i id="heatBar"></i></div>
+      <div class="heat-tag"><span id="heatTag">敞口清零</span><span id="heatPct">占净值 0%</span></div>
+      <div class="note" id="kMargin">占用 ¥0 · 名义 ¥0</div>
+      <div class="note" id="kLotsNote">再跌 2%/5% → -¥0 / -¥0</div>
     </div>
     <div class="kpi danger">
       <div class="lbl">熔断状态</div>
@@ -235,6 +246,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
   </section>
 
   <section class="main">
+    <div class="col-left">
     <div class="panel">
       <div class="panel-hd">
         <h2 id="chartTitle">A股 · 加仓点与熔断线</h2>
@@ -244,8 +256,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
         </div>
       </div>
       <div class="chart-wrap">
-        <canvas id="mainChart" height="260"></canvas>
-        <canvas id="subChart" height="100"></canvas>
+        <canvas id="mainChart" height="300"></canvas>
       </div>
       <div class="legend">
         <span><i style="background:var(--up)"></i>上涨K线</span>
@@ -253,9 +264,25 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
         <span><i style="background:var(--amber)"></i>实际加仓</span>
         <span><i style="background:var(--dim)"></i>熔断拦截</span>
         <span><i style="background:var(--danger)"></i>熔断触发线</span>
-        <span><i style="background:var(--cyan)"></i>有熔断累计敞口</span>
-        <span><i style="background:var(--danger);opacity:.45"></i>无熔断敞口（虚线）</span>
       </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hd">
+        <h2>累计敞口 · 阶梯图（手）</h2>
+        <span class="right tag">左轴 手数(对数) · 右轴 占满仓% · 青=有熔断 / 红虚线=无熔断</span>
+      </div>
+      <div class="expo-stats">
+        <div>当前手数<b class="cy" id="exLots">0.00</b></div>
+        <div>有熔断峰值<b class="cy" id="exPeak">0.00</b></div>
+        <div>无熔断峰值<b class="rd" id="exGPeak">0.00</b></div>
+        <div>被拦截次数<b class="rd" id="exBlocked">0</b></div>
+        <div>熔断触发<b id="exTrig">0 次</b></div>
+      </div>
+      <div class="chart-wrap" style="padding-top:0">
+        <canvas id="subChart" height="180"></canvas>
+      </div>
+    </div>
     </div>
 
     <aside class="panel">
@@ -308,7 +335,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
         <div class="sec">
           <div class="sec-title">持仓层级（开仓价 / 浮亏）</div>
           <table>
-            <thead><tr><th>层</th><th>手数</th><th>开仓</th><th>盈亏</th><th>状态</th></tr></thead>
+            <thead><tr><th>层</th><th>手数 · 占比</th><th>开仓</th><th>盈亏</th><th>状态</th></tr></thead>
             <tbody id="posBody"></tbody>
           </table>
         </div>
@@ -639,31 +666,83 @@ function draw(){
     ctx.font='11px '+getComputedStyle(document.body).getPropertyValue('--mono');
   }
   const sc=document.getElementById('subChart'), S=resizeCanvas(sc);
-  const sctx=S.ctx, sw=S.w, sh=S.h, sl=52, sr=62, stp=12, sb=22, spw=sw-sl-sr, sph=sh-stp-sb;
-  const maxLots=Math.max(...gs.map(s=>s.lots),0.01)*1.1;
-  const SY=v=>stp+sph-(v/maxLots)*sph;
+  const sctx=S.ctx, sw=S.w, sh=S.h, sl=52, sr=62, stp=20, sb=22, spw=sw-sl-sr, sph=sh-stp-sb;
+  const peakA=Math.max(...st.map(s=>s.lots),0);
+  const peakG=Math.max(...gs.map(s=>s.lots),0);
+  const fullLots=cfg.baseLots*(Math.pow(cfg.mult,cfg.maxLayers)-1)/(cfg.mult-1);
+  const topV=Math.max(peakA,peakG,fullLots,1)*1.12;
+  const LG=v=>Math.log10(1+v), maxLG=LG(topV);
+  const SY=v=>stp+sph-(LG(v)/maxLG)*sph;
+  const sx=i=>sl+(i+0.5)*(spw/bars.length);
+  const sbase=stp+sph;
+  const sMONO=getComputedStyle(document.body).getPropertyValue('--mono');
   sctx.clearRect(0,0,sw,sh);
-  sctx.strokeStyle='#183b52';sctx.lineWidth=1;
-  sctx.beginPath();sctx.moveTo(sl,stp+sph);sctx.lineTo(sw-sr,stp+sph);sctx.stroke();
-  sctx.fillStyle='#7fa0b8';sctx.font='11px sans-serif';sctx.fillText('累计敞口(手)',sl,10);
-  sctx.textAlign='right';sctx.fillText(maxLots.toFixed(1),sw-sr-4,stp+10);sctx.textAlign='left';
-  const sbw=Math.max(3,spw/bars.length*0.5);
-  st.forEach((s,i)=>{
-    const x=sl+(i+0.5)*(spw/bars.length), y=SY(s.lots);
-    sctx.fillStyle=s.triggered?'#54778f':'#2bd4e8';
-    sctx.fillRect(x-sbw/2,y,sbw,stp+sph-y);
+  sctx.font='10px '+sMONO; sctx.lineWidth=1;
+  sctx.strokeStyle='#23516d'; sctx.beginPath();sctx.moveTo(sl,sbase);sctx.lineTo(sw-sr,sbase);sctx.stroke();
+  const ticks=[0.1,1,10,100,1000,10000].filter(v=>v<fullLots);
+  ticks.forEach(v=>{
+    const y=SY(v);
+    sctx.strokeStyle='#12344a'; sctx.beginPath();sctx.moveTo(sl,y);sctx.lineTo(sw-sr,y);sctx.stroke();
+    sctx.fillStyle='#54778f'; sctx.textAlign='right'; sctx.fillText(v<1?v.toFixed(1):String(v),sl-6,y+3);
+    const p=v/fullLots*100;
+    sctx.textAlign='left'; sctx.fillStyle='#3f6379';
+    sctx.fillText(p>=10?p.toFixed(0)+'%':(p>=1?p.toFixed(1)+'%':p.toFixed(2)+'%'),sw-sr+5,y+3);
   });
-  if(showGhost){
-    sctx.strokeStyle='rgba(255,91,107,.75)';sctx.lineWidth=1.5;sctx.setLineDash([4,3]);sctx.beginPath();
-    gs.forEach((s,i)=>{const x=sl+(i+0.5)*(spw/bars.length),y=SY(s.lots);i?sctx.lineTo(x,y):sctx.moveTo(x,y);});
-    sctx.stroke();sctx.setLineDash([]);
+  function stepPts(arr){const p=[];for(let i=0;i<arr.length;i++){const x=sx(i),y=SY(arr[i].lots);if(i===0){p.push([x,y]);}else{const yp=SY(arr[i-1].lots);if(Math.abs(yp-y)>0.3)p.push([x,yp]);p.push([x,y]);}}return p;}
+  const aP=stepPts(st), gP=showGhost?stepPts(gs):null;
+  if(gP&&gP.length){
+    sctx.beginPath();
+    gP.forEach(([x,y],k)=>k?sctx.lineTo(x,y):sctx.moveTo(x,y));
+    for(let k=aP.length-1;k>=0;k--) sctx.lineTo(aP[k][0],aP[k][1]);
+    sctx.closePath(); sctx.fillStyle='rgba(255,91,107,.11)'; sctx.fill();
   }
-  sctx.fillStyle='#2bd4e8';sctx.font='11px sans-serif';
-  sctx.fillText('有熔断 '+last.lots.toFixed(2)+' 手',sl+90,stp+sph-8);
-  sctx.fillStyle='rgba(255,91,107,.9)';sctx.fillText('无熔断 '+ghost.last.lots.toFixed(2)+' 手',sl+210,stp+sph-8);
+  if(gP){
+    sctx.strokeStyle='rgba(255,91,107,.9)';sctx.lineWidth=1.5;sctx.setLineDash([5,3]);
+    sctx.beginPath(); gP.forEach(([x,y],k)=>k?sctx.lineTo(x,y):sctx.moveTo(x,y)); sctx.stroke(); sctx.setLineDash([]);
+  }
+  sctx.beginPath(); sctx.moveTo(sx(0),sbase); aP.forEach(([x,y])=>sctx.lineTo(x,y)); sctx.lineTo(sx(st.length-1),sbase); sctx.closePath();
+  sctx.fillStyle='rgba(43,212,232,.15)'; sctx.fill();
+  sctx.strokeStyle='#2bd4e8'; sctx.lineWidth=1.8; sctx.beginPath();
+  aP.forEach(([x,y],k)=>k?sctx.lineTo(x,y):sctx.moveTo(x,y)); sctx.stroke();
+  const yFull=SY(Math.min(fullLots,topV));
+  sctx.strokeStyle='rgba(245,166,35,.8)';sctx.setLineDash([2,3]);sctx.lineWidth=1;
+  sctx.beginPath();sctx.moveTo(sl,yFull);sctx.lineTo(sw-sr,yFull);sctx.stroke();sctx.setLineDash([]);
+  sctx.fillStyle='#f5a623'; sctx.textAlign='right'; sctx.fillText('满仓上限 '+fullLots.toFixed(0)+' 手 = 100%',sw-sr-4,yFull-4); sctx.textAlign='left';
+  (active.triggers||[]).forEach(ti=>{
+    const x=sx(ti);
+    sctx.strokeStyle='rgba(255,91,107,.85)';sctx.lineWidth=1;sctx.setLineDash([3,3]);
+    sctx.beginPath();sctx.moveTo(x,stp);sctx.lineTo(x,sbase);sctx.stroke();sctx.setLineDash([]);
+    sctx.fillStyle='#ff5b6b';sctx.beginPath();sctx.moveTo(x,stp-2);sctx.lineTo(x-4,stp-9);sctx.lineTo(x+4,stp-9);sctx.closePath();sctx.fill();
+  });
+  if((active.triggers||[]).length){
+    const t0=active.triggers[0], s0=st[t0];
+    const msg='熔断@第'+s0.layers+'层 · 敞口锁定 '+s0.lots.toFixed(2)+' 手';
+    sctx.font='10px '+sMONO;
+    const mw=sctx.measureText(msg).width;
+    const bx=Math.max(sl+4,Math.min(sx(t0)-mw/2,sw-sr-mw-8));
+    const by=stp+24;
+    sctx.fillStyle='rgba(6,18,30,.92)'; sctx.strokeStyle='rgba(255,91,107,.75)';
+    sctx.beginPath(); sctx.rect(bx-5,by-11,mw+10,15); sctx.fill(); sctx.stroke();
+    sctx.fillStyle='#ff9aa4'; sctx.fillText(msg,bx,by);
+  }
+  if(peakA>0){
+    let pi=0; st.forEach((s,i)=>{if(s.lots>=st[pi].lots)pi=i;});
+    const px=sx(pi), py=SY(peakA);
+    sctx.fillStyle='#2bd4e8'; sctx.beginPath();sctx.arc(px,py,2.8,0,Math.PI*2);sctx.fill();
+    sctx.font='10px '+sMONO;
+    const lbl='峰值 '+peakA.toFixed(2)+' 手', lw=sctx.measureText(lbl).width;
+    const lx=(px+6+lw>sw-sr-2)?Math.max(sl,px-lw-6):px+6;
+    sctx.fillText(lbl,lx,Math.max(stp+14,py-5));
+  }
+  sctx.font='10px '+sMONO;
   const fmtT=d=>{const p=n=>String(n).padStart(2,'0');return p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());};
-  sctx.fillStyle='#54778f';sctx.font='10px sans-serif';sctx.fillText(bars.length?fmtT(bars[0].t):'-',sl,sh-5);
+  sctx.fillStyle='#54778f'; sctx.fillText(bars.length?fmtT(bars[0].t):'-',sl,sh-5);
   sctx.fillText(bars.length?fmtT(bars[bars.length-1].t):'-',sw-sr-70,sh-5);
+  document.getElementById('exLots').textContent=last.lots.toFixed(2)+' 手';
+  document.getElementById('exPeak').textContent=peakA.toFixed(2)+' 手';
+  document.getElementById('exGPeak').textContent=peakG.toFixed(2)+' 手';
+  document.getElementById('exBlocked').textContent=active.blocked+' 次';
+  document.getElementById('exTrig').textContent=(active.episodes||0)+' 次';
 
   const hitState=active.triggered?st[active.breakerIdx].hits:last.hits;
   const auxState=active.triggered?st[active.breakerIdx].aux:last.aux;
@@ -679,8 +758,24 @@ function draw(){
   const rebound=active.closed?0:Math.max(0,avg-price);
   document.getElementById('kLayers').innerHTML=last.layers+' <small>/ '+cfg.maxLayers+' 层</small>';
   document.getElementById('kLayersNote').textContent='熔断阈值 '+cfg.breakerLayers+' 层 · '+(active.closed?'本波已平仓，待收复均价后重启':'本波被拦截加仓 '+active.blocked+' 次');
-  document.getElementById('kLots').innerHTML=last.lots.toFixed(2)+' <small>手</small>';
-  document.getElementById('kMargin').textContent='占用 '+fmtUSD(last.margin)+'（名义敞口 '+(last.exposure*100).toFixed(0)+'% 净值）';
+  const curNom=last.lots*price*100, peakNom=peakA*price*100;
+  const expPct=curNom/Math.max(1,cfg.equity)*100;
+  document.getElementById('kLots').innerHTML=(active.closed||last.lots<=0)
+    ?'0.00 <small>手（峰值 '+peakA.toFixed(2)+' 手）</small>'
+    :last.lots.toFixed(2)+' <small>手（峰值 '+peakA.toFixed(2)+' 手）</small>';
+  document.getElementById('kMargin').textContent='名义 '+fmtUSD(curNom)+' · 占净值 '+expPct.toFixed(1)+'% · 峰值名义 '+fmtUSD(peakNom);
+  const heatW=Math.max(0,Math.min(100,expPct/1.5));
+  const heatBar=document.getElementById('heatBar'), heatTag=document.getElementById('heatTag');
+  heatBar.style.width=heatW+'%';
+  const hCol=expPct<50?'var(--down)':(expPct<100?'var(--amber)':'var(--danger)');
+  heatBar.style.background=hCol;
+  heatTag.textContent=mode==='off'?'熔断已关闭 · 敞口无上限':(active.triggered&&!active.closed?'敞口已锁定（禁止加仓）':((active.closed||last.lots<=0)?'敞口清零':'敞口扩张中（可加仓）'));
+  heatTag.style.color=(active.closed||last.lots<=0)&&!active.triggered?'var(--muted)':hCol;
+  heatPct.textContent='占净值 '+expPct.toFixed(1)+'%';
+  const gLots=ghost.last.lots;
+  document.getElementById('kLotsNote').textContent=(active.closed||last.lots<=0)
+    ?'当前空仓 · 若未熔断：再跌 2%/5% → '+fmtUSD(-gLots*price*0.02*100)+' / '+fmtUSD(-gLots*price*0.05*100)+'（无熔断峰值 '+peakG.toFixed(2)+' 手）'
+    :'再跌 2%/5% → '+fmtUSD(-last.lots*price*0.02*100)+' / '+fmtUSD(-last.lots*price*0.05*100)+'（每跌 1% → '+fmtUSD(-last.lots*price*0.01*100)+'）';
   const dtf=t=>{const p=n=>String(n).padStart(2,'0');return p(t.getMonth()+1)+'-'+p(t.getDate());};
   const lastTr=active.lastTriggerIdx>=0&&bars[active.lastTriggerIdx]?dtf(bars[active.lastTriggerIdx].t):'';
   const kStateEl=document.getElementById('kState');
@@ -726,7 +821,8 @@ function draw(){
   ['cFreqW','cFreqT','cLoss','cCool'].forEach((id,k)=>{const el=document.getElementById(id);if(el)el.textContent=[cfg.freqWindow,cfg.freqThreshold,(cfg.lossRatio*100).toFixed(1)+'%',cfg.cooldown][k];});
   const tb=document.getElementById('posBody');
   const markPx=active.closed?bars[active.breakerIdx].c-cfg.slippage:price;
-  tb.innerHTML=active.layers.length?active.layers.map((l,k)=>'<tr><td>'+(k+1)+'</td><td>'+l.lots.toFixed(2)+'</td><td>'+l.price.toFixed(2)+'</td><td class="green">'+fmtUSD((markPx-l.price)*l.lots*100)+'</td><td class="'+(active.closed?'amber':'')+'">'+(active.closed?'已平仓(熔断)':(mode==='reduce_half'&&active.triggered?'已减半':'持仓'))+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">尚未触发加仓</td></tr>';
+  const totLots=active.layers.reduce((a,x)=>a+x.lots,0)||1;
+  tb.innerHTML=active.layers.length?active.layers.map((l,k)=>'<tr><td>'+(k+1)+'</td><td>'+l.lots.toFixed(2)+'<small class="share">'+(l.lots/totLots*100).toFixed(0)+'%)</small></td><td>'+l.price.toFixed(2)+'</td><td class="green">'+fmtUSD((markPx-l.price)*l.lots*100)+'</td><td class="'+(active.closed?'amber':'')+'">'+(active.closed?'已平仓(熔断)':(mode==='reduce_half'&&active.triggered?'已减半':'持仓'))+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">尚未触发加仓</td></tr>';
   document.getElementById('cmpBad').textContent=fmtUSD(-ghost.mae);
   document.getElementById('cmpGood').textContent=fmtUSD(-active.mae);
   document.getElementById('cmpText').innerHTML='同一路径下：无熔断累计 <b>'+ghost.last.lots.toFixed(2)+' 手</b>；启用熔断后 <b>'+last.lots.toFixed(2)+' 手</b>，拦截 <b>'+active.blocked+'</b> 次加仓，最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 收敛至 '+fmtUSD(-active.mae)+'。<br>'+(!hasPos?'若未熔断，再跌 2% / 5% 浮亏约 <b>'+fmtUSD(-refPot2)+' / '+fmtUSD(-refPot5)+'</b>。':'若当前持仓再跌 2% / 5%，新增浮亏 <b>'+fmtUSD(-pot10)+' / '+fmtUSD(-pot20)+'</b>。')+'核心不是预测底部，而是<b>在判断被连续证伪时强行停止放大敞口</b>。';
