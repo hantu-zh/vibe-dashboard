@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -38,7 +36,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);fon
 .kpi .val small{font-size:12px;font-weight:400;color:var(--muted);margin-left:4px}
 .kpi .note{font-size:11px;color:var(--dim);margin-top:5px}
 .kpi.amber .val{color:var(--amber)} .kpi.danger .val{color:var(--danger)}
-.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;margin-bottom:12px;align-items:start}
+.main{display:grid;grid-template-columns:272px minmax(0,1fr) 340px;gap:12px;margin-bottom:12px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .panel-hd{height:36px;padding:0 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
 .panel-hd h2{font-size:13px;font-weight:600;margin:0}
@@ -50,6 +48,39 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);fon
 .chip.danger{color:var(--danger);border-color:var(--danger)}
 .chart-wrap{padding:8px 8px 4px}
 .col-left{display:flex;flex-direction:column;gap:12px;min-width:0}
+.col-mid{display:flex;flex-direction:column;gap:12px;min-width:0}
+.col-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+/* ===== 重设计：顶部强预警条 ===== */
+.alert-bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#0d1720;border:1px solid #24384b;border-radius:8px;padding:9px 14px;margin-bottom:12px;transition:border-color .2s,box-shadow .2s}
+.alert-bar.warn{border-color:rgba(245,166,35,.6);box-shadow:0 0 14px rgba(245,166,35,.14)}
+.alert-bar.danger{border-color:rgba(255,91,107,.65);box-shadow:0 0 16px rgba(255,91,107,.2)}
+.ab-lamp{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:5px 12px;border-radius:6px;border:1px solid transparent;letter-spacing:.3px}
+.ab-lamp .dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block;box-shadow:0 0 8px currentColor}
+.ab-lamp.ok{color:var(--down);background:rgba(34,201,138,.1);border-color:rgba(34,201,138,.45)}
+.ab-lamp.warn{color:var(--amber);background:rgba(245,166,35,.1);border-color:rgba(245,166,35,.55);animation:pulse 1.5s infinite}
+.ab-lamp.danger{color:var(--danger);background:rgba(255,91,107,.12);border-color:rgba(255,91,107,.6);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+.ab-kv{display:flex;flex-direction:column;line-height:1.25}
+.ab-kv span{font-size:10px;color:var(--muted)}
+.ab-kv b{font-family:var(--mono);font-size:14px;font-weight:600}
+.ab-kv b.red{color:var(--danger)} .ab-kv b.amber{color:var(--amber)} .ab-kv b.green{color:var(--down)}
+.ab-note{margin-left:auto;font-size:11px;color:var(--muted);text-align:right;line-height:1.5}
+/* ===== 重设计：财务简单档案 ===== */
+.fin-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 4px}
+.fin-item{background:var(--panel2);border:1px solid #1d2a3a;border-radius:6px;padding:7px 8px;min-width:0}
+.fin-item .lbl{font-size:10px;color:var(--muted)}
+.fin-item .v{font-family:var(--mono);font-size:16px;font-weight:600;margin-top:1px}
+.fin-item .v.g{color:var(--down)} .fin-item .v.r{color:var(--danger)} .fin-item .v.a{color:var(--amber)}
+.fin-item svg{display:block;width:100%;height:18px;margin-top:3px}
+.fin-alert{margin:8px 12px 10px;padding:6px 8px;border-radius:5px;background:rgba(255,91,107,.1);border:1px solid rgba(255,91,107,.35);color:var(--danger);font-size:11px;line-height:1.5}
+.fin-alert.calm{background:rgba(34,201,138,.08);border-color:rgba(34,201,138,.3);color:var(--down)}
+.fin-note{padding:0 12px 10px;font-size:10px;color:var(--dim);line-height:1.5}
+/* ===== 重设计：板块对比 ===== */
+.sec-body{padding:6px 0 4px}
+.sec-row{display:flex;justify-content:space-between;gap:8px;padding:5px 12px;border-bottom:1px dashed #122e42;font-size:12px;color:var(--muted)}
+.sec-row b{font-family:var(--mono);color:var(--text);font-weight:600;text-align:right}
+.sec-row b.g{color:var(--down)} .sec-row b.r{color:var(--danger)} .sec-row b.a{color:var(--amber)}
+.sec-note{padding:4px 12px 10px;font-size:10px;color:var(--dim);line-height:1.5}
 .expo-stats{display:flex;flex-wrap:wrap;gap:6px 26px;padding:10px 14px 4px;font-size:11px;color:var(--muted)}
 .expo-stats div{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
 .expo-stats b{font-family:var(--mono);font-size:17px;font-weight:600;color:var(--text)}
@@ -123,6 +154,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
 .oos td.remark{text-align:left;white-space:normal;min-width:180px;color:var(--muted);font-size:10px}
 .mode.confirm{border-color:var(--danger);color:var(--danger);background:rgba(255,91,107,.1)}
 .side-toggle{display:none;white-space:nowrap}
+@media (max-width:1400px){.main{grid-template-columns:minmax(0,1fr) 340px}.col-side{grid-column:1 / -1;flex-direction:row;flex-wrap:wrap}.col-side>*{flex:1 1 320px}}
 @media (max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:1050px){.main,.bottom{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.ticker{display:none}
   .side-toggle{display:inline-block;margin-left:auto}
@@ -224,6 +256,15 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
     </div>
   </section>
 
+  <section class="alert-bar" id="alertBar">
+    <div class="ab-lamp ok" id="abLamp"><span class="dot"></span><span id="abLampTxt">监控中 · 未熔断</span></div>
+    <div class="ab-kv"><span>最大不利浮亏 MAE</span><b id="abMae" class="red">-¥0</b></div>
+    <div class="ab-kv"><span>当前敞口 / 占净值</span><b id="abExpo">0 手 · 0%</b></div>
+    <div class="ab-kv"><span>再跌 5% 潜在浮亏</span><b id="abPot" class="amber">-¥0</b></div>
+    <div class="ab-kv"><span>当前允许加仓</span><b id="abAllow" class="green">—</b></div>
+    <div class="ab-note" id="abNote">—</div>
+  </section>
+
   <section class="kpis">
     <div class="kpi">
       <div class="lbl">已触发加仓层级</div>
@@ -256,7 +297,34 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
   </section>
 
   <section class="main">
-    <div class="col-left">
+    <aside class="col-side">
+      <div class="panel">
+        <div class="panel-hd"><h2>财务简单档案</h2><span class="right tag" id="finPeriod">—</span></div>
+        <div class="fin-grid">
+          <div class="fin-item"><div class="lbl">PE(TTM)</div><div class="v" id="finPE">—</div></div>
+          <div class="fin-item"><div class="lbl">PB</div><div class="v" id="finPB">—</div></div>
+          <div class="fin-item"><div class="lbl">ROE(加权)</div><div class="v" id="finROE">—</div><svg id="spROE"></svg></div>
+          <div class="fin-item"><div class="lbl">营收同比</div><div class="v" id="finRev">—</div><svg id="spRev"></svg></div>
+          <div class="fin-item"><div class="lbl">净利同比</div><div class="v" id="finNP">—</div><svg id="spNP"></svg></div>
+          <div class="fin-item"><div class="lbl">资产负债率</div><div class="v" id="finDebt">—</div></div>
+        </div>
+        <div class="fin-alert calm" id="finAlert">加载中…</div>
+        <div class="fin-note" id="finNote">—</div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><h2>板块对比</h2><span class="right tag" id="secTag">—</span></div>
+        <div class="sec-body">
+          <div class="sec-row"><span>所属行业</span><b id="secInd">—</b></div>
+          <div class="sec-row"><span>PE vs 行业</span><b id="secPe">—</b></div>
+          <div class="sec-row"><span>行业 PE 分位</span><b id="secPct">—</b></div>
+          <div class="sec-row"><span>行业 PB · 家数</span><b id="secPb">—</b></div>
+          <div class="sec-row"><span>本股 20 日</span><b id="secChg">—</b></div>
+        </div>
+        <div class="sec-note" id="secNote">—</div>
+      </div>
+    </aside>
+
+    <div class="col-mid">
     <div class="panel">
       <div class="panel-hd">
         <h2 id="chartTitle">A股 · 加仓点与熔断线</h2>
@@ -301,7 +369,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
     </div>
     </div>
 
-    <aside class="panel">
+    <aside class="panel" id="sidePanel">
       <div class="panel-hd"><h2>熔断判定 · 实时</h2><span class="right tag" id="sideScore">0 / 6 命中</span></div>
       <div class="side-body">
         <div class="sec">
@@ -368,6 +436,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
           <div class="cmp-box good"><div class="t">有熔断：最大不利浮亏</div><div class="v" id="cmpGood">-$0</div></div>
         </div>
         <div id="cmpText">—</div>
+        <div class="fin-alert calm" id="cmpAlert" style="margin:8px 0 0">—</div>
         <p style="margin:8px 0 0;font-size:11px;color:var(--dim)">口径：以当前加载的行情为样本（1 手 = 100 股、无杠杆、按收盘价 ± 滑点成交）；不含税费、隔夜利息与盘中部分止盈，仅用于展示熔断机制的量级差异，非投资建议。</p>
       </div>
     </div>
@@ -508,6 +577,7 @@ async function loadAshare(raw,period){
     const p2=period==='m15'?'15分':period==='day'?'日K':'周K';
     document.getElementById('tkSym').textContent=name+' '+c.toUpperCase();
     applyBars(list,name+' '+c.toUpperCase()+' '+pl);
+    loadProfile(c);
     msg.style.color='var(--dim)';
     msg.textContent='已加载 '+name+'（'+c.toUpperCase()+'）'+p2+' · '+list.length+' 根 · 净值 ¥'+cfg.equity.toLocaleString('en-US')+' · 步长 ¥'+cfg.step.toFixed(2);
   }catch(e){
@@ -834,8 +904,8 @@ function draw(){
   document.getElementById('tkRange').textContent=hi.toFixed(2)+' / '+lo.toFixed(2);
   const tk=document.getElementById('tkState');tk.textContent=active.triggered?(active.closed?'已平仓':'熔断中'):'监控中';tk.className='badge'+(active.triggered?' alert':'');
   document.getElementById('sideScore').textContent=hits+' / 6 命中 · 置信度 '+Math.round(conf*100)+'%';
-  ['m1','m2','m3','m4','m5','m6'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=hitState[k]?'命中':'未命中';e.className='mark '+(hitState[k]?'ok':'no');});
-  ['a1','a2','a3'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=auxState[k]?'确认':'未确认';e.className='mark '+(auxState[k]?'aux':'no');});
+  ['m1','m2','m3','m4','m5','m6'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=hitState[k]?'✔ 命中':'✕ 未命中';e.className='mark '+(hitState[k]?'ok':'no');});
+  ['a1','a2','a3'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=auxState[k]?'✔ 确认':'✕ 未确认';e.className='mark '+(auxState[k]?'aux':'no');});
   document.getElementById('confVal').textContent=Math.round(conf*100)+'%';
   const coolEl=document.getElementById('coolVal');
   const remain=active.breakerIdx>=0?Math.max(0,active.breakerIdx+cfg.cooldown-(bars.length-1)):0;
@@ -863,6 +933,21 @@ function draw(){
   document.getElementById('cmpBad').textContent=fmtUSD(-ghost.mae);
   document.getElementById('cmpGood').textContent=fmtUSD(-active.mae);
   document.getElementById('cmpText').innerHTML='同一路径下：无熔断累计 <b>'+ghost.last.lots.toFixed(2)+' 手</b>；启用熔断后 <b>'+last.lots.toFixed(2)+' 手</b>，拦截 <b>'+active.blocked+'</b> 次加仓，最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 收敛至 '+fmtUSD(-active.mae)+'。<br>'+(!hasPos?'若未熔断，再跌 2% / 5% 浮亏约 <b>'+fmtUSD(-refPot2)+' / '+fmtUSD(-refPot5)+'</b>。':'若当前持仓再跌 2% / 5%，新增浮亏 <b>'+fmtUSD(-pot10)+' / '+fmtUSD(-pot20)+'</b>。')+'核心不是预测底部，而是<b>在判断被连续证伪时强行停止放大敞口</b>。';
+  document.getElementById('cmpAlert').className='fin-alert'+(cutPct>=30?' calm':'');
+  document.getElementById('cmpAlert').textContent='结论：熔断把最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 压降到 '+fmtUSD(-active.mae)+'（削减 '+cutPct.toFixed(1)+'%），峰值敞口由 '+peakG.toFixed(2)+' 手截到 '+peakA.toFixed(2)+' 手。';
+  const abL=document.getElementById('abLamp');
+  if(abL){
+    const abCls=mode==='off'?'ok':(active.triggered?'danger':(last.lots>0?'warn':'ok'));
+    abL.className='ab-lamp '+abCls;
+    document.getElementById('alertBar').className='alert-bar '+abCls;
+    document.getElementById('abLampTxt').textContent=mode==='off'?'熔断已关闭（敞口无上限）':(active.triggered?(active.closed?'已熔断 · 已平仓':'熔断中 · 禁止加仓'):(last.lots>0?'持仓中 · 未熔断（敞口扩张中）':'监控中 · 未熔断'));
+    document.getElementById('abMae').textContent=fmtUSD(-active.mae);
+    document.getElementById('abExpo').textContent=last.lots.toFixed(2)+' 手 · 占净值 '+(last.lots*price*100/Math.max(1,cfg.equity)*100).toFixed(1)+'%';
+    document.getElementById('abPot').textContent=fmtUSD(-(refLots*price*0.05*100));
+    document.getElementById('abAllow').textContent=(mode==='off')?'—':((active.triggered||active.closed)?'0 手 · 禁止加仓':'下一层 '+(cfg.baseLots*Math.pow(cfg.mult,last.layers)).toFixed(2)+' 手');
+    document.getElementById('abAllow').className=(mode!=='off'&&(active.triggered||active.closed))?'red':'green';
+    document.getElementById('abNote').innerHTML='历史触发 '+(active.episodes||0)+' 次 · 峰值敞口 '+peakA.toFixed(2)+' 手 · 无熔断峰值 '+peakG.toFixed(2)+' 手<br>参考浮亏（未熔断·再跌 5%）'+fmtUSD(-refPot5);
+  }
 }
 const DEFAULTS=Object.assign({},cfg);
 let rafPending=false;
@@ -929,10 +1014,127 @@ function bind(){
   acCode.addEventListener('keydown',e=>{if(e.key==='Enter')loadAshare(acCode.value,acPeriod.value);});
   acPeriod.addEventListener('change',()=>loadAshare(acCode.value,acPeriod.value));
   const btnPanel=document.getElementById('btnPanel');
-  if(btnPanel) btnPanel.addEventListener('click',()=>{const a=document.querySelector('aside.panel');a.classList.toggle('open');
+  if(btnPanel) btnPanel.addEventListener('click',()=>{const a=document.getElementById('sidePanel');a.classList.toggle('open');
     btnPanel.textContent=a.classList.contains('open')?'收起判定面板 ▴':'判定面板 ▾';});
   window.addEventListener('resize',scheduleDraw);
 }
+
+/* ================= 财务简单档案 + 板块对比 ================= */
+let profileTok=0;
+function setT(id,t){const e=document.getElementById(id);if(e)e.textContent=t;}
+function setV(id,t,cls){const e=document.getElementById(id);if(!e)return;e.textContent=t;e.className='v '+(cls||'');}
+function pctTxt(v,d){return (v==null||!isFinite(v))?'—':((v>0?'+':'')+Number(v).toFixed(d==null?1:d)+'%');}
+function sparkline(svgId,arr,color){
+  const el=document.getElementById(svgId); if(!el) return;
+  const v=arr.filter(x=>x!=null&&isFinite(x));
+  if(v.length<2){el.innerHTML='';return;}
+  const mn=Math.min(...v),mx=Math.max(...v),rg=(mx-mn)||1,n=arr.length,w=60,h=18;
+  let d='',pen=false;
+  arr.forEach((x,i)=>{ if(x==null||!isFinite(x)){pen=false;return;} const px=(i/(n-1))*w, py=h-3-((x-mn)/rg)*(h-6); d+=(pen?'L':'M')+px.toFixed(1)+' '+py.toFixed(1); pen=true; });
+  el.setAttribute('viewBox','0 0 '+w+' '+h);
+  el.innerHTML='<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="1.4" stroke-linejoin="round"/>';
+}
+function renderFin(rows,pe,pb){
+  setV('finPE', pe?Number(pe).toFixed(1)+'x':'—',''); setV('finPB', pb?Number(pb).toFixed(2)+'x':'—','');
+  const cur=rows[0], al=document.getElementById('finAlert');
+  if(!cur){
+    setT('finPeriod','无数据'); al.className='fin-alert calm';
+    al.textContent='该标的暂无财务档案（指数 / 新股 / 港股通不适用）';
+    setT('finROE','—'); setT('finRev','—'); setT('finNP','—'); setT('finDebt','—'); setT('finNote','');
+    return;
+  }
+  setT('finPeriod', cur.REPORT_DATE_NAME||String(cur.REPORT_DATE).slice(0,10));
+  const roe=cur.ROEJQ, rev=cur.TOTALOPERATEREVETZ, np=cur.PARENTNETPROFITTZ, debt=cur.ZCFZL;
+  setV('finROE', roe!=null?Number(roe).toFixed(1)+'%':'—', roe>=15?'g':(roe<5?'r':''));
+  setV('finRev', pctTxt(rev), rev>0?'g':(rev<0?'r':''));
+  setV('finNP', pctTxt(np), np>0?'g':(np<0?'r':''));
+  setV('finDebt', debt!=null?Number(debt).toFixed(1)+'%':'—', debt>60?'r':(debt>40?'a':''));
+  const asc=rows.slice().reverse();
+  sparkline('spROE', asc.map(x=>x.ROEJQ), '#22c98a');
+  sparkline('spRev', asc.map(x=>x.TOTALOPERATEREVETZ), '#2bd4e8');
+  sparkline('spNP', asc.map(x=>x.PARENTNETPROFITTZ), '#f5a623');
+  const warns=[];
+  if(np!=null&&np<0) warns.push('净利同比 '+np.toFixed(1)+'%');
+  if(rev!=null&&rev<0) warns.push('营收同比 '+rev.toFixed(1)+'%');
+  if(debt!=null&&debt>60) warns.push('资产负债率 '+debt.toFixed(0)+'%（>60%）');
+  if(roe!=null&&roe<5) warns.push('ROE '+roe.toFixed(1)+'%（<5%）');
+  if(cur.JYXJLYYSR!=null&&cur.JYXJLYYSR<0) warns.push('经营现金流/营收为负');
+  if(warns.length){ al.className='fin-alert'; al.textContent='⚠ 财务雷区：'+warns.join('；'); }
+  else { al.className='fin-alert calm'; al.textContent='✓ 规则检查未触发财务雷区（净利/营收转负、负债率>60%、ROE<5%、经营现金流<0）'; }
+  setT('finNote','来源：东财 F10 主要指标（'+(cur.REPORT_DATE_NAME||'')+'，累计口径）+ 腾讯实时估值。迷你走势 = 近 '+rows.length+' 期 ROE / 营收同比 / 净利同比（旧→新）。');
+}
+async function renderSector(boards, pe, pb){
+  const allNames=(boards||[]).map(b=>b.BOARD_NAME).filter(Boolean);
+  const indRec=(boards||[]).find(b=>b.BOARD_TYPE==='行业');
+  const indName=indRec?indRec.BOARD_NAME:'—';
+  const concept=allNames.find(n=>/白酒|酿酒|食品|饮料|银行|半导体|电池|光伏|医药|汽车|券商|保险|地产|煤炭|电力|军工|软件/.test(n)&&n!==indName);
+  setT('secInd', indName+(concept?' · '+concept:''));
+  setT('secTag','申万行业 · 日频');
+  let day=null, hit=null, md='';
+  try{
+    const j=await fetch('https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_VALUEINDUSTRY_DET&columns=ALL&pageSize=200&sortColumns=TRADE_DATE&sortTypes=-1',{cache:'no-store'}).then(r=>r.json());
+    const rows=(j.result&&j.result.data)||[];
+    if(rows.length){
+      md=String(rows[0].TRADE_DATE).slice(0,10);
+      day=rows.filter(x=>String(x.TRADE_DATE).slice(0,10)===md && x.PE_TTM>0);
+      const norm=x=>String(x).replace(/[ⅡⅢ]/g,'');
+      const cand=[indName,...allNames].map(norm).filter(k=>k&&k!=='—');
+      for(const k of cand){
+        hit=day.find(x=>norm(x.BOARD_NAME)===k) || day.find(x=>norm(x.BOARD_NAME).indexOf(k)>=0||k.indexOf(norm(x.BOARD_NAME))>=0);
+        if(hit) break;
+      }
+    }
+  }catch(e){}
+  const pctEl=document.getElementById('secPct'), peEl=document.getElementById('secPe'), pbEl=document.getElementById('secPb');
+  if(!hit){
+    peEl.textContent='—'; pctEl.textContent='—'; pbEl.textContent='—';
+    setT('secNote','行业估值表暂不可用（东财行业估值接口未返回匹配行业）。行业：'+indName+'。');
+  } else {
+    const peInd=hit.PE_TTM;
+    if(pe){
+      const r=pe/peInd;
+      peEl.textContent=Number(pe).toFixed(1)+'x vs '+peInd.toFixed(1)+'x '+(r<0.98?'低 '+((1-r)*100).toFixed(0)+'%':(r>1.02?'高 '+(r*100-100).toFixed(0)+'%':'持平'));
+      peEl.className='b '+(r>1.15?'a':(r<0.9?'g':''));
+    } else peEl.textContent='— vs '+peInd.toFixed(1)+'x';
+    const lower=day.filter(x=>x.PE_TTM<peInd).length, pct=lower/day.length*100;
+    pctEl.textContent=pct.toFixed(0)+'% '+(pct>=70?'偏高':(pct>=30?'中等':'偏低'))+' / '+day.length+' 行业';
+    pctEl.className='b '+(pct>=70?'a':(pct<30?'g':''));
+    pbEl.textContent=(hit.PB_MRQ!=null?Number(hit.PB_MRQ).toFixed(1)+'x':'—')+' · '+(hit.NUM||'—')+' 家'+(hit.LOSS_COUNT?'（'+hit.LOSS_COUNT+' 亏）':'');
+    setT('secNote','东财行业估值「'+hit.BOARD_NAME+'」'+md+' 整体法 PE_TTM；分位=该行业在全部 '+day.length+' 个申万行业中的位置。同业个股名单需 push2 成分接口（不可达），暂只做行业级对比。');
+  }
+  if(bars.length>21){
+    const r=(bars[bars.length-1].c/bars[bars.length-21].c-1)*100;
+    const cg=document.getElementById('secChg');
+    cg.textContent=(r>0?'+':'')+r.toFixed(1)+'%'; cg.className='b '+(r>0?'r':(r<0?'g':''));
+  }
+}
+async function loadProfile(raw){
+  const c=normCode(raw), m=c&&/^(sh|sz|bj)(\d{6})$/.exec(c); if(!m) return;
+  const tok=++profileTok, em=m[2]+'.'+(m[1]==='sh'?'SH':(m[1]==='sz'?'SZ':'BJ'));
+  setT('finPeriod','加载中…'); setT('secInd','加载中…');
+  let pe=null,pb=null;
+  try{
+    const buf=await fetch('https://qt.gtimg.cn/q='+c,{cache:'no-store'}).then(r=>r.arrayBuffer());
+    const seg=new TextDecoder('gbk').decode(buf).split('="')[1];
+    if(seg){ const f=seg.split('"')[0].split('~'); pe=parseFloat(f[39]); pb=parseFloat(f[46]); }
+  }catch(e){}
+  if(tok!==profileTok) return;
+  let fin=[];
+  try{
+    const j=await fetch('https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_F10_FINANCE_MAINFINADATA&columns=ALL&filter='+encodeURIComponent('(SECUCODE="'+em+'")')+'&pageSize=10&sortColumns=REPORT_DATE&sortTypes=-1',{cache:'no-store'}).then(r=>r.json());
+    fin=(j.result&&j.result.data)||[];
+  }catch(e){}
+  if(tok!==profileTok) return;
+  renderFin(fin, pe, pb);
+  let boards=[];
+  try{
+    const j=await fetch('https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_F10_CORETHEME_BOARDTYPE&columns=ALL&filter='+encodeURIComponent('(SECUCODE="'+em+'")')+'&pageSize=40',{cache:'no-store'}).then(r=>r.json());
+    boards=(j.result&&j.result.data)||[];
+  }catch(e){}
+  if(tok!==profileTok) return;
+  await renderSector(boards, pe, pb);
+}
+
 bind();draw();
 if(typeof fetch==='function'){loadAshare('600519','day');}
 </script>
