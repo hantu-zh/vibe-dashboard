@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -116,6 +114,43 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
 </style>
 </head>
 <body>
+<!-- ══════════ 统一四页导航（自带样式，不依赖宿主 CSS 变量）══════════ -->
+<style id="site-nav-style">
+  #site-nav{position:fixed;top:0;left:0;right:0;height:46px;z-index:9000;display:flex;align-items:center;
+    justify-content:center;gap:6px;padding:0 12px;box-sizing:border-box;
+    background:linear-gradient(180deg,rgba(13,21,38,.97),rgba(10,16,30,.94));
+    border-bottom:1px solid #263a5c;box-shadow:0 2px 14px rgba(0,0,0,.35);
+    font-family:system-ui,-apple-system,'Microsoft YaHei',sans-serif;backdrop-filter:blur(8px)}
+  #site-nav .sn-brand{position:absolute;left:14px;font-size:13px;font-weight:700;color:#7ec8e3;letter-spacing:.5px;white-space:nowrap}
+  #site-nav .sn-brand small{color:#5f7597;font-weight:400;font-size:11px;margin-left:6px}
+  #site-nav a.sn-link{display:inline-flex;align-items:center;gap:5px;text-decoration:none;
+    font-size:13px;color:#90a8c6;padding:6px 16px;border-radius:8px;border:1px solid transparent;
+    transition:all .18s;white-space:nowrap}
+  #site-nav a.sn-link:hover{color:#cfe8f7;background:rgba(126,200,227,.08)}
+  #site-nav a.sn-link.active{color:#7ec8e3;background:rgba(126,200,227,.12);border-color:#2a4060}
+  #site-nav a.sn-link .sn-ico{font-size:14px}
+  @media(max-width:720px){
+    #site-nav .sn-brand{display:none}
+    #site-nav a.sn-link{padding:6px 10px;font-size:12px}
+  }
+</style>
+<nav id="site-nav" aria-label="策略台主导航">
+  <span class="sn-brand">📊 量能策略台<small>3D筹码 · 缠论 · 盯盘 · 熔断</small></span>
+  <a class="sn-link sn-cyq" href="cyq3d/cyq_3d.html" data-nav="cyq"><span class="sn-ico">🎨</span>3D筹码</a>
+  <a class="sn-link sn-chan" href="chanlun/chanlun_panel.html" data-nav="chan"><span class="sn-ico">🧩</span>缠论结构</a>
+  <a class="sn-link sn-watch" href="ma-strategy.html?view=watch" data-nav="watch"><span class="sn-ico">👁️</span>盯盘参考</a>
+  <a class="sn-link sn-breaker" href="martingale_breaker.html" data-nav="breaker"><span class="sn-ico">🛡️</span>加仓熔断</a>
+</nav>
+<script>
+(function(){
+  var ACTIVE='breaker';
+  var cur=document.querySelector('#site-nav a[data-nav="'+ACTIVE+'"]');
+  if(cur)cur.classList.add('active');
+  // 给宿主页面让出顶部 46px，避免 fixed 顶栏被遮挡（各页按需覆盖）
+  document.documentElement.setAttribute('data-site-nav','1');
+})();
+</script>
+<style id="site-nav-offset">body{padding-top:46px}</style>
 <header class="topbar">
   <div class="brand"><span class="dot"></span>RiskGuard · A股版</div>
   <div class="nav"><span class="active">总览</span><span>熔断规则</span><span>回测口径</span><span>参数</span></div>
