@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -59,6 +57,14 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);fon
 .heat-tag{display:flex;justify-content:space-between;gap:8px;margin-top:5px;font-size:11px;color:var(--muted)}
 .heat-tag span:first-child{font-weight:600}
 .share{color:var(--dim);font-size:10px;margin-left:2px}
+.expo-cmp{padding:8px 14px 4px;border-top:1px dashed #122e42;margin:8px 14px 0;font-size:11px;color:var(--muted)}
+.expo-cmp .row{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.expo-cmp .k{width:62px;flex:none;color:var(--muted)}
+.expo-cmp .track{flex:1;height:8px;background:#0f2c40;border-radius:4px;overflow:hidden;min-width:40px}
+.expo-cmp .track i{display:block;height:100%;width:0;background:var(--cyan);border-radius:4px}
+.expo-cmp .track i.rd{background:var(--danger);opacity:.75}
+.expo-cmp .v{font-family:var(--mono);color:var(--text);font-size:11px;white-space:nowrap}
+.expo-cmp .cut{margin-top:2px;font-family:var(--mono);color:var(--amber);font-size:11px;white-space:normal}
 canvas{display:block;width:100%}
 .legend{display:flex;flex-wrap:wrap;gap:14px;padding:6px 12px 10px;font-size:11px;color:var(--muted);border-top:1px solid var(--line)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
@@ -263,9 +269,9 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
       <div class="legend">
         <span><i style="background:var(--up)"></i>上涨K线</span>
         <span><i style="background:var(--down)"></i>下跌K线</span>
-        <span><i style="background:var(--amber)"></i>实际加仓</span>
+        <span><i style="background:var(--amber)"></i>实际加仓（方块编号 = 第 N 层）</span>
         <span><i style="background:var(--dim)"></i>熔断拦截</span>
-        <span><i style="background:var(--danger)"></i>熔断触发线</span>
+        <span><i style="background:var(--danger)"></i>熔断触发线 + 冷却区间阴影</span>
       </div>
     </div>
 
@@ -275,15 +281,21 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
         <span class="right tag">左轴 手数(对数) · 右轴 占满仓% · 青=有熔断 / 红虚线=无熔断</span>
       </div>
       <div class="expo-stats">
-        <div>当前手数<b class="cy" id="exLots">0.00</b></div>
+        <div>当前敞口<b class="cy" id="exLots">0.00</b></div>
         <div>有熔断峰值<b class="cy" id="exPeak">0.00</b></div>
-        <div>无熔断峰值<b class="rd" id="exGPeak">0.00</b></div>
-        <div>被拦截次数<b class="rd" id="exBlocked">0</b></div>
-        <div>熔断触发<b id="exTrig">0 次</b></div>
+        <div title="不设熔断时同一路径的理论峰值（受最大层数上限约束）">无熔断峰值<b class="rd" id="exGPeak">0.00</b></div>
+        <div title="熔断触发次数（多波段可重复触发，同一波段冷却期内不重复计）">熔断触发<b id="exTrig">0 次</b></div>
+        <div title="熔断生效后仍出现的加仓信号被拒的次数。若动作是「停止并平仓」，触发后已空仓、不再有加仓信号，因此该值常为 0 —— 并不代表没拦住，被拦下的是后续整段敞口扩张（见峰值对比）。">拦下加仓信号<b class="rd" id="exBlocked">0</b></div>
+      </div>
+      <div class="expo-cmp">
+        <div class="row"><span class="k">有熔断峰值</span><span class="track"><i id="barA"></i></span><span class="v" id="barAtxt">-</span></div>
+        <div class="row"><span class="k">无熔断峰值</span><span class="track"><i id="barG" class="rd"></i></span><span class="v" id="barGtxt">-</span></div>
+        <div class="cut" id="barCut">-</div>
       </div>
       <div class="chart-wrap" style="padding-top:0">
         <canvas id="subChart" height="180"></canvas>
       </div>
+      <p class="hintline" style="padding:0 14px 10px;margin:0">口径：模拟仓位，1 手 = 100 股，按收盘价成交，未计 T+1 / 涨跌停 / 佣金；各层手数按 ×2 复利递增（策略模拟手数，非实盘可成交数量）。「无熔断」= 同一路径下不设熔断的理论推演，峰值通常打满最大层数（触顶）。</p>
     </div>
     </div>
 
@@ -621,6 +633,10 @@ function draw(){
   }
   ctx.fillStyle='#54778f'; ctx.fillText(hi.toFixed(2)+' 区间高点',L,12);
   ctx.fillText(lo.toFixed(2)+' 区间低点',w-R-82,12);
+  (active.triggers||[]).forEach(ti=>{
+    const x1=X(ti), x2=X(Math.min(bars.length-1,ti+cfg.cooldown));
+    ctx.fillStyle='rgba(255,91,107,.07)'; ctx.fillRect(x1,T,Math.max(1,x2-x1),ph);
+  });
   const bw=Math.max(4,pw/bars.length*0.56);
   bars.forEach((b,i)=>{
     const x=X(i), up=b.c>=b.o;
@@ -642,12 +658,16 @@ function draw(){
     ctx.fillText(num,x,y+22); ctx.textAlign='left';
     ctx.font='11px '+getComputedStyle(document.body).getPropertyValue('--mono');
   });
+  const actTxt=mode==='close'?'平仓':mode==='reduce_half'?'减半':mode==='hold'?'停加':'';
   (active.triggers||[]).forEach((ti,ti_k)=>{
     const x=X(ti);
     ctx.strokeStyle='#ff5b6b';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
     ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ph);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle='#ff5b6b';ctx.fillRect(x-38,T+2,76,16);
-    ctx.fillStyle='#06121e';ctx.font='10px sans-serif';ctx.fillText('熔断'+(active.triggers.length>1?'#'+(ti_k+1):'触发'),x-32,T+14);
+    const lb='熔断#'+(ti_k+1)+(actTxt?' '+actTxt:'');
+    ctx.font='10px sans-serif';
+    const lw=ctx.measureText(lb).width+10;
+    ctx.fillStyle='#ff5b6b';ctx.fillRect(x-lw/2,T+2,lw,16);
+    ctx.fillStyle='#06121e';ctx.fillText(lb,x-lw/2+5,T+14);
   });
   if(active.triggered && active.breakerIdx>=0){
     const yAvg=Y(st[active.breakerIdx].avg);
@@ -681,7 +701,7 @@ function draw(){
   sctx.clearRect(0,0,sw,sh);
   sctx.font='10px '+sMONO; sctx.lineWidth=1;
   sctx.strokeStyle='#23516d'; sctx.beginPath();sctx.moveTo(sl,sbase);sctx.lineTo(sw-sr,sbase);sctx.stroke();
-  const ticks=[0.1,1,10,100,1000,10000].filter(v=>v<fullLots);
+  const ticks=[0.1,1,10,100,1000,10000].filter(v=>v<fullLots*0.72);
   ticks.forEach(v=>{
     const y=SY(v);
     sctx.strokeStyle='#12344a'; sctx.beginPath();sctx.moveTo(sl,y);sctx.lineTo(sw-sr,y);sctx.stroke();
@@ -709,7 +729,12 @@ function draw(){
   const yFull=SY(Math.min(fullLots,topV));
   sctx.strokeStyle='rgba(245,166,35,.8)';sctx.setLineDash([2,3]);sctx.lineWidth=1;
   sctx.beginPath();sctx.moveTo(sl,yFull);sctx.lineTo(sw-sr,yFull);sctx.stroke();sctx.setLineDash([]);
-  sctx.fillStyle='#f5a623'; sctx.textAlign='right'; sctx.fillText('满仓上限 '+fullLots.toFixed(0)+' 手 = 100%',sw-sr-4,yFull-4); sctx.textAlign='left';
+  sctx.fillStyle='#f5a623'; sctx.textAlign='right'; sctx.fillText('策略理论上限 '+fullLots.toFixed(0)+' 手（'+cfg.maxLayers+' 层满仓）',sw-sr-4,yFull-4); sctx.textAlign='left';
+  if(peakA>0){
+    const yPk=SY(peakA);
+    sctx.strokeStyle='rgba(43,212,232,.6)';sctx.lineWidth=1;sctx.setLineDash([3,3]);
+    sctx.beginPath();sctx.moveTo(sl,yPk);sctx.lineTo(sw-sr,yPk);sctx.stroke();sctx.setLineDash([]);
+  }
   (active.triggers||[]).forEach(ti=>{
     const x=sx(ti);
     sctx.strokeStyle='rgba(255,91,107,.85)';sctx.lineWidth=1;sctx.setLineDash([3,3]);
@@ -742,9 +767,17 @@ function draw(){
   sctx.fillText(bars.length?fmtT(bars[bars.length-1].t):'-',sw-sr-70,sh-5);
   document.getElementById('exLots').textContent=last.lots.toFixed(2)+' 手';
   document.getElementById('exPeak').textContent=peakA.toFixed(2)+' 手';
-  document.getElementById('exGPeak').textContent=peakG.toFixed(2)+' 手';
+  document.getElementById('exGPeak').textContent=peakG.toFixed(2)+' 手'+(peakG>=fullLots*0.999?'（触顶）':'');
   document.getElementById('exBlocked').textContent=active.blocked+' 次';
   document.getElementById('exTrig').textContent=(active.episodes||0)+' 次';
+  const pNow=bars[bars.length-1].c, eqv=Math.max(1,cfg.equity);
+  const bigNom=v=>{const y=v/1e8;if(y>=1)return '¥'+y.toFixed(2)+'亿';const w=v/1e4;return w>=1?'¥'+w.toFixed(1)+'万':'¥'+v.toFixed(0);};
+  const nomA=peakA*pNow*100, nomG=peakG*pNow*100;
+  document.getElementById('barA').style.width=Math.max(1,peakG>0?peakA/peakG*100:0)+'%';
+  document.getElementById('barG').style.width=(peakG>0?100:0)+'%';
+  document.getElementById('barAtxt').textContent=peakA.toFixed(2)+' 手 · 名义 '+bigNom(nomA)+' · 占净值 '+(nomA/eqv*100).toFixed(1)+'%';
+  document.getElementById('barGtxt').textContent=peakG.toFixed(2)+' 手 · 名义 '+bigNom(nomG)+(peakG>=fullLots*0.999?' · 触顶（'+cfg.maxLayers+' 层上限）':' · 占净值 '+(nomG/eqv*100).toFixed(0)+'%');
+  document.getElementById('barCut').textContent='峰值削减 '+(peakG>0?((1-peakA/peakG)*100).toFixed(1):'0.0')+'% · 再跌 5% 浮亏：有熔断 '+fmtUSD(-peakA*pNow*0.05*100)+' vs 无熔断 '+fmtUSD(-peakG*pNow*0.05*100);
 
   const hitState=active.triggered?st[active.breakerIdx].hits:last.hits;
   const auxState=active.triggered?st[active.breakerIdx].aux:last.aux;
@@ -771,7 +804,7 @@ function draw(){
   heatBar.style.width=heatW+'%';
   const hCol=expPct<50?'var(--down)':(expPct<100?'var(--amber)':'var(--danger)');
   heatBar.style.background=hCol;
-  heatTag.textContent=mode==='off'?'熔断已关闭 · 敞口无上限':(active.triggered&&!active.closed?'敞口已锁定（禁止加仓）':((active.closed||last.lots<=0)?'敞口清零':'敞口扩张中（可加仓）'));
+  heatTag.textContent=mode==='off'?'熔断已关闭 · 敞口无上限':(active.triggered&&!active.closed?'敞口已锁定（禁止加仓）':((active.closed||last.lots<=0)?('敞口清零'+(active.episodes?'（历史触发 '+active.episodes+' 次）':'')):'敞口扩张中（可加仓）'));
   heatTag.style.color=(active.closed||last.lots<=0)&&!active.triggered?'var(--muted)':hCol;
   heatPct.textContent='占净值 '+expPct.toFixed(1)+'%';
   const gLots=ghost.last.lots;
@@ -784,7 +817,7 @@ function draw(){
   kStateEl.textContent=mode==='off'?'熔断未启用':(active.triggered?(active.closed?'已熔断 · 已平仓':'已触发 · 禁止加仓'):'监控中 · 未熔断');
   kStateEl.style.color=mode==='off'?'var(--muted)':(active.triggered?'var(--danger)':'var(--down)');
   const posTxt=last.lots>0?'当前持仓 '+last.lots.toFixed(2)+' 手':'当前空仓';
-  document.getElementById('kStateNote').textContent=mode==='off'?'熔断未启用':(active.episodes?'样本内触发 '+active.episodes+' 次 · 最近 '+lastTr+' · '+(active.triggered?({close:'已平仓',reduce_half:'已减半',hold:'冻结持仓'}[mode]):posTxt):'六项核心命中 ≥2 即触发');
+  document.getElementById('kStateNote').textContent=mode==='off'?'熔断未启用':(active.episodes?'历史触发 '+active.episodes+' 次 · 最近 '+lastTr+' · '+(active.triggered?({close:'已平仓',reduce_half:'已减半',hold:'冻结持仓'}[mode]):'当前波段未熔断 · '+posTxt):'六项核心命中 ≥2 即触发');
   document.getElementById('kMae').textContent=fmtUSD(-active.mae);
   const cutPct=ghost.mae>0?(1-active.mae/ghost.mae)*100:0;
   document.getElementById('kMaeNote').textContent='无熔断对照 '+fmtUSD(-ghost.mae)+' · '+(cutPct>=0?'削减 '+cutPct.toFixed(1)+'%':'未削减（高 '+Math.abs(cutPct).toFixed(1)+'%，多波段独立开仓）');
