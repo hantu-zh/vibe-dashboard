@@ -3,6 +3,7 @@ name: etf desk snapshot
 # ETF 交易台（etf-desk.html）每日快照：
 #   1) etf_sync.py 刷新 4 份同源镜像（VETO / 净申赎 / 份额成交 / 缠论），
 #      再按东财 push2 f43 现价 + f71 IOPV 重算 28 只 ETF 折溢价 → etf-desk-data.json
+#      （东财双域名均未达标时自动回落腾讯 qt.gtimg.cn 批量行情）
 #   2) 只回写 5 个 etf-desk-*.json（不碰 html / index.html）；
 #      覆盖率未达阈值（>=10 只且 >=60%）时 etf_sync.py 返回非 0 且不覆盖旧 JSON
 # 时间：北京 18:45 / 19:15 备用，仅工作日；与 etf_flow_sync 同样发版前错峰。
@@ -34,12 +35,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 
