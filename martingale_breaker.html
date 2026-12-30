@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -155,8 +153,8 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
   <div class="nav"><span class="active">总览</span><span>熔断规则</span><span>回测口径</span><span>参数</span></div>
   <div class="ticker">
     <span>XAUUSD <b id="tkPrice">3530.18</b></span>
-    <span>区间 <b>3624.10 / 3530.18</b></span>
-    <span>距高点 <b id="tkDrop">-2.59%</b></span>
+    <span>区间 <b id="tkRange">3624.10 / 3530.18</b></span>
+    <span>距首根 <b id="tkDrop">-2.59%</b></span>
     <span class="badge" id="tkState">监控中</span>
   </div>
 </header>
@@ -199,7 +197,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
   <section class="main">
     <div class="panel">
       <div class="panel-hd">
-        <h2>XAUUSD 15m · 加仓点与熔断线</h2>
+        <h2 id="chartTitle">XAUUSD 15m · 加仓点与熔断线</h2>
         <span class="tag" id="hdTag">模拟路径</span>
         <div class="right">
           <button class="chip on" data-tf="15m">15m</button>
@@ -245,6 +243,24 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
           <div class="cond" style="margin-top:4px"><span class="tip" title="口径：0.40 + 0.10×核心命中数 + 0.10×辅助因子确认数，上限 100%。表示「禁止加仓」的证据强度，不是价格涨跌概率预测">「禁止加仓」置信度</span><b id="confVal">0%</b></div>
           <div class="cond"><span>冷却期 <b>12</b> 根 · 状态</span><b id="coolVal">未触发</b></div>
           <p class="hintline" id="coolNote">冷却期内仍可减仓 / 止损；解除条件：收盘收复熔断均价且趋势因子解除。</p>
+        </div>
+
+        <div class="sec">
+          <div class="sec-title">数据源（CSV / 粘贴）</div>
+          <div class="btnrow">
+            <button class="btn" id="btnData">导入行情</button>
+            <button class="btn" id="btnSample">恢复示例</button>
+            <button class="chip" id="btnTpl">下载模板</button>
+          </div>
+          <div id="dataBox" style="display:none;margin-top:8px">
+            <input type="file" id="fileCsv" accept=".csv,.txt" style="font-size:11px;color:var(--muted);max-width:100%">
+            <textarea id="taCsv" rows="5" spellcheck="false" placeholder="每行一根 K 线：时间,开,高,低,收&#10;2026-12-29 21:00,3628.10,3631.20,3620.40,3624.10&#10;（可带表头；只有收盘价也可，自动补全 O=H=L=C）" style="width:100%;margin-top:6px;background:#081826;color:var(--text);border:1px solid var(--line2);border-radius:4px;padding:6px;font:11px/1.5 monospace;resize:vertical"></textarea>
+            <div class="btnrow" style="margin-top:6px">
+              <button class="btn" id="btnApply">应用到看板</button>
+              <span id="dataMsg" style="font-size:11px;color:var(--dim);align-self:center"></span>
+            </div>
+          </div>
+          <p class="hintline">当前：<b id="dataName">内置示例（12/29–12/30 黄金下跌路径）</b><br>导入后全页指标、图表、对照与 CSV 回测口径即时重算；仅本页生效。</p>
         </div>
 
         <div class="sec">
@@ -350,7 +366,38 @@ function makeBars(){
   }
   return bars;
 }
-const bars=makeBars();
+const SAMPLE_BARS=makeBars();
+let bars=SAMPLE_BARS;
+let dataLabel='内置示例（12/29–12/30 黄金下跌路径）';
+
+function parseBars(text){
+  const rows=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const out=[]; let t0=new Date(2026,11,29,21,0);
+  for(const line of rows){
+    const cols=line.split(/[,\t;]+|\s{2,}/).map(s=>s.trim()).filter(s=>s!=='');
+    const nums=cols.filter(s=>/^-?\d+(\.\d+)?$/.test(s));
+    if(nums.length<1) continue;
+    const timeStr=cols.find(s=>/[-/:年月日]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s));
+    let t=timeStr?new Date(timeStr.replace(/年|月/g,'-').replace(/日/g,'')):null;
+    if(!t||isNaN(t.getTime())) t=new Date(t0.getTime()+out.length*15*60000);
+    let o,h,l,c;
+    const n=cols.filter(s=>/^-?\d+(\.\d+)?$/.test(s)).map(Number);
+    if(n.length>=5){ o=n[1]; h=n[2]; l=n[3]; c=n[4]; }
+    else if(n.length===4){ o=n[0]; h=n[1]; l=n[2]; c=n[3]; }
+    else if(n.length===2){ c=n[1]; o=out.length?out[out.length-1].c:c; h=Math.max(o,c); l=Math.min(o,c); }
+    else { c=n[0]; o=out.length?out[out.length-1].c:c; h=Math.max(o,c); l=Math.min(o,c); }
+    if(![o,h,l,c].every(v=>isFinite(v)&&v>0)) continue;
+    h=Math.max(h,o,c); l=Math.min(l,o,c);
+    out.push({t,o,h,l,c});
+  }
+  return out;
+}
+function setBars(list,label){
+  bars=list; dataLabel=label;
+  const el=document.getElementById('dataName'); if(el) el.textContent=label;
+  const ct=document.getElementById('chartTitle'); if(ct) ct.textContent=(label.indexOf('内置')===0?'XAUUSD 15m':'自定义数据')+' · 加仓点与熔断线';
+  draw();
+}
 
 function isNewLow(bars,i,lb){
   if(i<2) return false;
@@ -463,8 +510,8 @@ function draw(){
     ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(w-R,y);ctx.stroke();
     ctx.fillText(p.toFixed(1),w-R+8,y+4);
   }
-  ctx.fillStyle='#54778f'; ctx.fillText('3624 高点',L,12);
-  ctx.fillText('3530 低点',w-R-72,12);
+  ctx.fillStyle='#54778f'; ctx.fillText(hi.toFixed(2)+' 区间高点',L,12);
+  ctx.fillText(lo.toFixed(2)+' 区间低点',w-R-82,12);
   const bw=Math.max(4,pw/bars.length*0.56);
   bars.forEach((b,i)=>{
     const x=X(i), up=b.c>=b.o;
@@ -532,8 +579,9 @@ function draw(){
   sctx.fillStyle='#2bd4e8';sctx.font='11px sans-serif';
   sctx.fillText('有熔断 '+last.lots.toFixed(2)+' 手',sl+90,stp+sph-8);
   sctx.fillStyle='rgba(255,91,107,.9)';sctx.fillText('无熔断 '+ghost.last.lots.toFixed(2)+' 手',sl+210,stp+sph-8);
-  sctx.fillStyle='#54778f';sctx.font='10px sans-serif';sctx.fillText('12-29 21:00',sl,sh-5);
-  sctx.fillText('12-30 02:15',sw-sr-70,sh-5);
+  const fmtT=d=>{const p=n=>String(n).padStart(2,'0');return p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());};
+  sctx.fillStyle='#54778f';sctx.font='10px sans-serif';sctx.fillText(bars.length?fmtT(bars[0].t):'-',sl,sh-5);
+  sctx.fillText(bars.length?fmtT(bars[bars.length-1].t):'-',sw-sr-70,sh-5);
 
   const hitState=active.triggered?st[active.breakerIdx].hits:last.hits;
   const auxState=active.triggered?st[active.breakerIdx].aux:last.aux;
@@ -558,7 +606,9 @@ function draw(){
     ? '已平仓 · 敞口 0；若未熔断按现价浮亏约 '+fmtUSD(ghostNow)
     : '再跌 $20 → '+fmtUSD(-pot20)+(rebound>0?' · 反弹 $'+rebound.toFixed(2)+' 回本':''));
   document.getElementById('tkPrice').textContent=price.toFixed(2);
-  document.getElementById('tkDrop').textContent=((price/3624.10-1)*100).toFixed(2)+'%';
+  const base0=bars.length?bars[0].c:1;
+  document.getElementById('tkDrop').textContent=((price/base0-1)*100).toFixed(2)+'%';
+  document.getElementById('tkRange').textContent=hi.toFixed(2)+' / '+lo.toFixed(2);
   const tk=document.getElementById('tkState');tk.textContent=active.triggered?'熔断中':'监控中';tk.className='badge'+(active.triggered?' alert':'');
   document.getElementById('sideScore').textContent=hits+' / 6 命中 · 置信度 '+Math.round(conf*100)+'%';
   ['m1','m2','m3','m4','m5','m6'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=hitState[k]?'命中':'未命中';e.className='mark '+(hitState[k]?'ok':'no');});
@@ -636,6 +686,23 @@ function bind(){
     }).join(','));
     const blob=new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv;charset=utf-8'});
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='breaker_oos_scenarios.csv';a.click();
+  });
+  const dtStr=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());};
+  const dataBox=document.getElementById('dataBox');
+  document.getElementById('btnData').addEventListener('click',()=>{dataBox.style.display=dataBox.style.display==='none'?'block':'none';});
+  document.getElementById('btnSample').addEventListener('click',()=>{setBars(SAMPLE_BARS.map(b=>({...b})),'内置示例（12/29–12/30 黄金下跌路径）');document.getElementById('dataMsg').textContent='已恢复示例';});
+  document.getElementById('fileCsv').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{document.getElementById('taCsv').value=r.result;document.getElementById('dataMsg').textContent='已读入 '+f.name+'，点「应用到看板」';};r.readAsText(f,'utf-8');});
+  document.getElementById('btnApply').addEventListener('click',()=>{
+    const msg=document.getElementById('dataMsg');
+    const list=parseBars(document.getElementById('taCsv').value);
+    if(list.length<5){msg.style.color='var(--danger)';msg.textContent='解析失败：至少需要 5 根 K 线（格式：时间,开,高,低,收）';return;}
+    msg.style.color='var(--dim)';msg.textContent='已应用 '+list.length+' 根 K 线';
+    setBars(list,'自定义数据（'+list.length+' 根 K 线 · '+dtStr(list[0].t)+' → '+dtStr(list[list.length-1].t)+'）');
+  });
+  document.getElementById('btnTpl').addEventListener('click',()=>{
+    const lines=['time,open,high,low,close'].concat(SAMPLE_BARS.map(b=>[dtStr(b.t),b.o.toFixed(2),b.h.toFixed(2),b.l.toFixed(2),b.c.toFixed(2)].join(',')));
+    const blob=new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='bars_template.csv';a.click();
   });
   const btnPanel=document.getElementById('btnPanel');
   if(btnPanel) btnPanel.addEventListener('click',()=>{const a=document.querySelector('aside.panel');a.classList.toggle('open');
