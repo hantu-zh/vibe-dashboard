@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -683,7 +681,9 @@ function draw(){
   document.getElementById('kMargin').textContent='占用 '+fmtUSD(last.margin)+'（名义敞口 '+(last.exposure*100).toFixed(0)+'% 净值）';
   const dtf=t=>{const p=n=>String(n).padStart(2,'0');return p(t.getMonth()+1)+'-'+p(t.getDate());};
   const lastTr=active.lastTriggerIdx>=0&&bars[active.lastTriggerIdx]?dtf(bars[active.lastTriggerIdx].t):'';
-  document.getElementById('kState').textContent=mode==='off'?'熔断未启用':(active.triggered?(active.closed?'已熔断 · 已平仓':'已触发 · 禁止加仓'):'监控中 · 未熔断');
+  const kStateEl=document.getElementById('kState');
+  kStateEl.textContent=mode==='off'?'熔断未启用':(active.triggered?(active.closed?'已熔断 · 已平仓':'已触发 · 禁止加仓'):'监控中 · 未熔断');
+  kStateEl.style.color=mode==='off'?'var(--muted)':(active.triggered?'var(--danger)':'var(--down)');
   const posTxt=last.lots>0?'当前持仓 '+last.lots.toFixed(2)+' 手':'当前空仓';
   document.getElementById('kStateNote').textContent=mode==='off'?'熔断未启用':(active.episodes?'样本内触发 '+active.episodes+' 次 · 最近 '+lastTr+' · '+(active.triggered?({close:'已平仓',reduce_half:'已减半',hold:'冻结持仓'}[mode]):posTxt):'六项核心命中 ≥2 即触发');
   document.getElementById('kMae').textContent=fmtUSD(-active.mae);
