@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>游资买卖排行榜 · 龙虎榜席位雷达</title>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#ffffff; --ink:#17202e; --ink-2:#4a5568; --ink-3:#8290a2;
+  --line:#e3e8ef; --line-soft:#eef1f6;
+  --up:#d92d20; --up-bg:#fef2f0; --down:#0f9d58; --down-bg:#eefaf3;
+  --accent:#2454a6; --accent-bg:#eef4ff; --gold:#b7791f; --gold-bg:#fdf6e7;
+  --shadow:0 1px 3px rgba(16,32,56,.05),0 6px 20px rgba(16,32,56,.04);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.55}
+.wrap{max-width:1480px;margin:0 auto;padding:22px 26px 40px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:16px}
+.title h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.4px;display:flex;align-items:center;gap:10px}
+.title h1:before{content:"";display:inline-block;width:5px;height:22px;border-radius:3px;background:var(--up)}
+.sub{color:var(--ink-3);font-size:12px;margin-top:5px}
+.stamp{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12px;color:var(--ink-2);box-shadow:var(--shadow)}
+.stamp .dot{width:7px;height:7px;border-radius:50%;background:var(--down)}
+.stamp b{color:var(--ink);font-weight:700;font-size:13px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.b-north{background:var(--accent-bg);color:var(--accent)}
+.b-hot{background:var(--up-bg);color:var(--up)}
+.b-inst{background:#f0edff;color:#6b46c1}
+.b-normal{background:#f1f3f6;color:var(--ink-2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.controls{padding:13px 18px;margin-bottom:14px}
+.ctrl-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.ctrl-row+.ctrl-row{margin-top:11px;padding-top:11px;border-top:1px dashed var(--line-soft)}
+.ctrl-group{display:flex;align-items:center;gap:7px}
+.ctrl-label{font-size:12px;color:var(--ink-3);white-space:nowrap}
+.seg{display:inline-flex;background:#f2f4f8;border-radius:8px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--ink-2);padding:5px 10px;border-radius:6px;cursor:pointer;font-size:12.5px;font-weight:500;transition:.15s;white-space:nowrap}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08);font-weight:600}
+input[type=date],input[type=text],select{border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:12.5px;color:var(--ink);background:#fff;outline:none;font-family:inherit}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(36,84,166,.1)}
+input[type=text]{width:180px}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink-2);padding:6px 11px;border-radius:7px;cursor:pointer;font-size:12.5px;font-weight:500;transition:.15s;white-space:nowrap}
+.btn:hover{border-color:#c6d0de;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#1c4790}
+.btn.sm{padding:3px 8px;font-size:11.5px}
+.btn.strong{border-color:var(--accent);color:var(--accent);font-weight:600}
+.btn.strong:hover{background:var(--accent-bg);border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.quick{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:1px solid var(--line);background:#fafbfd;color:var(--ink-2);border-radius:999px;padding:3px 10px;font-size:11.5px;cursor:pointer;transition:.15s;white-space:nowrap}
+.chip:hover{border-color:#b9c7db;color:var(--ink)}
+.chip.on{background:var(--accent-bg);border-color:#bcd2f5;color:var(--accent);font-weight:600}
+.chip.active-filter{background:var(--gold-bg);border-color:#f0dca8;color:var(--gold)}
+.chip.active-filter .x{margin-left:5px;font-weight:700}
+.active-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11.5px;color:var(--ink-3)}
+.active-bar .count{background:var(--gold-bg);border:1px solid #f0dca8;color:var(--gold);border-radius:999px;padding:2px 9px;font-weight:700}
+.foot-summary{margin-top:10px;font-size:11.5px;color:var(--ink-3);padding:0 2px}
+.btn.loading-btn{opacity:.6;pointer-events:none}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.kpi{padding:13px 16px;position:relative;overflow:hidden}
+.kpi .k-label{font-size:12px;color:var(--ink-3);display:flex;align-items:center;gap:6px}
+.kpi .k-val{font-size:20px;font-weight:700;margin-top:4px;letter-spacing:-.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi .k-note{font-size:11px;color:var(--ink-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi.core{background:linear-gradient(135deg,#fffdfb 0%,#fff8f6 100%);border-color:#f6e0dc}
+.kpi.core:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--up)}
+.kpi.core.north{background:linear-gradient(135deg,#fcfdff 0%,#f4f8ff 100%);border-color:#dfe9fa}
+.kpi.core.north:before{background:var(--accent)}
+.kpi.core .k-val{font-size:26px;font-weight:800;letter-spacing:-.8px}
+.kpi.core .k-label{color:var(--ink-2);font-weight:600;padding-right:48px}
+.kpi.weak .k-val{font-size:18px;font-weight:600;color:var(--ink-2)}
+.kpi.weak.red .k-val{color:#c96a62}
+.kpi.weak.green .k-val{color:#5aa67e}
+.core-tag{position:absolute;top:11px;right:12px;font-size:9.5px;font-weight:600;padding:1px 7px 1px 5px;border-radius:999px;background:rgba(217,45,32,.07);color:var(--up);display:inline-flex;align-items:center;gap:4px}
+.core-tag:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--up)}
+.kpi.core.north .core-tag{background:rgba(36,84,166,.07);color:var(--accent)}
+.kpi.core.north .core-tag:before{background:var(--accent)}
+.red{color:var(--up)!important} .green{color:var(--down)!important} .blue{color:var(--accent)!important} .zero{color:var(--ink-3)!important;font-weight:400!important}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.panel{padding:13px 16px}
+.panel h2,.section-head h2{margin:0;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+.panel h2 small,.section-head small{font-weight:400;color:var(--ink-3);font-size:11.5px}
+.swatch{display:inline-block;width:9px;height:9px;border-radius:2px;flex:none}
+.swatch.up{background:var(--up)} .swatch.down{background:var(--down)}
+.bar-list{margin-top:9px;display:flex;flex-direction:column;gap:2px}
+.bar-row{display:grid;grid-template-columns:278px 1fr 70px;gap:8px;align-items:center;height:32px;font-size:11.5px;padding:0 4px;border-radius:5px;cursor:pointer;transition:background .12s}
+.bar-row:hover{background:#f4f7fc}
+.bar-row.sel{background:var(--accent-bg);outline:1px solid #bcd2f5;box-shadow:inset 3px 0 0 var(--accent)}
+.bar-row .nm{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-empty{padding:14px 8px;text-align:center;color:var(--ink-3);font-size:12px}
+.bar-empty .btn{margin-top:8px}
+.mini-type{display:inline-block;font-size:9.5px;padding:0 4px;border-radius:3px;margin-right:4px;vertical-align:1px;background:#f8f9fb;color:#aeb7c3;font-weight:400}
+.mini-type.hot{background:var(--up-bg);color:var(--up);font-weight:600}
+.mini-type.north{background:var(--accent-bg);color:var(--accent);font-weight:600}
+.bar-row .nm b{color:var(--ink);font-weight:600}
+.bar-track{height:14px;background:var(--line-soft);border-radius:4px;position:relative;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;background:var(--up);transition:width .3s}
+.bar-fill.neg{background:var(--down)}
+.bar-row .amt{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:13px 18px 10px}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.table-scroll{overflow-x:auto;max-height:620px;overflow-y:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums;table-layout:auto}
+thead th{position:sticky;top:0;z-index:2;background:#f8fafc;border-bottom:1px solid var(--line);color:var(--ink-3);font-weight:600;text-align:right;padding:9px 9px;white-space:nowrap;user-select:none}
+thead th:first-child,thead th.left{text-align:left}
+thead th.sortable{cursor:pointer}
+thead th.sortable:hover{color:var(--ink);background:#eff1f4}
+thead th.sorted{color:var(--accent);background:#eef4ff}
+thead th.sorted:hover{background:#e6efff}
+thead th .arrow{font-size:11px;margin-left:3px;font-weight:700;color:var(--accent)}
+thead th .hint{font-size:9px;margin-left:3px;opacity:.22}
+thead th.sticky-l{position:sticky;left:0;z-index:3;background:#f8fafc}
+thead th.sticky-l2{left:44px}
+tbody td{padding:7px 9px;border-bottom:1px solid var(--line-soft);text-align:right;white-space:nowrap}
+tbody td.left{text-align:left}
+tbody td.sticky-l{position:sticky;left:0;z-index:1;background:#fff;box-shadow:1px 0 0 var(--line-soft)}
+tbody td.sticky-l2{left:44px}
+tbody tr:hover{background:#f3f7ff}
+tbody tr:hover td.sticky-l{background:#f3f7ff}
+tbody tr.clickable{cursor:pointer}
+tbody tr.sel{background:var(--accent-bg)}
+tbody tr.sel td.sticky-l{background:var(--accent-bg)}
+@keyframes fl{0%{background:#fff0cf}100%{background:var(--accent-bg)}}
+tbody tr.flash td{animation:fl 1.1s ease-out}
+tbody.dense td{padding:3px 8px}
+tbody.dense .dept-sub{display:none}
+tbody.dense .dept{font-size:12px}
+.rank{display:inline-flex;width:21px;height:21px;align-items:center;justify-content:center;border-radius:6px;background:#f1f3f7;color:var(--ink-2);font-size:11px;font-weight:700;margin-right:7px}
+.rank.top{background:var(--up);color:#fff}
+.dept{font-weight:600;color:var(--ink)}
+.dept-sub{font-size:10.5px;color:var(--ink-3);font-weight:400;display:block;margin-top:1px;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.info-i{display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;border:1px solid var(--up);color:var(--up);font-size:9px;font-weight:700;margin-left:4px;cursor:help;vertical-align:1px;position:relative}
+.tags{display:flex;flex-wrap:nowrap;gap:3px;width:238px;overflow:hidden}
+.tag{flex:none;display:inline-block;padding:1px 6px;border-radius:4px;background:#eef3fa;color:#36557c;font-size:10.5px;line-height:1.5;white-space:nowrap}
+.tag.click{cursor:pointer}
+.tag.click:hover{background:#d9e7f8;color:#1c4379}
+.tag.more{background:#eef1f5;color:#5c6a7d;border:1px solid #e2e8f0;cursor:help}
+.tag.more:hover{background:#dbe3ee;color:#26436e;border-color:#c6d3e6}
+.stock-pop{position:fixed;z-index:80;max-width:320px;max-height:260px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(15,28,48,.18);padding:9px 11px;font-size:11.5px;line-height:1.6;color:var(--ink-2);display:none}
+.stock-pop b{color:var(--ink)}
+.pct-unit{font-size:10px;margin-left:1px;opacity:.78}
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(10px);background:#17202e;color:#fff;padding:9px 16px;border-radius:8px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:.2s;z-index:90}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.empty{padding:40px 20px;text-align:center;color:var(--ink-3)}
+.empty-icon{display:block;font-size:26px;opacity:.45;margin-bottom:6px}
+.empty .btn{margin-top:10px}
+.err{padding:12px 16px;background:var(--up-bg);border:1px solid #f5c2c0;color:var(--up);border-radius:8px;margin-bottom:12px;font-size:12.5px}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(940px,94vw);background:#fff;box-shadow:-8px 0 32px rgba(15,28,48,.16);z-index:50;transform:translateX(105%);transition:transform .25s;display:flex;flex-direction:column}
+.drawer.open{transform:translateX(0)}
+.drawer-head{padding:16px 22px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.drawer-head h3{margin:0;font-size:17px;font-weight:700}
+.drawer-head .meta{font-size:12px;color:var(--ink-3);margin-top:4px}
+.drawer-body{padding:16px 22px;overflow:auto;flex:1}
+.close{border:1px solid var(--line);background:#fff;border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:16px;color:var(--ink-2)}
+.foot-wrap{margin-top:14px;font-size:11.5px;color:var(--ink-3);line-height:1.7}
+.foot-wrap summary{cursor:pointer;padding:11px 16px;font-weight:600;color:var(--ink-2);list-style:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px}
+.foot-summary-inline{font-weight:400;font-size:11px;color:var(--ink-3)}
+.foot-wrap summary::-webkit-details-marker{display:none}
+.foot-wrap summary:before{content:"▸";color:var(--accent);font-size:13px;transition:transform .15s}
+.foot-wrap[open] summary:before{transform:rotate(90deg)}
+.foot-body{padding:0 16px 14px;border-top:1px solid var(--line-soft)}
+.foot-body b{color:var(--ink-2)}
+.disclaimer{margin-top:10px;padding:10px 12px;background:#fafbfd;border:1px solid var(--line);border-radius:8px;color:var(--ink-2)}
+details.aliases{margin-top:10px}
+details.aliases summary{padding:6px 0;color:var(--accent);font-weight:600;font-size:12px}
+details.aliases summary:before{display:none}
+.aliases textarea{width:100%;height:130px;margin-top:6px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;padding:8px;border:1px solid var(--line);border-radius:7px}
+.loading{display:inline-flex;align-items:center;gap:7px;color:var(--accent);font-size:12px}
+.spinner{width:13px;height:13px;border:2px solid #cbd8f0;border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.sk{background:linear-gradient(90deg,#eef1f6 25%,#f7f9fc 50%,#eef1f6 75%);background-size:200% 100%;animation:sh 1.1s linear infinite;border-radius:5px}
+@keyframes sh{to{background-position:-200% 0}}
+@media(max-width:1080px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.wrap{padding:14px}.bar-row{grid-template-columns:minmax(240px,310px) 1fr 70px}}
+@media(max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.core .k-val{font-size:21px}.title h1{font-size:19px}.stamp{font-size:11px;padding:5px 10px}.seg{max-width:100%;overflow-x:auto}.seg button{padding:5px 8px;font-size:12px}.bar-row{grid-template-columns:165px 1fr 72px;gap:6px}.grid2{grid-template-columns:1fr}.table-scroll{max-height:520px}.wrap{padding:12px}.foot-summary-inline{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">
+      <h1>游资买卖排行榜</h1>
+      <div class="sub">沪深交易所龙虎榜 · 营业部席位买卖力量与资金轨迹 · 金额单位：人民币（≥1亿显示亿/2位小数，&lt;1亿显示万/整数）</div>
+    </div>
+    <div class="stamp" id="stamp"><span class="dot"></span>正在获取最新榜单日期（T日盘后发布）…</div>
+  </header>
+
+  <div id="errBox"></div>
+
+  <div class="card controls">
+    <div class="ctrl-row">
+      <div class="ctrl-group"><span class="ctrl-label">统计区间</span>
+        <div class="seg" id="periodSeg">
+          <button data-p="1" class="on">近1日</button>
+          <button data-p="3">近3日</button>
+          <button data-p="5">近5日</button>
+          <button data-p="10">近10日</button>
+          <button data-p="20">近20日</button>
+          <button data-p="custom">自定义</button>
+        </div>
+      </div>
+      <div class="ctrl-group" id="customRange" style="display:none">
+        <input type="date" id="dStart"><span class="ctrl-label">至</span><input type="date" id="dEnd">
+        <button class="btn primary sm" id="applyRange">查询</button>
+      </div>
+      <div class="ctrl-group"><span class="ctrl-label">席位类型</span>
+        <select id="typeSel">
+          <option value="all">全部席位</option>
+          <option value="hot">知名游资</option>
+          <option value="north">北向资金</option>
+          <option value="inst">机构专用</option>
+          <option value="normal">普通营业部</option>
+        </select>
+      </div>
+      <div class="ctrl-group"><span class="ctrl-label">方向</span>
+        <select id="dirSel">
+          <option value="all">全部</option>
+          <option value="netbuy">净买入</option>
+          <option value="netsell">净卖出</option>
+          <option value="both">双向活跃</option>
+        </select>
+      </div>
+      <div class="ctrl-group"><span class="ctrl-label">上榜天数≥</span>
+        <select id="daysSel"><option value="0">不限</option><option value="2">2天</option><option value="3">3天</option><option value="5">5天</option></select>
+      </div>
+      <div class="ctrl-group"><input type="text" id="kw" placeholder="搜索营业部 / 个股"></div>
+      <button class="btn" id="refreshBtn">刷新</button>
+      <button class="btn" id="exportBtn" title="导出当前筛选结果，共 13 个字段">导出 CSV</button>
+      <span class="loading" id="loading" style="display:none"><span class="spinner"></span><span id="loadingText">加载中…</span></span>
+    </div>
+    <div class="ctrl-row">
+      <div class="quick">
+        <span class="ctrl-label">快捷筛选</span>
+        <button class="chip" data-q="hot" title="可多选；与「席位类型」同维度，再次点击取消，选择新类型自动覆盖旧类型">仅知名游资</button>
+        <button class="chip" data-q="north" title="可多选；与「席位类型」同维度，再次点击取消，选择新类型自动覆盖旧类型">仅北向</button>
+        <button class="chip" data-q="inst" title="可多选；与「席位类型」同维度，再次点击取消，选择新类型自动覆盖旧类型">机构专用</button>
+        <button class="chip" data-q="both" title="可多选；与「方向」同维度，再次点击取消，选择新方向自动覆盖旧方向">双向活跃</button>
+        <button class="chip" data-q="d3" title="可多选；与「上榜天数≥」同维度，再次点击取消，选择新天数自动覆盖旧天数">上榜≥3天</button>
+        <span style="font-size:11px;color:var(--ink-3)" title="类型 / 方向 / 天数三个维度可同时叠加；同一维度内新选择自动覆盖旧选择，再次点击同一项取消">可多选 · 同维度自动覆盖</span>
+      </div>
+      <div class="active-bar" id="activeBar"></div>
+      <button class="btn sm" id="resetBtn" style="margin-left:auto">重置筛选</button>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="card panel"><h2><span class="swatch up"></span>净买入 TOP10 <small>资金主攻席位 · 点击定位</small></h2><div class="bar-list" id="topBuy"></div></div>
+    <div class="card panel"><h2><span class="swatch down"></span>净卖出 TOP10 <small>资金派发席位 · 点击定位</small></h2><div class="bar-list" id="topSell"></div></div>
+  </div>
+
+  <div class="card" id="tableCard">
+    <div class="section-head">
+      <h2>营业部买卖排行 <small id="rowInfo"></small></h2>
+      <div class="tools">
+        <span class="ctrl-label">点击整行查看明细 · 点击表头排序 · 点击个股 Tag 筛选</span>
+        <div class="seg" id="densitySeg" title="切换表格行高密度">
+          <button data-d="comfy" class="on">舒适</button>
+          <button data-d="dense">紧凑</button>
+        </div>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th class="sticky-l" style="width:44px">#</th>
+          <th class="left sticky-l sticky-l2 sortable" data-k="name" style="min-width:220px">营业部 / 游资简称</th>
+          <th style="width:86px">类型</th>
+          <th class="sortable" data-k="buy" style="width:96px">买入总额</th>
+          <th class="sortable" data-k="sell" style="width:96px">卖出总额</th>
+          <th class="sortable" data-k="net" style="width:96px">净买入</th>
+          <th class="sortable" data-k="ratio" style="width:82px">净买占比</th>
+          <th class="sortable" data-k="buyTimes" style="width:62px" title="统计区间内买入上榜次数">买入榜</th>
+          <th class="sortable" data-k="sellTimes" style="width:62px" title="统计区间内卖出入榜次数">卖出榜</th>
+          <th class="sortable" data-k="days" style="width:58px" title="统计区间内上榜天数（非历史累计）">天数</th>
+          <th class="left" style="min-width:210px">涉及个股</th>
+        </tr></thead>
+        <tbody id="tbody"><tr><td colspan="11" class="empty">加载中…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <details class="card foot-wrap">
+    <summary><span>口径说明 · 游资别名库 · 免责声明</span><span class="foot-summary-inline">数据来源：东方财富「营业部活跃度」· 沪深交易所龙虎榜 T+0 盘后 · <span class="red">红=买/净流入</span> / <span class="green">绿=卖/净流出</span> · 仅供参考，不构成投资建议</span></summary>
+    <div class="foot-body">
+      <div><b>口径说明：</b>主榜基于东方财富「营业部活跃度」接口（<code>RPT_OPERATEDEPT_ACTIVE</code>），按交易日汇总各营业部龙虎榜买入/卖出金额，区间内按营业部代码合并累加；该接口不含「机构专用」席位。点击任一营业部可下钻查看买卖明细（<code>RPT_BILLBOARD_DAILYDETAILSBUY / SELL</code>），明细含机构专用与三日榜；默认仅统计单日榜以避免与三日榜重复计入，可在抽屉中切换。<b>注意：</b>主榜为营业部日度汇总口径，下钻为席位个股 TOP5 明细口径，两者统计覆盖范围不同，同一席位的合计金额可能不完全相等，不应直接相减核对。</div>
+      <div style="margin-top:6px"><b>颜色约定：</b><span class="red">红色 = 买入 / 净流入 / 上涨</span>，<span class="green">绿色 = 卖出 / 净流出 / 下跌</span>（A 股惯例）。龙虎榜为交易所 T+0 盘后发布，盘中显示最近一个已完成交易日数据。</div>
+      <details class="aliases">
+        <summary>游资别名库设置（市场常用称呼，非交易所官方认定，请自行核实）</summary>
+        <div style="color:var(--ink-3);margin-top:4px">每行一条 <code>席位关键词=游资简称</code>，修改后点保存即生效，保存在本机浏览器。表格中别名旁的 ⓘ 图标即为此来源提示。</div>
+        <textarea id="aliasText"></textarea>
+        <div style="margin-top:6px"><button class="btn sm primary" id="saveAliases">保存别名库</button> <button class="btn sm" id="resetAliases">恢复默认</button></div>
+      </details>
+      <div class="disclaimer"><b>免责声明</b>：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。</div>
+    </div>
+  </details>
+</div>
+<div class="stock-pop" id="stockPop"></div>
+<div class="toast" id="toast"></div>
+
+<div class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div><h3 id="dTitle">席位操作明细</h3><div class="meta" id="dMeta"></div></div>
+    <button class="close" id="dClose">×</button>
+  </div>
+  <div class="drawer-body">
+    <div class="ctrl-group" style="margin-bottom:12px">
+      <label style="font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;cursor:pointer">
+        <input type="checkbox" id="onlyDaily" checked> 仅统计单日榜（排除三日榜，避免重复累计）
+      </label>
+    </div>
+    <div id="dErr"></div>
+    <div class="table-scroll" style="max-height:none">
+      <table>
+        <thead><tr>
+          <th>日期</th><th class="left">代码 / 名称</th><th>涨跌幅</th>
+          <th>买入</th><th>卖出</th><th>净额</th><th>3日胜率(样本)</th><th class="left">上榜原因</th>
+        </tr></thead>
+        <tbody id="dBody"><tr><td colspan="8" class="empty">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div style="font-size:11.5px;color:var(--ink-3);margin-top:10px" id="dFoot"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var API='https://datacenter-web.eastmoney.com/api/data/v1/get?';
+var SEQ=0, DETAIL_CACHE={};
+var DEFAULT_ALIAS=[
+  '国泰海通证券上海长宁区江苏路=章盟主',
+  '国泰君安上海江苏路=章盟主',
+  '中国银河绍兴=赵老哥',
+  '国泰海通南京太平南路=作手新一',
+  '国泰君安南京太平南路=作手新一',
+  '华鑫证券上海宛平南路=炒股养家',
+  '兴业证券陕西分公司=方新侠',
+  '中信证券上海溧阳路=孙哥',
+  '华鑫证券湖州劳动路=劳动路',
+  '光大证券佛山绿景路=佛山无影脚',
+  '国盛证券宁波桑田路=宁波桑田路',
+  '国信证券深圳红岭中路=红岭中路',
+  '东方财富证券拉萨=拉萨席位集群',
+  '开源证券西安=西安席位集群'
+];
+var ALIAS_TIP='别名来源于市场常用称呼及本机自定义映射，非交易所官方认定，请自行核实；可在页尾「游资别名库设置」中增删。';
+var state={period:'1',start:'',end:'',latest:'',sortKey:'net',sortDir:'desc',type:'all',dir:'all',daysMin:0,kw:'',focusKey:'',rows:[],onlyDaily:true,selected:null,dense:lsGet('hm_dense',false)===true,busy:false};
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function num(v){return typeof v==='number'&&isFinite(v)?v:(parseFloat(v)||0)}
+function fmtMoney(v){
+  var a=Math.abs(v), sign=v<0?'-':'';
+  if(a>=1e8) return sign+'¥'+(a/1e8).toFixed(2)+'亿';
+  if(a>=1e4) return sign+'¥'+(a/1e4).toFixed(0)+'万';
+  return sign+'¥'+a.toFixed(0);
+}
+function fmtPct(v){return (v>0?'+':'')+v.toFixed(2)+'%'}
+function fmtPctHtml(v){return (v>0?'+':'')+v.toFixed(2)+'<span class="pct-unit">%</span>'}
+var TOAST_T=null;
+function toast(msg){var el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(TOAST_T);TOAST_T=setTimeout(function(){el.classList.remove('show')},2600)}
+function periodLabel(){return state.period==='custom'?'自定义区间':('近'+(parseInt(state.period,10)||1)+'日')}
+function filterDesc(){
+  var f=[];
+  if(state.focusKey){var fo=state.rows.find(function(x){return x.key===state.focusKey});if(fo)f.push('定位：'+fo.short)}
+  if(state.type!=='all')f.push('类型：'+({hot:'知名游资',north:'北向资金',inst:'机构专用',normal:'普通营业部'}[state.type]||state.type));
+  if(state.dir!=='all')f.push('方向：'+({netbuy:'净买入',netsell:'净卖出',both:'双向活跃'}[state.dir]||state.dir));
+  if(state.daysMin)f.push('上榜≥'+state.daysMin+'天');
+  if(state.kw.trim())f.push('关键词：'+state.kw.trim());
+  return f.length?f.join('；'):'无（全部席位）';
+}
+function addDays(ds,n){var d=new Date(ds+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function showErr(msg){$('errBox').innerHTML=msg?'<div class="err">'+esc(msg)+' <button class="btn sm" id="retryBtn" style="margin-left:8px">重试</button></div>':'';var b=$('retryBtn');if(b)b.onclick=loadAll}
+function loading(on,txt){$('loading').style.display=on?'inline-flex':'none';$('loadingText').textContent=txt||'加载中…'}
+function lsGet(k,def){try{var v=localStorage.getItem(k);return v?JSON.parse(v):def}catch(e){return def}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function getAlias(){var a=lsGet('hm_aliases',null);return Array.isArray(a)?a:DEFAULT_ALIAS.slice()}
+function parseAlias(){
+  var out=[];
+  getAlias().forEach(function(line){var i=line.indexOf('=');if(i<1)return;var k=line.slice(0,i).trim(),v=line.slice(i+1).trim();if(k&&v)out.push([k,v])});
+  return out;
+}
+function classify(name){
+  if(/股通专用|香港中央结算/.test(name)) return {type:'north',label:'北向资金'};
+  if(/机构专用/.test(name)) return {type:'inst',label:'机构专用'};
+  var al=parseAlias();
+  for(var i=0;i<al.length;i++) if(name.indexOf(al[i][0])>=0) return {type:'hot',label:al[i][1]};
+  return {type:'normal',label:'普通营业部'};
+}
+function badge(c){
+  var cls={'north':'b-north','hot':'b-hot','inst':'b-inst','normal':'b-normal'}[c.type]||'b-normal';
+  return '<span class="badge '+cls+'">'+esc(c.label)+'</span>';
+}
+function skeleton(){
+  var k='';for(var i=0;i<5;i++)k+='<div class="card kpi"><div class="sk" style="width:48%;height:12px"></div><div class="sk" style="width:70%;height:26px;margin-top:10px"></div><div class="sk" style="width:60%;height:10px;margin-top:8px"></div></div>';
+  $('kpis').innerHTML=k;
+  var b='';for(var j=0;j<10;j++)b+='<div class="sk" style="height:14px;margin:4px 0"></div>';
+  $('topBuy').innerHTML=b;$('topSell').innerHTML=b;
+  var r='';for(var m=0;m<8;m++)r+='<tr><td colspan="11"><div class="sk" style="height:14px"></div></td></tr>';
+  $('tbody').innerHTML=r;
+}
+
+function fetchEM(params,timeout){
+  return new Promise(function(resolve,reject){
+    var cb='__hmcb_'+(++SEQ)+'_'+Date.now();
+    var s=document.createElement('script');
+    var timer=setTimeout(function(){done();reject(new Error('接口请求超时'))},timeout||15000);
+    function done(){clearTimeout(timer);try{delete window[cb]}catch(e){window[cb]=undefined}if(s.parentNode)s.parentNode.removeChild(s)}
+    window[cb]=function(data){done();if(data&&data.success&&data.result)resolve(data.result);else reject(new Error((data&&data.message)||'接口返回异常'))};
+    s.onerror=function(){done();reject(new Error('网络请求失败，请检查网络或代理'))};
+    var p=new URLSearchParams(params);p.set('callback',cb);
+    s.src=API+p.toString();
+    document.head.appendChild(s);
+  });
+}
+function baseParams(report,page,filter,sortCol){
+  return {reportName:report,columns:'ALL',pageNumber:String(page),pageSize:'500',sortColumns:sortCol,sortTypes:'-1',filter:filter,source:'WEB',client:'WEB'};
+}
+async function pageAll(report,filter,sortCol,maxPages,stopFn){
+  var first=await fetchEM(baseParams(report,1,filter,sortCol));
+  var pages=Math.min(first.pages||1,maxPages||20);
+  var all=(first.data||[]).slice();
+  var need=stopFn?stopFn(all):false;
+  if(pages>1&&!need){
+    var batch=[];
+    for(var p=2;p<=pages;p++){
+      batch.push(p);
+      if(batch.length===4||p===pages){
+        var chunk=await Promise.all(batch.map(function(pg){return fetchEM(baseParams(report,pg,filter,sortCol))}));
+        chunk.forEach(function(r){all=all.concat(r.data||[])});
+        batch=[];
+        if(stopFn&&stopFn(all))break;
+      }
+    }
+  }
+  return all;
+}
+async function getLatestDate(){
+  var r=await fetchEM(baseParams('RPT_OPERATEDEPT_ACTIVE',1,'','ONLIST_DATE'));
+  if(!r.data||!r.data.length)throw new Error('未获取到龙虎榜数据');
+  return r.data[0].ONLIST_DATE.slice(0,10);
+}
+async function fetchActiveByDays(n){
+  var rows=await pageAll('RPT_OPERATEDEPT_ACTIVE','','ONLIST_DATE',Math.ceil(n/3)+3,function(arr){return distinctDates(arr).length>=n});
+  var dates=distinctDates(rows).slice(0,n);
+  state.start=dates[dates.length-1];state.end=dates[0];
+  return rows.filter(function(r){return dates.indexOf(r.ONLIST_DATE.slice(0,10))>=0});
+}
+function distinctDates(rows){return Array.from(new Set(rows.map(function(r){return (r.ONLIST_DATE||'').slice(0,10)}))).filter(Boolean).sort().reverse()}
+async function fetchActiveRange(start,end){
+  var rows=await pageAll('RPT_OPERATEDEPT_ACTIVE',"(ONLIST_DATE>='"+start+"')(ONLIST_DATE<='"+end+"')",'ONLIST_DATE',20);
+  var dates=distinctDates(rows);
+  state.start=dates.length?dates[dates.length-1]:start;state.end=dates.length?dates[0]:end;
+  return rows;
+}
+function aggregate(rows){
+  var map={};
+  rows.slice().sort(function(a,b){return (a.ONLIST_DATE||'').localeCompare(b.ONLIST_DATE||'')}).forEach(function(r){
+    var name=r.OPERATEDEPT_NAME||r.ORG_NAME_ABBR||'未知席位';
+    var code=r.OPERATEDEPT_CODE||name;
+    var o=map[code];
+    if(!o){o={key:code,code:code,name:name,short:r.ORG_NAME_ABBR||name,buy:0,sell:0,net:0,buyTimes:0,sellTimes:0,ratio:0,dates:{},stocks:{},stockNames:{}};map[code]=o}
+    o.name=name;o.short=r.ORG_NAME_ABBR||name;
+    o.buy+=num(r.TOTAL_BUYAMT);o.sell+=num(r.TOTAL_SELLAMT);o.net+=num(r.TOTAL_NETAMT);
+    o.buyTimes+=num(r.BUYER_APPEAR_NUM);o.sellTimes+=num(r.SELLER_APPEAR_NUM);
+    o.dates[(r.ONLIST_DATE||'').slice(0,10)]=1;
+    var codes=(r.BUY_STOCK||'').split(/\s+/),names=(r.SECURITY_NAME_ABBR||'').split(/\s+/);
+    codes.forEach(function(c){if(c){o.stocks[c]=1;if(names.length===codes.length)o.stockNames[c]=names[codes.indexOf(c)]}});
+  });
+  return Object.keys(map).map(function(k){
+    var o=map[k];
+    o.total=o.buy+o.sell;o.ratio=o.total>0?o.net/o.total*100:0;
+    o.days=Object.keys(o.dates).length;o.stockList=Object.keys(o.stocks);
+    o.cls=classify(o.short+' '+o.name);
+    return o;
+  });
+}
+function filteredRows(){
+  var q=state.kw.trim().toLowerCase();
+  return state.rows.filter(function(o){
+    if(state.focusKey&&o.key!==state.focusKey)return false;
+    if(state.type!=='all'&&o.cls.type!==state.type)return false;
+    if(state.dir==='netbuy'&&o.net<=0)return false;
+    if(state.dir==='netsell'&&o.net>=0)return false;
+    if(state.dir==='both'&&!(o.buyTimes>0&&o.sellTimes>0))return false;
+    if(state.daysMin&&o.days<state.daysMin)return false;
+    if(q){
+      var hay=(o.name+' '+o.short+' '+o.cls.label+' '+o.stockList.join(' ')+' '+Object.keys(o.stockNames).map(function(c){return o.stockNames[c]}).join(' ')).toLowerCase();
+      if(hay.indexOf(q)<0)return false;
+    }
+    return true;
+  }).sort(function(a,b){
+    var k=state.sortKey,x=a[k],y=b[k];
+    var r=typeof x==='string'?x.localeCompare(y,'zh-CN'):(x-y);
+    return state.sortDir==='desc'?-r:r;
+  });
+}
+function renderActiveBar(){
+  var chips=[];
+  function add(label,key,val){chips.push('<span class="chip active-filter">'+esc(label)+'<span class="x" data-clear="'+key+'" title="移除此条件">×</span></span>')}
+  if(state.focusKey){var fo=state.rows.find(function(x){return x.key===state.focusKey});if(fo)add('定位：'+(fo.cls.type==='hot'?fo.cls.label+' · ':'')+fo.short,'focusKey','')}
+  if(state.type!=='all')add('类型：'+({hot:'知名游资',north:'北向资金',inst:'机构专用',normal:'普通营业部'}[state.type]||state.type),'type','all');
+  if(state.dir!=='all')add('方向：'+({netbuy:'净买入',netsell:'净卖出',both:'双向活跃'}[state.dir]||state.dir),'dir','all');
+  if(state.daysMin)add('上榜≥'+state.daysMin+'天','daysMin','0');
+  if(state.kw.trim())add('关键词：'+state.kw.trim(),'kw','');
+  $('activeBar').innerHTML=chips.length?'<span class="count">已启用 '+chips.length+' 项条件</span>'+chips.join(''):'<span>无筛选条件（全部席位）</span>';
+  $('resetBtn').classList.toggle('strong',chips.length>0);
+  Array.prototype.forEach.call($('activeBar').querySelectorAll('[data-clear]'),function(el){
+    el.onclick=function(){
+      var k=el.getAttribute('data-clear');
+      if(k==='focusKey')state.focusKey='';
+      else if(k==='kw'){state.kw='';$('kw').value=''}
+      else if(k==='type'){state.type='all';$('typeSel').value='all'}
+      else if(k==='dir'){state.dir='all';$('dirSel').value='all'}
+      else if(k==='daysMin'){state.daysMin=0;$('daysSel').value='0'}
+      syncQuick();render();
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.quick .chip[data-q]'),function(b){
+    var q=b.getAttribute('data-q');
+    var on=(q==='hot'||q==='north'||q==='inst')?state.type===q:(q==='both'?state.dir==='both':state.daysMin>=3);
+    b.classList.toggle('on',on);
+  });
+}
+function renderKpis(all,shown){
+  var buy=0,sell=0,hotNet=0,northNet=0,hotN=0,northN=0;
+  all.forEach(function(o){buy+=o.buy;sell+=o.sell;if(o.cls.type==='hot'){hotNet+=o.net;hotN++}if(o.cls.type==='north'){northNet+=o.net;northN++}});
+  var sorted=all.slice().sort(function(a,b){return b.net-a.net});
+  var cl=function(v){return v>=0?'red':'green'};
+  var dayN=state.dates?state.dates.length:1;
+  var rangeTxt=state.start===state.end?'当日':(state.dates.length<=parseInt(state.period,10)?periodLabel():state.start+' ~ '+state.end);
+  var items=[
+    {cls:'',l:'上榜营业部',v:all.length+' <span style="font-size:13px;color:var(--ink-3)">家</span>',n:rangeTxt+' · '+dayN+'个交易日'},
+    {cls:'weak red',l:'龙虎榜总买入',v:fmtMoney(buy),n:'区间席位买入合计'},
+    {cls:'weak green',l:'龙虎榜总卖出',v:fmtMoney(sell),n:'区间席位卖出合计'},
+    {cls:'core',tag:'核心',l:'知名游资净买入',v:fmtMoney(hotNet),n:'匹配 '+hotN+' 家游资席位（别名库待核）',c:cl(hotNet)},
+    {cls:'core north',tag:'核心',l:'北向资金净买入',v:fmtMoney(northNet),n:'沪股通 / 深股通专用（'+northN+' 条）',c:cl(northNet)}
+  ];
+  $('kpis').innerHTML=items.map(function(i){
+    var tag=i.tag?'<span class="core-tag">'+i.tag+'</span>':'';
+    return '<div class="card kpi '+i.cls+'"><div class="k-label">'+i.l+tag+'</div><div class="k-val '+(i.c||'')+'">'+i.v+'</div><div class="k-note">'+esc(i.n)+'</div></div>';
+  }).join('');
+  if(shown&&!shown.length){
+    var ph='<div class="bar-empty"><span class="empty-icon">⌕</span><div>无匹配席位</div><button class="btn sm strong" id="barEmptyReset">重置筛选</button></div>';
+    $('topBuy').innerHTML=ph;$('topSell').innerHTML=ph;
+    Array.prototype.forEach.call(document.querySelectorAll('#barEmptyReset'),function(b){b.onclick=resetFilters});
+    return;
+  }
+  $('topBuy').innerHTML=bars(sorted.slice(0,10));
+  $('topSell').innerHTML=bars(sorted.slice().sort(function(a,b){return a.net-b.net}).slice(0,10));
+}
+function bars(list){
+  if(!list.length)return '<div class="empty" style="padding:18px">无数据</div>';
+  var max=Math.max.apply(null,list.map(function(o){return Math.abs(o.net)}))||1;
+  return list.map(function(o){
+    var w=Math.max(3,Math.abs(o.net)/max*100);
+    var mini=o.cls.type==='hot'?'<span class="mini-type hot">'+esc(o.cls.label)+'</span>':(o.cls.type==='north'?'<span class="mini-type north">北向</span>':'<span class="mini-type">普通</span>');
+    var typeName={hot:'知名游资',north:'北向资金',inst:'机构专用',normal:'普通营业部'}[o.cls.type]||'普通营业部';
+    var alias=o.cls.type==='hot'?'游资别名：'+o.cls.label+' ｜ ':'';
+    var full='类型：'+typeName+' ｜ '+alias+'营业部全称：'+o.name+' ｜ '+(o.net>=0?'净买入 ':'净卖出 ')+fmtMoney(o.net)+'（点击定位到表格）';
+    return '<div class="bar-row '+(o.key===state.focusKey?'sel':'')+'" data-key="'+esc(o.key)+'" title="'+esc(full)+'">'+
+      '<div class="nm" title="'+esc(full)+'">'+mini+esc(o.short)+'</div>'+
+      '<div class="bar-track"><div class="bar-fill '+(o.net<0?'neg':'')+'" style="width:'+w.toFixed(1)+'%"></div></div>'+
+      '<div class="amt '+(o.net>=0?'red':'green')+'">'+fmtMoney(o.net)+'</div></div>';
+  }).join('');
+}
+function renderTable(rows){
+  var rangeTxt=state.start===state.end?state.start:(state.start+' 至 '+state.end);
+  $('rowInfo').textContent='共 '+rows.length+' 家 · '+rangeTxt;
+  Array.prototype.forEach.call(document.querySelectorAll('thead th[data-k]'),function(th){
+    var k=th.getAttribute('data-k'), active=k===state.sortKey;
+    th.classList.toggle('sorted',active);
+    th.innerHTML=th.textContent.replace(/[▼▲↕]/g,'').trim()+'<span class="'+(active?'arrow':'hint')+'">'+(active?(state.sortDir==='desc'?'▼':'▲'):'↕')+'</span>';
+    th.onclick=function(){
+      if(state.busy)return;
+      if(state.sortKey===k)state.sortDir=state.sortDir==='desc'?'asc':'desc';
+      else{state.sortKey=k;state.sortDir=(k==='name')?'asc':'desc'}
+      render();
+    };
+  });
+  $('exportBtn').textContent='导出当前结果 ('+rows.length+')';
+  $('exportBtn').title='导出当前筛选结果（'+rows.length+' 家，含 13 个字段 + 数据来源、口径与免责声明）';
+  $('exportBtn').disabled=!rows.length||state.busy;
+  if(!rows.length){
+    var msg=state.type==='inst'
+      ? '主榜「营业部活跃度」口径不含「机构专用」席位；请点击任一营业部下钻，在明细中查看机构专用买卖记录。'
+      : '请调整筛选条件，或点击下方按钮一键重置。';
+    $('tbody').innerHTML='<tr><td colspan="11" class="empty"><span class="empty-icon">⌕</span><div><b>未找到匹配席位</b><br>'+esc(msg)+'</div><button class="btn primary sm" id="emptyReset">重置筛选</button></td></tr>';
+    $('emptyReset').onclick=resetFilters;
+    return;
+  }
+  $('tbody').className=state.dense?'dense':'';
+  var clr=function(v){return v===0?'zero':(v>=0?'red':'green')};
+  $('tbody').innerHTML=rows.map(function(o,i){
+    var st=Object.keys(o.stockNames).slice(0,3);
+    var tags=st.map(function(c){return '<span class="tag click" data-stock="'+esc(c)+'" title="点击筛选涉及 '+esc(c+' '+o.stockNames[c])+' 的席位">'+esc(o.stockNames[c]||c)+'</span>'}).join('');
+    if(o.stockList.length>3){
+      var rest=o.stockList.slice(3).map(function(c){return c+' '+(o.stockNames[c]||'')}).join('、');
+      tags+='<span class="tag more" data-rest="'+esc('共 '+o.stockList.length+' 只，其余：'+rest)+'">+'+(o.stockList.length-3)+'</span>';
+    }
+    var info=(o.cls.type==='hot')?'<span class="info-i" title="'+esc(ALIAS_TIP)+'">i</span>':'';
+    var numTip='买入 '+fmtMoney(o.buy)+' / 卖出 '+fmtMoney(o.sell)+' / 净买入 '+fmtMoney(o.net)+' / 净买占比 '+fmtPct(o.ratio);
+    return '<tr class="clickable '+(o.key===state.focusKey?'sel':'')+'" data-key="'+esc(o.key)+'" title="点击整行查看该席位操作明细">'+
+      '<td class="sticky-l"><span class="rank '+(i<3?'top':'')+'">'+(i+1)+'</span></td>'+
+      '<td class="left sticky-l sticky-l2"><span class="dept">'+esc(o.cls.type==='hot'?o.cls.label+' · '+o.short:o.short)+info+'</span><span class="dept-sub" title="'+esc(o.name)+'">'+esc(o.name)+'</span></td>'+
+      '<td>'+badge(o.cls)+'</td>'+
+      '<td class="'+clr(o.buy)+'" title="'+esc(numTip)+'">'+fmtMoney(o.buy)+'</td>'+
+      '<td class="'+clr(o.sell)+'" title="'+esc(numTip)+'">'+fmtMoney(o.sell)+'</td>'+
+      '<td class="'+clr(o.net)+'" style="font-weight:700" title="'+esc(numTip)+'">'+fmtMoney(o.net)+'</td>'+
+      '<td class="'+clr(o.ratio)+'" title="'+esc(numTip)+'">'+fmtPctHtml(o.ratio)+'</td>'+
+      '<td>'+o.buyTimes+'</td><td>'+o.sellTimes+'</td><td>'+o.days+'</td>'+
+      '<td class="left"><div class="tags">'+tags+'</div></td></tr>';
+  }).join('');
+  Array.prototype.forEach.call($('tbody').querySelectorAll('tr[data-key]'),function(tr){
+    tr.onclick=function(){openDrawer(tr.getAttribute('data-key'))};
+  });
+  Array.prototype.forEach.call($('tbody').querySelectorAll('.tag.click'),function(tg){
+    tg.onclick=function(e){
+      e.stopPropagation();
+      var code=tg.getAttribute('data-stock');
+      state.kw=code;$('kw').value=code;state.focusKey='';
+      render();$('tableCard').scrollIntoView({behavior:'smooth',block:'start'});
+    };
+  });
+  hideStockPop();
+  Array.prototype.forEach.call($('tbody').querySelectorAll('.tag.more'),function(tg){
+    tg.onmouseenter=function(){showStockPop(tg,tg.getAttribute('data-rest')||'')};
+    tg.onmouseleave=hideStockPop;
+  });
+}
+function showStockPop(el,txt){
+  var p=$('stockPop');p.innerHTML='<b>其余涉及个股</b><br>'+esc(txt);
+  p.style.display='block';
+  var r=el.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;
+  p.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.left))+'px';
+  p.style.top=(r.bottom+h+10>window.innerHeight?Math.max(8,r.top-h-8):r.bottom+6)+'px';
+}
+function hideStockPop(){$('stockPop').style.display='none'}
+function render(){
+  var shown=filteredRows();
+  renderActiveBar();renderKpis(state.rows,shown);renderTable(shown);
+  Array.prototype.forEach.call($('topBuy').querySelectorAll('.bar-row'),function(el){
+    el.onclick=function(){focusSeat(el.getAttribute('data-key'))};
+  });
+  Array.prototype.forEach.call($('topSell').querySelectorAll('.bar-row'),function(el){
+    el.onclick=function(){focusSeat(el.getAttribute('data-key'))};
+  });
+  if(window.__rtReport)setTimeout(window.__rtReport,60);
+}
+function focusSeat(key){
+  state.focusKey=key;state.type='all';state.dir='all';state.daysMin=0;state.kw='';
+  $('typeSel').value='all';$('dirSel').value='all';$('daysSel').value='0';$('kw').value='';
+  render();
+  $('tableCard').scrollIntoView({behavior:'smooth',block:'start'});
+  var tr=null;
+  Array.prototype.forEach.call($('tbody').querySelectorAll('tr[data-key]'),function(x){if(x.getAttribute('data-key')===key)tr=x});
+  if(tr){
+    var sc=document.querySelector('.table-scroll'),top=tr.offsetTop;
+    if(sc)sc.scrollTo({top:Math.max(0,top-sc.clientHeight/2+tr.clientHeight/2),behavior:'smooth'});
+    tr.classList.remove('flash');void tr.offsetWidth;tr.classList.add('flash');
+    setTimeout(function(){tr.classList.remove('flash')},1200);
+  }
+}
+function resetFilters(){
+  state.type='all';state.dir='all';state.daysMin=0;state.kw='';state.focusKey='';
+  state.sortKey='net';state.sortDir='desc';
+  $('typeSel').value='all';$('dirSel').value='all';$('daysSel').value='0';$('kw').value='';
+  render();
+}
+function syncQuick(){
+  Array.prototype.forEach.call(document.querySelectorAll('.quick .chip[data-q]'),function(b){b.classList.remove('on')});
+}
+async function loadAll(){
+  state.busy=true;
+  loading(true,'拉取龙虎榜数据…');showErr('');skeleton();
+  $('refreshBtn').classList.add('loading-btn');$('refreshBtn').textContent='加载中…';
+  $('exportBtn').disabled=true;
+  try{
+    state.latest=await getLatestDate();
+    var rows=state.period==='custom'
+      ? await fetchActiveRange($('dStart').value||addDays(state.latest,-10),$('dEnd').value||state.latest)
+      : await fetchActiveByDays(parseInt(state.period,10));
+    state.dates=distinctDates(rows);
+    state.rows=aggregate(rows);
+    state.focusKey='';
+    DETAIL_CACHE={};
+    var dayN=state.dates.length;
+    var span=state.start===state.end
+      ? '当日 · '+dayN+'个交易日 · T日盘后发布'
+      : periodLabel()+' · '+dayN+'个交易日 · '+state.start+' ~ '+state.end;
+    $('stamp').innerHTML='<span class="dot"></span>数据截止 <b>'+state.end+'</b>（'+span+'） · 东方财富/交易所龙虎榜';
+    render();
+  }catch(e){showErr('数据加载失败：'+e.message);$('tbody').innerHTML='<tr><td colspan="11" class="empty"><span class="empty-icon">!</span>加载失败，请点击上方重试</td></tr>'}
+  finally{
+    state.busy=false;loading(false);
+    $('refreshBtn').classList.remove('loading-btn');$('refreshBtn').textContent='刷新';
+    if(state.rows.length)render();else $('exportBtn').disabled=true;
+  }
+}
+
+/* ---------- 席位下钻明细 ---------- */
+var EXCLUDE=/^(自然人|中小投资者|其他自然人|机构投资者|其他机构)$/;
+async function loadDetails(){
+  var key=state.start+'|'+state.end+'|'+(state.onlyDaily?'1':'0');
+  if(DETAIL_CACHE[key])return DETAIL_CACHE[key];
+  var filter="(TRADE_DATE>='"+state.start+"')(TRADE_DATE<='"+state.end+"')";
+  var res=await Promise.all([
+    pageAll('RPT_BILLBOARD_DAILYDETAILSBUY',filter,'TRADE_DATE',16),
+    pageAll('RPT_BILLBOARD_DAILYDETAILSSELL',filter,'TRADE_DATE',16)
+  ]);
+  var seen={},out=[];
+  res[0].concat(res[1]).forEach(function(r){
+    if(!r||EXCLUDE.test(r.OPERATEDEPT_NAME||''))return;
+    if(state.onlyDaily&&/连续/.test(r.EXPLANATION||''))return;
+    var k=[r.TRADE_DATE,r.SECUCODE,r.OPERATEDEPT_NAME,r.TRADE_ID,r.BUY,r.SELL].join('|');
+    if(seen[k])return;seen[k]=1;out.push(r);
+  });
+  DETAIL_CACHE[key]=out;
+  return out;
+}
+async function openDrawer(key){
+  var o=state.rows.find(function(x){return x.key===key});
+  if(!o)return;
+  state.selected=o;
+  var span=state.start===state.end?state.start:(state.start+' ~ '+state.end);
+  $('drawer').classList.add('open');
+  $('dTitle').textContent=(o.cls.type==='hot'?o.cls.label+' · ':'')+o.short+' · '+span;
+  $('dMeta').innerHTML='区间买入 <b class="red">'+fmtMoney(o.buy)+'</b> · 卖出 <b class="green">'+fmtMoney(o.sell)+'</b> · 净买入 <b class="'+(o.net>=0?'red':'green')+'">'+fmtMoney(o.net)+'</b> · 全称：'+esc(o.name);
+  $('dErr').innerHTML='';$('dBody').innerHTML='<tr><td colspan="8" class="empty">加载席位明细…</td></tr>';
+  try{
+    var all=await loadDetails();
+    var mine=all.filter(function(r){
+      var nm=r.OPERATEDEPT_NAME||'';
+      var codeHit=o.code&&o.code!=='0'&&String(r.OPERATEDEPT_CODE)===String(o.code);
+      return codeHit||nm===o.name||nm===o.short||(r.ORG_NAME_ABBR&&r.ORG_NAME_ABBR===o.short);
+    }).sort(function(a,b){return (b.TRADE_DATE||'').localeCompare(a.TRADE_DATE||'')||(num(b.BUY)-num(a.BUY))});
+    if(!mine.length){$('dBody').innerHTML='<tr><td colspan="8" class="empty">该区间未匹配到单日榜明细，可尝试取消「仅统计单日榜」</td></tr>';return}
+    var tb=0,ts=0;
+    $('dBody').innerHTML=mine.map(function(r){
+      var buy=num(r.BUY),sell=num(r.SELL),net=num(r.NET);tb+=buy;ts+=sell;
+      var ch=num(r.CHANGE_RATE);
+      var prob=(r.RISE_PROBABILITY_3DAY!=null&&num(r.TOTAL_BUYER_SALESTIMES_3DAY)>=10)
+        ? num(r.RISE_PROBABILITY_3DAY).toFixed(1)+'% <span style="color:var(--ink-3)">('+num(r.TOTAL_BUYER_SALESTIMES_3DAY)+'次)</span>'
+        : '<span style="color:var(--ink-3)">样本不足</span>';
+      return '<tr><td>'+esc((r.TRADE_DATE||'').slice(0,10))+'</td>'+
+        '<td class="left"><b>'+esc(r.SECURITY_CODE)+'</b> '+esc(r.SECURITY_NAME_ABBR||'')+'</td>'+
+        '<td class="'+(ch>=0?'red':'green')+'">'+fmtPct(ch)+'</td>'+
+        '<td class="red">'+(buy?fmtMoney(buy):'—')+'</td>'+
+        '<td class="green">'+(sell?fmtMoney(sell):'—')+'</td>'+
+        '<td class="'+(net>=0?'red':'green')+'" style="font-weight:600">'+fmtMoney(net)+'</td>'+
+        '<td>'+prob+'</td>'+
+        '<td class="left" style="max-width:280px;overflow:hidden;text-overflow:ellipsis" title="'+esc(r.EXPLANATION||'')+'">'+esc(r.EXPLANATION||'')+'</td></tr>';
+    }).join('');
+    $('dFoot').textContent='共 '+mine.length+' 条明细 · 买入合计 '+fmtMoney(tb)+' · 卖出合计 '+fmtMoney(ts)+' · 净额 '+fmtMoney(tb-ts)+'。3日胜率为该席位近3日买入后上涨概率（样本<10次不展示）。';
+  }catch(e){$('dErr').innerHTML='<div class="err">明细加载失败：'+esc(e.message)+'</div>';$('dBody').innerHTML=''}
+}
+function exportCSV(){
+  var rows=filteredRows();
+  if(!rows.length)return;
+  $('exportBtn').classList.add('loading-btn');
+  var head=['排名','营业部','简称','类型','游资/分类','买入总额(元)','卖出总额(元)','净买入(元)','净买占比(%)','买入上榜','卖出入榜','上榜天数','涉及个股'];
+  var lines=[head.join(',')];
+  rows.forEach(function(o,i){
+    var cells=[i+1,o.name,o.short,o.cls.type,o.cls.label,o.buy.toFixed(2),o.sell.toFixed(2),o.net.toFixed(2),o.ratio.toFixed(2),o.buyTimes,o.sellTimes,o.days,o.stockList.map(function(c){return c+' '+(o.stockNames[c]||'')}).join(' ')];
+    lines.push(cells.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(','));
+  });
+  lines.push('');
+  lines.push('"# 元数据 / 口径说明（供二次分析溯源）"');
+  lines.push('"# 数据截止时间：'+state.end+'；统计区间：'+state.start+' ~ '+state.end+'（'+(state.dates?state.dates.length:1)+'个交易日，'+periodLabel()+'）"');
+  lines.push('"# 筛选条件：'+filterDesc()+'；本表为当前筛选结果，共 '+rows.length+' 家 / '+head.length+' 个字段"');
+  lines.push('"# 单位规则：金额字段单位为人民币元；页面展示 ≥1亿显示「亿」保留2位小数，<1亿显示「万」取整；净买占比=净买入/(买入+卖出)×100%"');
+  lines.push('"# 颜色语义：红=买入/净流入/上涨，绿=卖出/净流出/下跌（A股惯例）"');
+  lines.push('"# 数据来源：东方财富数据中心 / 沪深交易所龙虎榜（T+0盘后发布）；游资别名为市场常用称呼，非交易所官方认定"');
+  lines.push('"# 免责声明：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。"');
+  var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='游资买卖排行榜_'+state.start+'_'+state.end+'.csv';a.click();
+  toast('已导出 '+rows.length+' 条，含口径与免责声明');
+  setTimeout(function(){URL.revokeObjectURL(a.href);$('exportBtn').classList.remove('loading-btn')},600);
+}
+
+/* ---------- 事件绑定 ---------- */
+Array.prototype.forEach.call($('periodSeg').querySelectorAll('button'),function(b){
+  b.onclick=function(){
+    Array.prototype.forEach.call($('periodSeg').querySelectorAll('button'),function(x){x.classList.remove('on')});
+    b.classList.add('on');state.period=b.getAttribute('data-p');
+    $('customRange').style.display=state.period==='custom'?'flex':'none';
+    if(state.period==='custom'&&!$('dEnd').value){$('dEnd').value=state.latest||'';$('dStart').value=addDays(state.latest||'',-10)}
+    loadAll();
+  };
+});
+$('applyRange').onclick=function(){if($('dStart').value&&$('dEnd').value)loadAll()};
+$('typeSel').onchange=function(){state.type=this.value;syncQuick();render()};
+$('dirSel').onchange=function(){state.dir=this.value;syncQuick();render()};
+$('daysSel').onchange=function(){state.daysMin=parseInt(this.value,10)||0;syncQuick();render()};
+$('kw').oninput=function(){state.kw=this.value;render()};
+Array.prototype.forEach.call(document.querySelectorAll('.quick .chip[data-q]'),function(b){
+  b.onclick=function(){
+    var q=b.getAttribute('data-q');
+    if(q==='hot'||q==='north'||q==='inst'){
+      var next=state.type===q?'all':q;state.type=next;$('typeSel').value=next;
+    }else if(q==='both'){
+      var nd=state.dir==='both'?'all':'both';state.dir=nd;$('dirSel').value=nd;
+    }else if(q==='d3'){
+      var n=state.daysMin>=3?0:3;state.daysMin=n;$('daysSel').value=String(n);
+    }
+    syncQuick();render();
+  };
+});
+$('resetBtn').onclick=resetFilters;
+function syncDensity(){
+  Array.prototype.forEach.call($('densitySeg').querySelectorAll('button'),function(b){
+    b.classList.toggle('on',(b.getAttribute('data-d')==='dense')===state.dense);
+  });
+  $('tbody').className=state.dense?'dense':'';
+}
+syncDensity();
+Array.prototype.forEach.call($('densitySeg').querySelectorAll('button'),function(b){
+  b.onclick=function(){
+    state.dense=b.getAttribute('data-d')==='dense';
+    lsSet('hm_dense',state.dense);
+    syncDensity();
+  };
+});
+Array.prototype.forEach.call(document.querySelectorAll('.table-scroll'),function(sc){sc.addEventListener('scroll',hideStockPop)});
+$('refreshBtn').onclick=function(){loadAll()};
+$('exportBtn').onclick=exportCSV;
+$('dClose').onclick=function(){$('drawer').classList.remove('open')};
+$('onlyDaily').onchange=function(){state.onlyDaily=this.checked;if(state.selected)openDrawer(state.selected.key)};
+document.addEventListener('keydown',function(e){if(e.key==='Escape')$('drawer').classList.remove('open')});
+$('aliasText').value=getAlias().join('\n');
+$('saveAliases').onclick=function(){
+  var arr=$('aliasText').value.split('\n').map(function(x){return x.trim()}).filter(function(x){return x.indexOf('=')>0});
+  lsSet('hm_aliases',arr);state.rows.forEach(function(o){o.cls=classify(o.short+' '+o.name)});render();
+  alert('别名库已保存（共 '+arr.length+' 条）');
+};
+$('resetAliases').onclick=function(){lsSet('hm_aliases',DEFAULT_ALIAS.slice());$('aliasText').value=DEFAULT_ALIAS.join('\n');loadAll()};
+if(/[?&]embed=1/.test(location.search)){
+  window.__rtReport=function(){try{window.parent.postMessage({type:'rt-height',h:Math.ceil(document.documentElement.scrollHeight)},'*')}catch(e){}};
+  window.addEventListener('load',window.__rtReport);
+  window.addEventListener('resize',window.__rtReport);
+  setTimeout(window.__rtReport,800);
+}
+loadAll();
+})();
+</script>
+</body>
+</html>

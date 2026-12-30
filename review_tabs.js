@@ -18,7 +18,7 @@
   var page = root.getAttribute('data-page') || '';
   var label = root.getAttribute('data-label') || '复盘页';
   var base = window.__SR__ || location.pathname.substring(0, location.pathname.lastIndexOf('/') + 1);
-  var ASSET_VERSION = '20261211d';
+  var ASSET_VERSION = '20261230a';
 
   // 按页面文件名的 Tab 配置；未匹配的页面退化为「原报告 + data-label 单页」
   var TABS = {
@@ -26,7 +26,8 @@
       originLabel: '投研信息',
       extra: [
         { label: '5步执行闸门', page: 'review_checklist.html' },
-        { label: '板块资金', page: 'sector_flow.html' }
+        { label: '板块资金', page: 'sector_flow.html' },
+        { label: '游资排行榜', page: 'hot-money-leaderboard.html' }
       ]
     }
   };
