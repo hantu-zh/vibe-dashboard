@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -211,6 +209,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
 .mode.on[data-mode="off"]{color:var(--muted);background:#1b2c3d;border-color:var(--line2)}
 .verdict{font-weight:600}
 .verdict.gate{border-color:rgba(245,166,35,.65);background:rgba(245,166,35,.1);color:var(--amber)}
+.ab-gate{font-size:12px;font-weight:700;color:var(--danger);background:rgba(255,91,107,.12);border:1px solid rgba(255,91,107,.45);border-radius:4px;padding:4px 9px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -294,6 +293,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
 
   <section class="alert-bar ok" id="alertBar">
     <div class="ab-lamp ok" id="abLamp"><span class="dot"></span><span id="abLampTxt">监控中 · 未熔断</span></div>
+    <div class="ab-gate" id="abGate" style="display:none"></div>
     <div class="ab-huge"><span>最大不利浮亏 MAE</span><b id="abMae">-¥0</b></div>
     <div class="ab-kv"><span>当前敞口 / 占净值</span><b id="abExpo">0 手 · 0%</b></div>
     <div class="ab-kv"><span>再跌 5% 潜在浮亏</span><b id="abPot" class="amber">-¥0</b></div>
@@ -356,6 +356,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
           <div class="sec-row"><span>行业 PB · 家数</span><b id="secPb">—</b></div>
           <div class="sec-row"><span>本股 20 日</span><b id="secChg">—</b></div>
         </div>
+        <div class="fin-alert calm" id="secVerdict" style="margin:8px 12px 6px">—</div>
         <div class="sec-note" id="secNote">—</div>
       </div>
     </aside>
@@ -747,6 +748,17 @@ function draw(){
   }
   ctx.fillStyle='#54778f'; ctx.fillText(hi.toFixed(2)+' 区间高点',L,12);
   ctx.fillText(lo.toFixed(2)+' 区间低点',w-R-82,12);
+  /* 价位区色带（背景）：边界 = 熔断中→熔断均价；未熔断→下一层加仓价 */
+  const curPrice=bars[bars.length-1].c;
+  const boundP=(active.triggered && active.breakerIdx>=0)?st[active.breakerIdx].avg:+((curPrice-cfg.step).toFixed(2));
+  const bandOn=isFinite(boundP) && boundP>minP && boundP<maxP;
+  const yB=bandOn?Y(boundP):0;
+  if(bandOn && active.triggered){
+    ctx.fillStyle='rgba(245,166,35,.06)';
+    ctx.fillRect(L,T,pw,Math.max(0,yB-T));
+    ctx.fillStyle='rgba(255,91,107,.12)';
+    ctx.fillRect(L,yB,pw,Math.max(0,T+ph-yB));
+  }
   (active.triggers||[]).forEach(ti=>{
     const x1=X(ti), x2=X(Math.min(bars.length-1,ti+cfg.cooldown));
     ctx.fillStyle='rgba(255,91,107,.07)'; ctx.fillRect(x1,T,Math.max(1,x2-x1),ph);
@@ -800,6 +812,36 @@ function draw(){
     const gl=ghost.layers[active.layers.length], x=X(gl.idx), y=Y(gl.price)+8;
     ctx.fillStyle='#54778f';ctx.font='10px sans-serif';ctx.fillText('灰叉 = 被熔断拦截的加仓提示',x-6,y+26);
     ctx.font='11px '+getComputedStyle(document.body).getPropertyValue('--mono');
+  }
+  if(bandOn){
+    ctx.font='10px sans-serif';
+    if(active.triggered){
+      ctx.strokeStyle='rgba(255,91,107,.65)';ctx.lineWidth=1;ctx.setLineDash([5,4]);
+      ctx.beginPath();ctx.moveTo(L,yB);ctx.lineTo(w-R,yB);ctx.stroke();ctx.setLineDash([]);
+      const topLb='▲ 均价上方 · 收盘收复 '+boundP.toFixed(2)+' 才解除冷却（期间仍禁止加仓）';
+      const botLb='▼ 熔断区 / 严禁加仓（均价 '+boundP.toFixed(2)+' 下方）';
+      const tw=Math.max(ctx.measureText(topLb).width,ctx.measureText(botLb).width)+10;
+      ctx.fillStyle='rgba(6,18,30,.72)'; ctx.fillRect(L+2,T+2,tw,14); ctx.fillRect(L+2,T+ph-16,tw,14);
+      ctx.fillStyle='rgba(245,166,35,.95)'; ctx.fillText(topLb,L+6,T+13);
+      ctx.fillStyle='rgba(255,91,107,.98)'; ctx.fillText(botLb,L+6,T+ph-5);
+    } else {
+      ctx.strokeStyle='rgba(245,166,35,.55)';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(L,yB);ctx.lineTo(w-R,yB);ctx.stroke();ctx.setLineDash([]);
+      const lb='下一层加仓价 '+boundP.toFixed(2)+'（跌破即触发加仓 · 敞口扩张）';
+      const lw=ctx.measureText(lb).width+10;
+      const ly=Math.min(T+ph-18,Math.max(T+20,yB+4));
+      ctx.fillStyle='rgba(6,18,30,.75)'; ctx.fillRect(L+2,ly,lw,14);
+      ctx.fillStyle='rgba(245,166,35,.95)'; ctx.fillText(lb,L+6,ly+11);
+    }
+    const yC=Y(curPrice);
+    ctx.strokeStyle='rgba(43,212,232,.85)';ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(L,yC);ctx.lineTo(w-R,yC);ctx.stroke();
+    const dist=(curPrice/boundP-1)*100;
+    const cLb='现价 '+curPrice.toFixed(2)+' · 距'+(active.triggered?'均价':'加仓价')+' '+(dist>=0?'+':'')+dist.toFixed(2)+'%';
+    const cw=ctx.measureText(cLb).width+10;
+    const cy=(yC<T+34)?(yC+3):(yC-18);
+    ctx.fillStyle='#2bd4e8'; ctx.fillRect(w-R-cw-6,cy,cw,15);
+    ctx.fillStyle='#04161d'; ctx.fillText(cLb,w-R-cw-1,cy+11);
   }
   const sc=document.getElementById('subChart'), S=resizeCanvas(sc);
   const sctx=S.ctx, sw=S.w, sh=S.h, sl=52, sr=62, stp=20, sb=22, spw=sw-sl-sr, sph=sh-stp-sb;
@@ -897,6 +939,9 @@ function draw(){
   const auxState=active.triggered?st[active.breakerIdx].aux:last.aux;
   const hits=hitState.filter(Boolean).length;
   const conf=active.triggered?st[active.breakerIdx].confidence:last.confidence;
+  const lossLimitEarly=Math.max(1,cfg.equity*cfg.lossRatio);
+  const lossPctNow=Math.max(0,active.mae)/lossLimitEarly*100;
+  const risky=!active.triggered && mode!=='off' && (last.lots>0 || lossPctNow>=40 || !!finGate || !!auxState[0]);
   const price=bars[bars.length-1].c;
   const openLots=active.closed?0:last.lots;
   const pot10=openLots*price*0.02*100, pot20=openLots*price*0.05*100;
@@ -928,8 +973,8 @@ function draw(){
   const dtf=t=>{const p=n=>String(n).padStart(2,'0');return p(t.getMonth()+1)+'-'+p(t.getDate());};
   const lastTr=active.lastTriggerIdx>=0&&bars[active.lastTriggerIdx]?dtf(bars[active.lastTriggerIdx].t):'';
   const kStateEl=document.getElementById('kState');
-  kStateEl.textContent=mode==='off'?'熔断未启用':(active.triggered?(active.closed?'已熔断 · 已平仓':'已触发 · 禁止加仓'):'监控中 · 未熔断');
-  kStateEl.style.color=mode==='off'?'var(--muted)':(active.triggered?'var(--danger)':'var(--down)');
+  kStateEl.textContent=mode==='off'?'熔断未启用':(active.triggered?(active.closed?'已熔断 · 已平仓':'已触发 · 禁止加仓'):(risky?'预警待发 · 未熔断':'监控中 · 未熔断'));
+  kStateEl.style.color=mode==='off'?'var(--muted)':(active.triggered?'var(--danger)':(risky?'var(--amber)':'var(--down)'));
   const posTxt=last.lots>0?'当前持仓 '+last.lots.toFixed(2)+' 手':'当前空仓';
   document.getElementById('kStateNote').textContent=mode==='off'?'熔断未启用':(active.episodes?'历史触发 '+active.episodes+' 次 · 最近 '+lastTr+' · '+(active.triggered?({close:'已平仓',reduce_half:'已减半',hold:'冻结持仓'}[mode]):'当前波段未熔断 · '+posTxt):'六项核心命中 ≥2 即触发');
   document.getElementById('kMae').textContent=fmtUSD(-active.mae);
@@ -980,10 +1025,17 @@ function draw(){
   document.getElementById('cmpAlert').textContent='结论：熔断把最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 压降到 '+fmtUSD(-active.mae)+'（削减 '+cutPct.toFixed(1)+'%），峰值敞口由 '+peakG.toFixed(2)+' 手截到 '+peakA.toFixed(2)+' 手。';
   const abL=document.getElementById('abLamp');
   if(abL){
-    const abCls=mode==='off'?'ok':(active.triggered?'danger':(last.lots>0?'warn':'ok'));
+    const abCls=mode==='off'?'ok':(active.triggered?'danger':(risky?'warn':'ok'));
     abL.className='ab-lamp '+abCls;
     document.getElementById('alertBar').className='alert-bar '+abCls;
-    document.getElementById('abLampTxt').textContent=mode==='off'?'熔断已关闭（敞口无上限）':(active.triggered?(active.closed?'已熔断 · 已平仓':'熔断中 · 禁止加仓'):(last.lots>0?'持仓中 · 未熔断（敞口扩张中）':'监控中 · 未熔断'));
+    document.getElementById('abLampTxt').textContent=mode==='off'?'熔断已关闭（敞口无上限）':(active.triggered?(active.closed?'已熔断 · 已平仓':'熔断中 · 禁止加仓'):(risky?'预警待发 · 未熔断':'监控中 · 未熔断'));
+    const abGateEl=document.getElementById('abGate');
+    if(abGateEl){
+      if(finGate){ abGateEl.style.display='inline-block'; abGateEl.textContent='⚠ 基本面未确认'; abGateEl.title='⚠ 基本面未确认：'+finGate+' → 禁止放宽熔断 / 禁止翻倍加仓'; }
+      else abGateEl.style.display='none';
+    }
+    const riskWhy=[]; if(lossPctNow>=40) riskWhy.push('亏损限额占用 '+lossPctNow.toFixed(1)+'%'); if(finGate) riskWhy.push('基本面：'+finGate); if(auxState[0]) riskWhy.push('价格位于 MA20/60 下方'); if(last.lots>0) riskWhy.push('持仓中 '+last.lots.toFixed(2)+' 手');
+    document.getElementById('abLamp').title=riskWhy.length?('预警依据：'+riskWhy.join('；')):'';
     document.getElementById('abMae').textContent=fmtUSD(-active.mae);
     document.getElementById('abExpo').textContent=last.lots.toFixed(2)+' 手 · 占净值 '+(last.lots*price*100/Math.max(1,cfg.equity)*100).toFixed(1)+'%';
     document.getElementById('abPot').textContent=fmtUSD(-(refLots*price*0.05*100));
@@ -994,10 +1046,10 @@ function draw(){
   /* ===== 强提醒联动 v3 ===== */
   const sigEl=document.getElementById('signalBig');
   if(sigEl){
-    const cls=mode==='off'?'ok':(active.triggered?'danger':(last.lots>0?'warn':'ok'));
+    const cls=mode==='off'?'ok':(active.triggered?'danger':(risky?'warn':'ok'));
     sigEl.className='signal-big '+cls;
-    document.getElementById('signalTxt').textContent=mode==='off'?'⚪ 熔断已关闭 · 不拦截':(active.triggered?(active.closed?'🔴 已熔断 · 本波已平仓':'🔴 熔断中 · 禁止加仓'):(last.lots>0?'🟠 观察 · 持仓中未触发':'⚪ 观察 · 未触发熔断'));
-    document.getElementById('signalScore').textContent=hits+' / 6 命中 · 置信 '+Math.round(conf*100)+'%';
+    document.getElementById('signalTxt').textContent=mode==='off'?'⚪ 熔断已关闭 · 不拦截':(active.triggered?(active.closed?'🔴 已熔断 · 本波已平仓':'🔴 熔断中 · 禁止加仓'):(risky?'🟠 预警待发 · 未熔断':'⚪ 观察 · 未触发熔断'));
+    document.getElementById('signalScore').textContent=hits+'/6 · 置信 '+Math.round(conf*100)+'%'; sigEl.title=risky?('预警依据：'+(lossPctNow>=40?'亏损限额占用 '+lossPctNow.toFixed(1)+'%；':'')+(finGate?'基本面 '+finGate+'；':'')+(auxState[0]?'价格位于 MA20/60 下方；':'')+(last.lots>0?'当前持仓 '+last.lots.toFixed(2)+' 手':'')):'';
     document.getElementById('sidePanel').className='panel '+cls;
     document.getElementById('expoPanel').className='panel '+(cls==='ok'?'warn':cls);
   }
@@ -1132,7 +1184,7 @@ function renderFin(rows,pe,pb){
   if(cur.JYXJLYYSR!=null&&cur.JYXJLYYSR<0) warns.push('经营现金流/营收为负');
   finGate=warns.length?warns.join('；'):'';
   document.getElementById('finPanel').className='panel '+(warns.length?'warn':'');
-  if(warns.length){ al.className='fin-alert'; al.textContent='⚠ 加仓前提警示：'+warns.join('；')+' → 基本面未确认改善，禁止放宽熔断'; }
+  if(warns.length){ al.className='fin-alert'; al.textContent='⚠ 基本面未确认：'+warns.join('；')+' → 禁止放宽熔断 / 禁止翻倍加仓'; }
   else { al.className='fin-alert calm'; al.textContent='✓ 规则检查未触发财务雷区（净利/营收转负、负债率>60%、ROE<5%、经营现金流<0）；基本面不构成放宽熔断的理由'; }
   try{scheduleDraw();}catch(e){}
   setT('finNote','来源：东财 F10 主要指标（'+(cur.REPORT_DATE_NAME||'')+'，累计口径）+ 腾讯实时估值。迷你走势 = 近 '+rows.length+' 期 ROE / 营收同比 / 净利同比（旧→新）。');
@@ -1163,6 +1215,8 @@ async function renderSector(boards, pe, pb){
   if(!hit){
     peEl.textContent='—'; pctEl.textContent='—'; pbEl.textContent='—';
     setT('secNote','行业估值表暂不可用（东财行业估值接口未返回匹配行业）。行业：'+indName+'。');
+    const sv0=document.getElementById('secVerdict');
+    if(sv0){ sv0.className='fin-alert'+(finGate?'':' calm'); sv0.textContent=finGate?('⚠ 个股财务走弱（'+finGate+'）→ 禁止放宽熔断 / 禁止翻倍加仓'):'行业估值暂不可用；基本面未触发雷区，按熔断纪律执行'; }
   } else {
     const peInd=hit.PE_TTM;
     if(pe){
@@ -1175,6 +1229,14 @@ async function renderSector(boards, pe, pb){
     pctEl.className='b '+(pct>=70?'a':(pct<30?'g':''));
     pbEl.textContent=(hit.PB_MRQ!=null?Number(hit.PB_MRQ).toFixed(1)+'x':'—')+' · '+(hit.NUM||'—')+' 家'+(hit.LOSS_COUNT?'（'+hit.LOSS_COUNT+' 亏）':'');
     setT('secNote','东财行业估值「'+hit.BOARD_NAME+'」'+md+' 整体法 PE_TTM；分位=该行业在全部 '+day.length+' 个申万行业中的位置。同业个股名单需 push2 成分接口（不可达），暂只做行业级对比。');
+    const sv=document.getElementById('secVerdict');
+    if(sv){
+      const cheap=pct<30, weak=!!finGate;
+      if(cheap&&weak){ sv.className='fin-alert'; sv.textContent='⚠ 板块位置低（'+pct.toFixed(0)+'% 分位），但个股财务走弱（'+finGate+'）→ 仅可防守，不可进攻：不加倍、不放宽熔断'; }
+      else if(cheap&&!weak){ sv.className='fin-alert calm'; sv.textContent='✓ 板块估值低位（'+pct.toFixed(0)+'% 分位）且基本面未触发雷区 → 可按纪律加仓，但仍受熔断约束'; }
+      else if(!cheap&&weak){ sv.className='fin-alert'; sv.textContent='⚠ 板块估值不便宜（'+pct.toFixed(0)+'% 分位）+ 个股财务走弱（'+finGate+'）→ 禁止放宽熔断'; }
+      else { sv.className='fin-alert calm'; sv.textContent='板块估值偏高（'+pct.toFixed(0)+'% 分位）、基本面未触发雷区 → 严格按熔断纪律执行，不加倍'; }
+    }
   }
   if(bars.length>21){
     const r=(bars[bars.length-1].c/bars[bars.length-21].c-1)*100;
