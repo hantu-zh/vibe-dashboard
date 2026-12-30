@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -113,6 +111,18 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
 .ac-row{display:flex;gap:6px;margin-bottom:6px}
 .ac-row input,.ac-row select{background:#081826;color:var(--text);border:1px solid var(--line2);border-radius:4px;padding:5px 6px;font-size:12px;min-width:0;font-family:inherit}
 .ac-row input{flex:1}.ac-row select{flex:0 0 auto}
+.quote-panel{margin-bottom:12px;border-color:#2a4060;background:linear-gradient(180deg,rgba(43,212,232,.07),rgba(13,21,38,0) 60%),var(--panel,#0c1a2b);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.quote-body{padding:12px 14px 10px}
+.quote-bottom{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+.quote-panel .ac-row{margin-bottom:0;flex:1 1 420px;align-items:center}
+.quote-panel .ac-row input{font-size:15px;padding:9px 12px;font-weight:600;letter-spacing:.5px;border-color:#33507a}
+.quote-panel .ac-row input:focus{outline:none;border-color:var(--cyan)}
+.quote-panel .ac-row select{font-size:13px;padding:9px 8px;border-color:#33507a}
+.quote-panel .ac-row .btn{padding:9px 18px;font-size:13px;font-weight:600}
+.quote-panel .ac-row .chip{padding:9px 12px;align-self:center}
+.quote-panel .ac-row{gap:8px}
+.quote-panel .hintline{margin:8px 0 0}
+@media (max-width:700px){.quote-panel .ac-row{flex-wrap:wrap}.quote-panel .ac-row input{flex:1 1 100%}}
 </style>
 </head>
 <body>
@@ -170,6 +180,29 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
     <span class="sub">输入 A 股代码加载真实行情（腾讯 日K / 周K / 15分K，前复权）· 把「加仓提示」改判为风险信号 · <a href="martingale_breaker.html" style="color:var(--cyan)">黄金示例版 →</a></span>
     <button class="chip side-toggle" id="btnPanel">判定面板 ▾</button>
   </div>
+
+  <section class="panel quote-panel" id="quotePanel">
+    <div class="panel-hd"><h2>🔍 看任意 A 股 · 输入代码加载行情</h2><span class="right tag">腾讯前复权 · 日K / 周K / 15分</span></div>
+    <div class="quote-body">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:7px">在下面输入 <b>6 位股票代码</b>（如 600519 贵州茅台 / 000001 平安银行 / 300750 宁德时代；指数加前缀 sh000001 上证 / sz399001 深证），选周期后回车或点「加载行情」，整页按这只股票重算。</div>
+          <div class="ac-row">
+            <input type="text" id="acCode" value="600519" placeholder="代码：600519 / 000001 / 300750 / sh000001" spellcheck="false">
+            <select id="acPeriod"><option value="day">日K</option><option value="week">周K</option><option value="m15">15分</option></select>
+            <button class="btn on" id="btnLoadA">加载行情</button>
+            <button class="chip" id="btnData">CSV</button>
+          </div>
+          <p class="hintline" id="acMsg">回车或点「加载行情」；数据源：腾讯行情（前复权），仅供看盘与机制演示。</p>
+          <div id="dataBox" style="display:none;margin-top:8px">
+            <input type="file" id="fileCsv" accept=".csv,.txt" style="font-size:11px;color:var(--muted);max-width:100%">
+            <textarea id="taCsv" rows="4" spellcheck="false" placeholder="或粘贴 CSV：时间,开,高,低,收" style="width:100%;margin-top:6px;background:#081826;color:var(--text);border:1px solid var(--line2);border-radius:4px;padding:6px;font:11px/1.5 monospace;resize:vertical"></textarea>
+            <div class="btnrow" style="margin-top:6px">
+              <button class="btn" id="btnApply">应用到看板</button>
+              <span id="dataMsg" style="font-size:11px;color:var(--dim);align-self:center"></span>
+            </div>
+          </div>
+          <p class="hintline">当前：<b id="dataName">贵州茅台 600519 日K</b><br>1 手 = 100 股、无杠杆；净值按「至少可买 10 手」自动取整；步长按现价百分比计；「无熔断」为不限敞口的理论推演。</p>
+    </div>
+  </section>
 
   <section class="kpis">
     <div class="kpi">
@@ -245,28 +278,6 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
           <div class="cond" style="margin-top:4px"><span class="tip" title="口径：0.40 + 0.10×核心命中数 + 0.10×辅助因子确认数，上限 100%。表示「禁止加仓」的证据强度，不是价格涨跌概率预测">「禁止加仓」置信度</span><b id="confVal">0%</b></div>
           <div class="cond"><span>冷却期 <b>12</b> 根 · 状态</span><b id="coolVal">未触发</b></div>
           <p class="hintline" id="coolNote">冷却期内仍可减仓 / 止损；解除条件：收盘收复熔断均价且趋势因子解除。</p>
-        </div>
-
-        <div class="sec">
-          <div class="sec-title">A 股行情（输入代码加载真实 K 线）</div>
-          <div class="ac-row">
-            <input type="text" id="acCode" value="600519" placeholder="600519 / 000001 / sz300750 / sh000001" spellcheck="false">
-            <select id="acPeriod"><option value="day">日K</option><option value="week">周K</option><option value="m15">15分</option></select>
-          </div>
-          <div class="btnrow">
-            <button class="btn on" id="btnLoadA">加载行情</button>
-            <button class="chip" id="btnData">CSV / 粘贴</button>
-          </div>
-          <p class="hintline" id="acMsg">回车或点「加载行情」；数据源：腾讯行情（前复权），仅供看盘与机制演示。</p>
-          <div id="dataBox" style="display:none;margin-top:8px">
-            <input type="file" id="fileCsv" accept=".csv,.txt" style="font-size:11px;color:var(--muted);max-width:100%">
-            <textarea id="taCsv" rows="4" spellcheck="false" placeholder="或粘贴 CSV：时间,开,高,低,收" style="width:100%;margin-top:6px;background:#081826;color:var(--text);border:1px solid var(--line2);border-radius:4px;padding:6px;font:11px/1.5 monospace;resize:vertical"></textarea>
-            <div class="btnrow" style="margin-top:6px">
-              <button class="btn" id="btnApply">应用到看板</button>
-              <span id="dataMsg" style="font-size:11px;color:var(--dim);align-self:center"></span>
-            </div>
-          </div>
-          <p class="hintline">当前：<b id="dataName">贵州茅台 600519 日K</b><br>1 手 = 100 股、无杠杆；净值按「至少可买 10 手」自动取整；步长按现价百分比计；「无熔断」为不限敞口的理论推演。</p>
         </div>
 
         <div class="sec">
