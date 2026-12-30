@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -185,16 +183,31 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
 .alert-bar.danger{background:linear-gradient(90deg,#2c0b0b,#170e13 50%,#0d1720);border-color:rgba(255,91,107,.65);border-left-color:var(--danger);box-shadow:0 0 20px rgba(255,91,107,.24)}
 .ab-lamp{padding:6px 14px;border-radius:999px;font-size:15px}
 .ab-lamp.ok{animation:none}
+.ab-lamp.gate{color:#fff;background:var(--danger);border-color:var(--danger);animation:pulse 1.3s infinite;box-shadow:0 0 14px rgba(255,91,107,.45)}
+.alert-bar.gate{background:linear-gradient(90deg,#3a0d0d,#141a22 55%,#0d1720);border-color:rgba(229,57,53,.85);border-left-color:var(--danger);box-shadow:0 0 22px rgba(229,57,53,.28)}
+.alert-bar.gate .ab-huge b{font-size:26px;color:#ff5252}
+.alert-bar.gate .ab-huge span{color:#ffab91}
+.ab-kv b.cy{color:var(--cyan);font-size:15px}
+.peer-tb{width:100%;border-collapse:collapse;margin:4px 12px 2px;width:calc(100% - 24px);font-size:11px}
+.peer-tb th,.peer-tb td{padding:3px 2px;border-bottom:1px solid #16283a;text-align:left;white-space:nowrap}
+.peer-tb th{color:var(--dim);font-weight:500}
+.peer-tb td.n{font-family:var(--mono);color:var(--text)}
+.peer-tb td.up{color:var(--up)} .peer-tb td.dn{color:var(--down)}
+.peer-tb tr.self td{color:#fff;font-weight:700}
+.peer-tb tr.self td.nm::after{content:' 本股';color:var(--cyan);font-size:9px;margin-left:2px}
+details.oos-d>summary{cursor:pointer;font-size:11px;color:var(--muted);padding:2px 0 6px;user-select:none}
+details.oos-d>summary:hover{color:var(--cyan)}
+.mark.hot{animation:pulse 1.4s infinite}
 .ab-huge{display:flex;flex-direction:column;line-height:1.15}
 .ab-huge span{font-size:10px;color:var(--muted);letter-spacing:.3px}
 .ab-huge b{font-family:var(--mono);font-size:21px;font-weight:800;color:var(--danger);letter-spacing:.3px}
 .ab-allow b{font-size:19px;font-weight:800}
 .panel.warn{border-color:rgba(245,166,35,.55);box-shadow:0 0 14px rgba(245,166,35,.12)}
 .panel.danger{border-color:rgba(255,91,107,.6);box-shadow:0 0 18px rgba(255,91,107,.18)}
-.signal-big{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:6px;margin-bottom:10px;font-weight:800;font-size:14px;border:1px solid var(--line2);background:#0c2131;color:var(--muted)}
+.signal-big{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;padding:10px 12px;border-radius:6px;margin-bottom:10px;font-weight:800;font-size:14px;border:1px solid var(--line2);background:#0c2131;color:var(--muted)}
 .signal-big.warn{color:var(--amber);border-color:rgba(245,166,35,.6);background:rgba(245,166,35,.1);animation:pulse 1.5s infinite}
 .signal-big.danger{color:var(--danger);border-color:rgba(255,91,107,.7);background:rgba(255,91,107,.13);animation:pulse 1.1s infinite}
-.signal-big b{font-family:var(--mono);font-size:13px}
+.signal-big b{font-family:var(--mono);font-size:13px;white-space:nowrap}
 .loss-box{padding:10px 14px 0;border-top:1px dashed #122e42;margin-top:8px}
 .loss-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-bottom:5px}
 .loss-row b{font-family:var(--mono);color:var(--text)}
@@ -299,6 +312,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
     <div class="ab-huge"><span>最大不利浮亏 MAE</span><b id="abMae">-¥0</b></div>
     <div class="ab-kv"><span>当前敞口 / 占净值</span><b id="abExpo">0 手 · 0%</b></div>
     <div class="ab-kv"><span>再跌 5% 潜在浮亏</span><b id="abPot" class="amber">-¥0</b></div>
+    <div class="ab-kv"><span>标的 / 现价</span><b id="abSym" class="cy">—</b></div>
     <div class="ab-kv ab-allow"><span>当前允许加仓</span><b id="abAllow" class="green">—</b></div>
     <div class="ab-note" id="abNote">—</div>
   </section>
@@ -357,6 +371,10 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
           <div class="sec-row"><span>行业 PE 分位</span><b id="secPct">—</b></div>
           <div class="sec-row"><span>行业 PB · 家数</span><b id="secPb">—</b></div>
           <div class="sec-row"><span>本股 20 日</span><b id="secChg">—</b></div>
+          <table class="peer-tb" id="peerTable" style="display:none">
+            <thead><tr><th>同行</th><th>涨跌</th><th>PE</th><th>市值</th></tr></thead>
+            <tbody id="peerBody"></tbody>
+          </table>
         </div>
         <div class="fin-alert calm" id="secVerdict" style="margin:8px 12px 6px">—</div>
         <div class="sec-note" id="secNote">—</div>
@@ -506,6 +524,8 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
       <div class="right"><button class="chip" id="btnCsv">导出 CSV</button></div>
     </div>
     <div class="bottom-body">
+      <details class="oos-d" open>
+      <summary>点击折叠 / 展开 5 情景明细表 ▾</summary>
       <div class="oos-wrap">
       <table class="oos" id="oosTable">
         <thead><tr><th>情景</th><th>峰值手数</th><th>无熔断 MAE</th><th>有熔断 MAE</th><th>尾部削减</th><th>触发次数</th><th>误杀</th><th>结论 / 备注</th></tr></thead>
@@ -518,6 +538,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
         </tbody>
       </table>
       </div>
+      </details>
       <p style="margin:8px 0 0;font-size:11px;color:var(--dim)"><b>误杀定义</b>：熔断触发后 12 根冷却期内收盘价收复「熔断时均价」，且「无熔断」方案最终盈利——用于量化截断尾部的保险成本；1/5 情景出现误杀属于可接受代价。<b>熔断是截断尾部，不是提高胜率</b>；它不预测顶底，只限制行为：输出「当前处于连续否定状态，禁止新增敞口；已有敞口上限 X，若再跌 Y 则强平」。</p>
     </div>
   </section>
@@ -944,6 +965,7 @@ function draw(){
   const lossLimitEarly=Math.max(1,cfg.equity*cfg.lossRatio);
   const lossPctNow=Math.max(0,active.mae)/lossLimitEarly*100;
   const risky=!active.triggered && mode!=='off' && (last.lots>0 || lossPctNow>=40 || !!finGate || !!auxState[0]);
+  const gateOn=!active.triggered && mode!=='off' && !!finGate;
   const price=bars[bars.length-1].c;
   const openLots=active.closed?0:last.lots;
   const pot10=openLots*price*0.02*100, pot20=openLots*price*0.05*100;
@@ -975,8 +997,8 @@ function draw(){
   const dtf=t=>{const p=n=>String(n).padStart(2,'0');return p(t.getMonth()+1)+'-'+p(t.getDate());};
   const lastTr=active.lastTriggerIdx>=0&&bars[active.lastTriggerIdx]?dtf(bars[active.lastTriggerIdx].t):'';
   const kStateEl=document.getElementById('kState');
-  kStateEl.textContent=mode==='off'?'熔断未启用':(active.triggered?(active.closed?'已熔断 · 已平仓':'已触发 · 禁止加仓'):(risky?'预警待发 · 未熔断':'监控中 · 未熔断'));
-  kStateEl.style.color=mode==='off'?'var(--muted)':(active.triggered?'var(--danger)':(risky?'var(--amber)':'var(--down)'));
+  kStateEl.textContent=mode==='off'?'熔断未启用':(active.triggered?(active.closed?'已熔断 · 已平仓':'已触发 · 禁止加仓'):(gateOn?'红色预警 · 禁止放宽熔断':(risky?'预警待发 · 未熔断':'监控中 · 未熔断')));
+  kStateEl.style.color=mode==='off'?'var(--muted)':(active.triggered||gateOn?'var(--danger)':(risky?'var(--amber)':'var(--down)'));
   const posTxt=last.lots>0?'当前持仓 '+last.lots.toFixed(2)+' 手':'当前空仓';
   document.getElementById('kStateNote').textContent=mode==='off'?'熔断未启用':(active.episodes?'历史触发 '+active.episodes+' 次 · 最近 '+lastTr+' · '+(active.triggered?({close:'已平仓',reduce_half:'已减半',hold:'冻结持仓'}[mode]):'当前波段未熔断 · '+posTxt):'六项核心命中 ≥2 即触发');
   document.getElementById('kMae').textContent=fmtUSD(-active.mae);
@@ -991,10 +1013,10 @@ function draw(){
   const base0=bars.length?bars[0].c:1;
   document.getElementById('tkDrop').textContent=((price/base0-1)*100).toFixed(2)+'%';
   document.getElementById('tkRange').textContent=hi.toFixed(2)+' / '+lo.toFixed(2);
-  const tk=document.getElementById('tkState');tk.textContent=active.triggered?(active.closed?'已平仓':'熔断中'):'监控中';tk.className='badge'+(active.triggered?' alert':'');
+  const tk=document.getElementById('tkState');tk.textContent=active.triggered?(active.closed?'已平仓':'熔断中'):(gateOn?'红色预警':'监控中');tk.className='badge'+((active.triggered||gateOn)?' alert':'');
   document.getElementById('sideScore').textContent=hits+' / 6 命中 · 置信度 '+Math.round(conf*100)+'%';
-  ['m1','m2','m3','m4','m5','m6'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=hitState[k]?'✔ 命中':'✕ 未命中';e.className='mark '+(hitState[k]?'ok':'no');});
-  ['a1','a2','a3'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=auxState[k]?'✔ 确认':'✕ 未确认';e.className='mark '+(auxState[k]?'aux':'no');});
+  ['m1','m2','m3','m4','m5','m6'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=hitState[k]?'❌ 命中':'✔ 未命中';e.className='mark '+(hitState[k]?'ok hot':'no');});
+  ['a1','a2','a3'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=auxState[k]?'❌ 确认':'✔ 未确认';e.className='mark '+(auxState[k]?'aux hot':'no');});
   document.getElementById('confVal').textContent=Math.round(conf*100)+'%';
   const coolEl=document.getElementById('coolVal');
   const remain=active.breakerIdx>=0?Math.max(0,active.breakerIdx+cfg.cooldown-(bars.length-1)):0;
@@ -1024,13 +1046,13 @@ function draw(){
   document.getElementById('cmpGood').textContent=fmtUSD(-active.mae);
   document.getElementById('cmpText').innerHTML='同一路径下：无熔断累计 <b>'+ghost.last.lots.toFixed(2)+' 手</b>；启用熔断后 <b>'+last.lots.toFixed(2)+' 手</b>，拦截 <b>'+active.blocked+'</b> 次加仓，最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 收敛至 '+fmtUSD(-active.mae)+'。<br>'+(!hasPos?'若未熔断，再跌 2% / 5% 浮亏约 <b>'+fmtUSD(-refPot2)+' / '+fmtUSD(-refPot5)+'</b>。':'若当前持仓再跌 2% / 5%，新增浮亏 <b>'+fmtUSD(-pot10)+' / '+fmtUSD(-pot20)+'</b>。')+'核心不是预测底部，而是<b>在判断被连续证伪时强行停止放大敞口</b>。';
   document.getElementById('cmpAlert').className='fin-alert'+(cutPct>=30?' calm':'');
-  document.getElementById('cmpAlert').textContent='结论：熔断把最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 压降到 '+fmtUSD(-active.mae)+'（削减 '+cutPct.toFixed(1)+'%），峰值敞口由 '+peakG.toFixed(2)+' 手截到 '+peakA.toFixed(2)+' 手。';
+  document.getElementById('cmpAlert').textContent='结论：熔断把最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 压降到 '+fmtUSD(-active.mae)+'（削减 '+cutPct.toFixed(1)+'%），峰值敞口由 '+peakG.toFixed(2)+' 手截到 '+peakA.toFixed(2)+' 手'+(lossPctNow>=50?'；但已占用亏损限额 '+lossPctNow.toFixed(1)+'%，迫近预警线，禁止人为放宽。':'。');
   const abL=document.getElementById('abLamp');
   if(abL){
-    const abCls=mode==='off'?'ok':(active.triggered?'danger':(risky?'warn':'ok'));
+    const abCls=mode==='off'?'ok':(active.triggered?'danger':(gateOn?'gate':(risky?'warn':'ok')));
     abL.className='ab-lamp '+abCls;
     document.getElementById('alertBar').className='alert-bar '+abCls;
-    document.getElementById('abLampTxt').textContent=mode==='off'?'熔断已关闭（敞口无上限）':(active.triggered?(active.closed?'已熔断 · 已平仓':'熔断中 · 禁止加仓'):(risky?'预警待发 · 未熔断':'监控中 · 未熔断'));
+    document.getElementById('abLampTxt').textContent=mode==='off'?'熔断已关闭（敞口无上限）':(active.triggered?(active.closed?'已熔断 · 已平仓':'熔断中 · 禁止加仓'):(gateOn?'⛔ 红色预警 · 禁止放宽熔断':(risky?'预警待发 · 未熔断':'监控中 · 未熔断')));
     const abGateEl=document.getElementById('abGate');
     if(abGateEl){
       if(finGate){ abGateEl.style.display='inline-block'; abGateEl.textContent='⚠ 基本面未确认'; abGateEl.title='⚠ 基本面未确认：'+finGate+' → 禁止放宽熔断 / 禁止翻倍加仓'; }
@@ -1042,15 +1064,17 @@ function draw(){
     document.getElementById('abExpo').textContent=last.lots.toFixed(2)+' 手 · 占净值 '+(last.lots*price*100/Math.max(1,cfg.equity)*100).toFixed(1)+'%';
     document.getElementById('abPot').textContent=fmtUSD(-(refLots*price*0.05*100));
     document.getElementById('abAllow').textContent=(mode==='off')?'—':((active.triggered||active.closed)?'0 手 · 禁止加仓':'下一层 '+(cfg.baseLots*Math.pow(cfg.mult,last.layers)).toFixed(2)+' 手');
-    document.getElementById('abAllow').className=(mode!=='off'&&(active.triggered||active.closed))?'red':'green';
+    document.getElementById('abAllow').className=(mode!=='off'&&(active.triggered||active.closed))?'red':(gateOn?'amber':'green');
+    const abSymEl=document.getElementById('abSym');
+    if(abSymEl) abSymEl.textContent=document.getElementById('tkSym').textContent.replace(/\s+/g,' ')+' · '+price.toFixed(2);
     document.getElementById('abNote').innerHTML='历史触发 '+(active.episodes||0)+' 次 · 峰值敞口 '+peakA.toFixed(2)+' 手 · 无熔断峰值 '+peakG.toFixed(2)+' 手<br>参考浮亏（未熔断·再跌 5%）'+fmtUSD(-refPot5);
   }
   /* ===== 强提醒联动 v3 ===== */
   const sigEl=document.getElementById('signalBig');
   if(sigEl){
-    const cls=mode==='off'?'ok':(active.triggered?'danger':(risky?'warn':'ok'));
+    const cls=mode==='off'?'ok':(active.triggered?'danger':(gateOn?'danger':(risky?'warn':'ok')));
     sigEl.className='signal-big '+cls;
-    document.getElementById('signalTxt').textContent=mode==='off'?'⚪ 熔断已关闭 · 不拦截':(active.triggered?(active.closed?'🔴 已熔断 · 本波已平仓':'🔴 熔断中 · 禁止加仓'):(risky?'🟠 预警待发 · 未熔断':'⚪ 观察 · 未触发熔断'));
+    document.getElementById('signalTxt').textContent=mode==='off'?'⚪ 熔断已关闭 · 不拦截':(active.triggered?(active.closed?'🔴 已熔断 · 本波已平仓':'🔴 熔断中 · 禁止加仓'):(gateOn?'🚨 红色预警 · 禁止放宽熔断':(risky?'🟠 预警待发 · 未熔断':'⚪ 观察 · 未触发熔断')));
     document.getElementById('signalScore').textContent=hits+'/6 · 置信 '+Math.round(conf*100)+'%'; sigEl.title=risky?('预警依据：'+(lossPctNow>=40?'亏损限额占用 '+lossPctNow.toFixed(1)+'%；':'')+(finGate?'基本面 '+finGate+'；':'')+(auxState[0]?'价格位于 MA20/60 下方；':'')+(last.lots>0?'当前持仓 '+last.lots.toFixed(2)+' 手':'')):'';
     document.getElementById('sidePanel').className='panel '+cls;
     document.getElementById('expoPanel').className='panel '+(cls==='ok'?'warn':cls);
@@ -1185,11 +1209,37 @@ function renderFin(rows,pe,pb){
   if(roe!=null&&roe<5) warns.push('ROE '+roe.toFixed(1)+'%（<5%）');
   if(cur.JYXJLYYSR!=null&&cur.JYXJLYYSR<0) warns.push('经营现金流/营收为负');
   finGate=warns.length?warns.join('；'):'';
-  document.getElementById('finPanel').className='panel '+(warns.length?'warn':'');
-  if(warns.length){ al.className='fin-alert'; al.textContent='⚠ 基本面未确认：'+warns.join('；')+' → 禁止放宽熔断 / 禁止翻倍加仓'; }
+  document.getElementById('finPanel').className='panel '+(warns.length?'danger':'');
+  if(warns.length){ al.className='fin-alert'; al.textContent='⛔ 基本面未确认：'+warns.join('；')+' → 禁止放宽熔断 / 禁止翻倍加仓'; }
   else { al.className='fin-alert calm'; al.textContent='✓ 规则检查未触发财务雷区（净利/营收转负、负债率>60%、ROE<5%、经营现金流<0）；基本面不构成放宽熔断的理由'; }
   try{scheduleDraw();}catch(e){}
   setT('finNote','来源：东财 F10 主要指标（'+(cur.REPORT_DATE_NAME||'')+'，累计口径）+ 腾讯实时估值。迷你走势 = 近 '+rows.length+' 期 ROE / 营收同比 / 净利同比（旧→新）。');
+}
+let selfCode='';
+async function renderPeers(boardName, selfCode){
+  const tb=document.getElementById('peerBody'), wrap=document.getElementById('peerTable');
+  if(!tb||!wrap) return;
+  let rows=[];
+  try{
+    const j=await fetch('https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_VALUEANALYSIS_DET&columns=ALL&pageSize=40&sortColumns=TRADE_DATE%2CTOTAL_MARKET_CAP&sortTypes=-1%2C-1&filter='+encodeURIComponent('(BOARD_NAME="'+boardName+'")'),{cache:'no-store'}).then(r=>r.json());
+    rows=(j.result&&j.result.data)||[];
+  }catch(e){}
+  if(!rows.length){ wrap.style.display='none'; return; }
+  const md=String(rows[0].TRADE_DATE).slice(0,10);
+  const day=rows.filter(x=>String(x.TRADE_DATE).slice(0,10)===md).sort((a,b)=>(b.TOTAL_MARKET_CAP||0)-(a.TOTAL_MARKET_CAP||0));
+  if(day.length<2){ wrap.style.display='none'; return; }
+  const self=day.find(x=>x.SECURITY_CODE===selfCode);
+  const top=day.slice(0,4);
+  if(self && !top.some(x=>x.SECURITY_CODE===self.SECURITY_CODE)) top[top.length-1]=self;
+  const capTxt=v=>{if(!v)return '—';const y=v/1e8;return y>=10000?('¥'+(y/10000).toFixed(2)+'万亿'):('¥'+y.toFixed(0)+'亿');};
+  tb.innerHTML=top.map(x=>{
+    const chg=x.CHANGE_RATE, pev=x.PE_TTM;
+    return '<tr'+(self&&x.SECURITY_CODE===self.SECURITY_CODE?' class="self"':'')+'><td class="nm">'+x.SECURITY_NAME_ABBR+'</td>'
+      +'<td class="n '+(chg>0?'up':(chg<0?'dn':''))+'">'+(chg>0?'+':'')+(chg==null?'—':Number(chg).toFixed(2)+'%')+'</td>'
+      +'<td class="n">'+(pev==null?'—':(pev<0?'亏损':Number(pev).toFixed(1)+'x'))+'</td>'
+      +'<td class="n">'+capTxt(x.TOTAL_MARKET_CAP)+'</td></tr>';
+  }).join('');
+  wrap.style.display='table';
 }
 async function renderSector(boards, pe, pb){
   const allNames=(boards||[]).map(b=>b.BOARD_NAME).filter(Boolean);
@@ -1230,7 +1280,8 @@ async function renderSector(boards, pe, pb){
     pctEl.textContent=pct.toFixed(0)+'% '+(pct>=70?'偏高':(pct>=30?'中等':'偏低'))+' / '+day.length+' 行业';
     pctEl.className='b '+(pct>=70?'a':(pct<30?'g':''));
     pbEl.textContent=(hit.PB_MRQ!=null?Number(hit.PB_MRQ).toFixed(1)+'x':'—')+' · '+(hit.NUM||'—')+' 家'+(hit.LOSS_COUNT?'（'+hit.LOSS_COUNT+' 亏）':'');
-    setT('secNote','东财行业估值「'+hit.BOARD_NAME+'」'+md+' 整体法 PE_TTM；分位=该行业在全部 '+day.length+' 个申万行业中的位置。同业个股名单需 push2 成分接口（不可达），暂只做行业级对比。');
+    setT('secNote','东财行业估值「'+hit.BOARD_NAME+'」'+md+' 整体法 PE_TTM；分位=该行业在全部 '+day.length+' 个申万行业中的位置。同行表：东财个股估值明细（同行业当日、按总市值取前 4）。');
+    renderPeers(hit.BOARD_NAME, selfCode);
     const sv=document.getElementById('secVerdict');
     if(sv){
       const cheap=pct<30, weak=!!finGate;
@@ -1249,7 +1300,7 @@ async function renderSector(boards, pe, pb){
 async function loadProfile(raw){
   const c=normCode(raw), m=c&&/^(sh|sz|bj)(\d{6})$/.exec(c); if(!m) return;
   const tok=++profileTok, em=m[2]+'.'+(m[1]==='sh'?'SH':(m[1]==='sz'?'SZ':'BJ'));
-  finGate='';
+  finGate=''; selfCode=m[2];
   setT('finPeriod','加载中…'); setT('secInd','加载中…');
   let pe=null,pb=null;
   try{
