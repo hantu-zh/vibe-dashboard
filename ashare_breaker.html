@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -300,6 +298,29 @@ details.oos-d>summary:hover{color:var(--cyan)}
     #site-nav .sn-brand{display:none}
     #site-nav a.sn-link{padding:6px 10px;font-size:12px}
   }
+/* ── v7 收口：首屏给红警条让位 + 紧凑顶卡 + 资格章 + 同行折叠 ── */
+.page-title{margin:0 0 8px}
+.quote-panel .panel-hd{height:30px}
+.quote-body{padding:7px 12px 8px}
+.quote-body>div:first-child,.quote-panel .hintline{display:none}
+.panel-hd h2{white-space:nowrap}
+.stamp{padding:2px 7px;border-radius:4px;font-size:10.5px;font-weight:900;white-space:nowrap;letter-spacing:.1px}
+.stamp.r{background:var(--danger);color:#fff}
+.stamp.o{background:var(--amber);color:#1a1200}
+.stamp.g{background:var(--down);color:#04160d}
+.kpis{gap:8px;margin-bottom:10px}
+.kpi{padding:6px 10px 6px 12px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.kpi .lbl{font-size:10px;letter-spacing:0}
+.kpi .val{font-size:16px;margin-top:0;line-height:1.25}
+.kpi .val small{font-size:10px}
+.kpi .note,.kpi .heat,.kpi .heat-tag{display:none}
+.vote-strip{gap:8px;margin-bottom:8px}
+.vote{padding:7px 10px}
+.vote .vv{font-size:14px}
+.vote .vn{font-size:18px}
+.vote-sum{padding:5px 10px;font-size:11.5px;font-weight:600}
+.peer-tb .plink{color:var(--cyan);cursor:pointer;font-size:11px;user-select:none}
+
 </style>
 <nav id="site-nav" aria-label="策略台主导航">
   <span class="sn-brand">📊 量能策略台<small>3D筹码 · 缠论 · 盯盘 · 熔断</small></span>
@@ -359,55 +380,6 @@ details.oos-d>summary:hover{color:var(--cyan)}
     </div>
   </section>
 
-  <details class="guide" id="guide">
-    <summary>📖 使用说明 · 怎么看这页（点击展开）<span class="gsub">输入代码 → 顶部预警 → 左栏基本面 → 中栏图 → 右栏纪律</span></summary>
-    <div class="gbody">
-      <h4>一、怎么开始（3 步）</h4>
-      <ol>
-        <li>在顶部输入 <b>6 位代码</b>（如 <code>600519</code> / <code>000001</code> / <code>300750</code>；指数加前缀 <code>sh000001</code>、<code>sz399001</code>），选周期（日K / 周K / 15分），点「加载行情」或回车 → 整页按这只股票重算，同时拉取财务档案与行业对比。</li>
-        <li>看 <b>顶部预警条</b>：颜色决定第一眼结论，红色 = 禁止放宽熔断 / 熔断中，橙色 = 预警待发（有持仓、限额占用≥40%、或均线压制），绿色 = 空仓且未熔断。</li>
-        <li>看 <b>右栏「熔断判定」</b>：六项核心条件命中 ≥2 项即硬熔断（❌ 命中 = 该项成立且变红闪烁）。</li>
-      </ol>
-
-      <h4>二、颜色与状态怎么读</h4>
-      <div class="g-legend">
-        <div><i style="background:var(--danger)"></i><span><b>红色预警 · 禁止放宽熔断</b>：未熔断，但基本面有雷区（净利/营收转负、负债率&gt;60%、ROE&lt;5%、经营现金流&lt;0）。可以按原计划加仓，但绝不能放宽规则。</span></div>
-        <div><i style="background:var(--danger)"></i><span><b>熔断中 · 禁止加仓 / 已平仓</b>：六项核心 ≥2 项命中，按所选动作（平仓 / 减半 / 冻结）执行；冷却期内解禁看「冷却期状态」。</span></div>
-        <div><i style="background:var(--amber)"></i><span><b>预警待发 · 未熔断</b>：尚未触发，但已有持仓或已用掉 40% 以上亏损限额，或价格在 MA20/60 下方。鼠标悬停顶部灯可看预警依据。</span></div>
-        <div><i style="background:var(--down)"></i><span><b>监控中 · 未熔断</b>：空仓、无雷区、无压制，按计划正常监控。</span></div>
-        <div><i style="background:var(--cyan)"></i><span><b>青色实线（副图）</b>：启用熔断后的累计敞口阶梯；<b>红色虚线</b>：不熔断会膨胀到多少（被截断的尾部）。</span></div>
-        <div><i style="background:var(--amber)"></i><span><b>琥珀小方块（主图）</b>：实际加仓点，数字 = 第 N 层；<b>红色竖虚线 + 阴影</b>：熔断触发与 12 根冷却区间。</span></div>
-      </div>
-
-      <h4>三、四个区域各回答什么问题</h4>
-      <ul>
-        <li><b>顶部唯一指挥条 + 四票决</b>：现在能不能动手？—— 红/橙/绿状态灯 + 一句结论（允许加仓几手、0 手资格否决 / 禁止加仓）+ 最大不利浮亏 MAE；下方四张票（① 基本面资格 ② 板块位置 ③ 技术确认 ④ 纪律 Checklist）直接给出「加仓资格：具备 / 有条件 / 不具备」。</li>
-        <li><b>左栏 · 财务简单档案 + 板块对比</b>：基本面允不允许进攻？—— 雷区规则 + 同行业 PE 分位 + 同行个股（涨跌 / PE / 市值）。</li>
-        <li><b>中栏 · K 线禁令条 + 累计敞口阶梯图</b>：价格位置允不允许加？—— 图上方的禁令条（低于 MA20 时红=熔断区/严禁放宽，上方绿=允许加仓区需站上 MA20 确认）+ 现价游标 + 下一层加仓价线；敞口峰值、无熔断峰值、峰值削减比。</li>
-        <li><b>右栏 · 熔断判定</b>：纪律让不让动手？—— 六项命中、三项辅助因子、置信度、冷却期、动作切换（平仓 / 减半 / 停加 / 不启用）与参数沙盒。</li>
-      </ul>
-
-      <h4>四、几个口径别误会</h4>
-      <ul>
-        <li><b>手数是模拟仓位</b>：1 手 = 100 股，按收盘价 ± 滑点成交，未计 T+1 / 涨跌停 / 佣金；各层手数按 <code>×2</code> 复利递增，是策略推演数字，不代表实盘能成交这么多。</li>
-        <li><b>「无熔断峰值 / MAE」是同一路径的理论对照</b>：不是预测，是「如果放任加仓会怎样」的镜像。峰值常打满 10 层上限，标「触顶」。</li>
-        <li><b>「拦下加仓信号 = 0」不等于没拦住</b>：动作是「停止并平仓」时，触发后已空仓，不会有后续加仓信号；被拦下的是整段敞口扩张（看峰值对比）。</li>
-        <li><b>「熔断触发 N 次」是样本内多波段累计</b>：平仓后冷却期满且收盘收复熔断均价，会重启新一轮重新计数。</li>
-        <li><b>「再跌 X% 浮亏」</b>：空仓时显示的是「若未熔断」的参考值，附注里会写「参考」；有持仓时才是真实敞口的浮亏。</li>
-        <li><b>样本外验收表</b>：固定随机种子 20261230 的 5 个情景基准，<b>不随个股变化</b>，用于证明机制有效，不是这只股票的回测。</li>
-      </ul>
-
-      <h4>五、可以动手调的东西</h4>
-      <ul>
-        <li><b>参数沙盒</b>（右栏）：加仓倍数、步长（占现价 %）、熔断层数、最大层数 —— 只影响本页模拟，不改 <code>circuit_breaker.py</code> 与线上规则；「保存预设 / 读取预设」存本地浏览器。</li>
-        <li><b>熔断后动作</b>：停止并平仓 / 减半 / 仅停止加仓 / 不启用熔断（切到「不启用」可直观对照无熔断的后果）。</li>
-        <li><b>CSV</b>：导入自己的 <code>时间,开,高,低,收</code> 数据，或导出当前口径清单。</li>
-      </ul>
-
-      <div class="g-warn">本页是风控机制与情景测算工具，不是投资建议；「加仓提示」是浮亏的滞后镜像，不是买入信号。数据来自腾讯行情（前复权）与东方财富公开接口，盘后有延迟，实盘请以交易软件为准。</div>
-    </div>
-  </details>
-
   <!-- 顶部唯一强决策条：现在能不能动手，只看这里 -->
   <section class="alert-bar ok" id="alertBar">
     <div class="ab-top">
@@ -465,10 +437,60 @@ details.oos-d>summary:hover{color:var(--cyan)}
     </div>
   </section>
 
+  <details class="guide" id="guide">
+    <summary>📖 使用说明 · 怎么看这页（点击展开）<span class="gsub">输入代码 → 顶部预警 → 左栏基本面 → 中栏图 → 右栏纪律</span></summary>
+    <div class="gbody">
+      <h4>一、怎么开始（3 步）</h4>
+      <ol>
+        <li>在顶部输入 <b>6 位代码</b>（如 <code>600519</code> / <code>000001</code> / <code>300750</code>；指数加前缀 <code>sh000001</code>、<code>sz399001</code>），选周期（日K / 周K / 15分），点「加载行情」或回车 → 整页按这只股票重算，同时拉取财务档案与行业对比。</li>
+        <li>看 <b>顶部预警条</b>：颜色决定第一眼结论，红色 = 禁止放宽熔断 / 熔断中，橙色 = 预警待发（有持仓、限额占用≥40%、或均线压制），绿色 = 空仓且未熔断。</li>
+        <li>看 <b>右栏「熔断判定」</b>：六项核心条件命中 ≥2 项即硬熔断（❌ 命中 = 该项成立且变红闪烁）。</li>
+      </ol>
+
+      <h4>二、颜色与状态怎么读</h4>
+      <div class="g-legend">
+        <div><i style="background:var(--danger)"></i><span><b>红色预警 · 禁止放宽熔断</b>：未熔断，但基本面有雷区（净利/营收转负、负债率&gt;60%、ROE&lt;5%、经营现金流&lt;0）。可以按原计划加仓，但绝不能放宽规则。</span></div>
+        <div><i style="background:var(--danger)"></i><span><b>熔断中 · 禁止加仓 / 已平仓</b>：六项核心 ≥2 项命中，按所选动作（平仓 / 减半 / 冻结）执行；冷却期内解禁看「冷却期状态」。</span></div>
+        <div><i style="background:var(--amber)"></i><span><b>预警待发 · 未熔断</b>：尚未触发，但已有持仓或已用掉 40% 以上亏损限额，或价格在 MA20/60 下方。鼠标悬停顶部灯可看预警依据。</span></div>
+        <div><i style="background:var(--down)"></i><span><b>监控中 · 未熔断</b>：空仓、无雷区、无压制，按计划正常监控。</span></div>
+        <div><i style="background:var(--cyan)"></i><span><b>青色实线（副图）</b>：启用熔断后的累计敞口阶梯；<b>红色虚线</b>：不熔断会膨胀到多少（被截断的尾部）。</span></div>
+        <div><i style="background:var(--amber)"></i><span><b>琥珀小方块（主图）</b>：实际加仓点，数字 = 第 N 层；<b>红色竖虚线 + 阴影</b>：熔断触发与 12 根冷却区间。</span></div>
+      </div>
+
+      <h4>三、四个区域各回答什么问题</h4>
+      <ul>
+        <li><b>顶部唯一指挥条 + 四票决</b>：现在能不能动手？—— 红/橙/绿状态灯 + 一句结论（允许加仓几手、0 手资格否决 / 禁止加仓）+ 最大不利浮亏 MAE；下方四张票（① 基本面资格 ② 板块位置 ③ 技术确认 ④ 纪律 Checklist）直接给出「加仓资格：具备 / 有条件 / 不具备」。</li>
+        <li><b>左栏 · 财务简单档案 + 板块对比</b>：基本面允不允许进攻？—— 雷区规则 + 同行业 PE 分位 + 同行个股（涨跌 / PE / 市值）。</li>
+        <li><b>中栏 · K 线禁令条 + 累计敞口阶梯图</b>：价格位置允不允许加？—— 图上方的禁令条（低于 MA20 时红=熔断区/严禁放宽，上方绿=允许加仓区需站上 MA20 确认）+ 现价游标 + 下一层加仓价线；敞口峰值、无熔断峰值、峰值削减比。</li>
+        <li><b>右栏 · 熔断判定</b>：纪律让不让动手？—— 六项命中、三项辅助因子、置信度、冷却期、动作切换（平仓 / 减半 / 停加 / 不启用）与参数沙盒。</li>
+      </ul>
+
+      <h4>四、几个口径别误会</h4>
+      <ul>
+        <li><b>手数是模拟仓位</b>：1 手 = 100 股，按收盘价 ± 滑点成交，未计 T+1 / 涨跌停 / 佣金；各层手数按 <code>×2</code> 复利递增，是策略推演数字，不代表实盘能成交这么多。</li>
+        <li><b>「无熔断峰值 / MAE」是同一路径的理论对照</b>：不是预测，是「如果放任加仓会怎样」的镜像。峰值常打满 10 层上限，标「触顶」。</li>
+        <li><b>「拦下加仓信号 = 0」不等于没拦住</b>：动作是「停止并平仓」时，触发后已空仓，不会有后续加仓信号；被拦下的是整段敞口扩张（看峰值对比）。</li>
+        <li><b>「熔断触发 N 次」是样本内多波段累计</b>：平仓后冷却期满且收盘收复熔断均价，会重启新一轮重新计数。</li>
+        <li><b>「再跌 X% 浮亏」</b>：空仓时显示的是「若未熔断」的参考值，附注里会写「参考」；有持仓时才是真实敞口的浮亏。</li>
+        <li><b>样本外验收表</b>：固定随机种子 20261230 的 5 个情景基准，<b>不随个股变化</b>，用于证明机制有效，不是这只股票的回测。</li>
+      </ul>
+
+      <h4>五、可以动手调的东西</h4>
+      <ul>
+        <li><b>参数沙盒</b>（右栏）：加仓倍数、步长（占现价 %）、熔断层数、最大层数 —— 只影响本页模拟，不改 <code>circuit_breaker.py</code> 与线上规则；「保存预设 / 读取预设」存本地浏览器。</li>
+        <li><b>熔断后动作</b>：停止并平仓 / 减半 / 仅停止加仓 / 不启用熔断（切到「不启用」可直观对照无熔断的后果）。</li>
+        <li><b>CSV</b>：导入自己的 <code>时间,开,高,低,收</code> 数据，或导出当前口径清单。</li>
+      </ul>
+
+      <div class="g-warn">本页是风控机制与情景测算工具，不是投资建议；「加仓提示」是浮亏的滞后镜像，不是买入信号。数据来自腾讯行情（前复权）与东方财富公开接口，盘后有延迟，实盘请以交易软件为准。</div>
+    </div>
+  </details>
+
+
   <section class="main">
     <aside class="col-side">
       <div class="panel" id="finPanel">
-        <div class="panel-hd"><h2>财务简单档案</h2><span class="right tag" id="finPeriod">—</span></div>
+        <div class="panel-hd"><h2>财务简单档案</h2><span class="right tag" id="finPeriod">—</span><span class="stamp" id="finStamp" style="display:none"></span></div>
         <div class="fin-grid">
           <div class="fin-item"><div class="lbl">PE(TTM)</div><div class="v" id="finPE">—</div></div>
           <div class="fin-item"><div class="lbl">PB</div><div class="v" id="finPB">—</div></div>
@@ -481,7 +503,7 @@ details.oos-d>summary:hover{color:var(--cyan)}
         <div class="fin-note" id="finNote">—</div>
       </div>
       <div class="panel" id="secPanel">
-        <div class="panel-hd"><h2>板块对比</h2><span class="right tag" id="secTag">—</span></div>
+        <div class="panel-hd"><h2>板块对比</h2><span class="right tag" id="secTag">—</span><span class="stamp" id="secStamp" style="display:none"></span></div>
         <div class="sec-body">
           <div class="sec-row"><span>所属行业</span><b id="secInd">—</b></div>
           <div class="sec-row"><span>PE vs 行业</span><b id="secPe">—</b></div>
@@ -1411,7 +1433,9 @@ function sparkline(svgId,arr,color){
 function renderFin(rows,pe,pb){
   setV('finPE', pe?Number(pe).toFixed(1)+'x':'—',''); setV('finPB', pb?Number(pb).toFixed(2)+'x':'—','');
   const cur=rows[0], al=document.getElementById('finAlert');
+  const fsEl=document.getElementById('finStamp');
   if(!cur){
+    if(fsEl) fsEl.style.display='none';
     setT('finPeriod','无数据'); al.className='fin-alert calm';
     al.textContent='该标的暂无财务档案（指数 / 新股 / 港股通不适用）';
     finGate=''; finState='na'; document.getElementById('finPanel').className='panel'; try{scheduleDraw();}catch(e){}
@@ -1438,6 +1462,14 @@ function renderFin(rows,pe,pb){
   finGate=warns.length?warns.join('；'):'';
   finState='ok';
   document.getElementById('finPanel').className='panel '+(warns.length?'danger':'');
+  const fpEl=document.getElementById('finPeriod');
+  if(fsEl){
+    if(warns.length){
+      const w0=warns[0].replace('净利同比','净利').replace('营收同比','营收').replace('资产负债率','负债率').replace('经营现金流/营收为负','现金流为负');
+      fsEl.style.display=''; fsEl.className='stamp r'; fsEl.textContent='资格否决：'+w0;
+      if(fpEl) fpEl.style.display='none';
+    } else { fsEl.style.display='none'; if(fpEl) fpEl.style.display=''; }
+  }
   if(warns.length){ al.className='fin-alert'; al.textContent='⛔ 资格否决：'+warns.join('；')+' → 禁止放宽熔断 / 禁止翻倍加仓'; }
   else { al.className='fin-alert calm'; al.textContent='✓ 规则检查未触发财务雷区（净利/营收转负、负债率>60%、ROE<5%、经营现金流<0）；基本面不构成放宽熔断的理由'; }
   try{scheduleDraw();}catch(e){}
@@ -1457,16 +1489,29 @@ async function renderPeers(boardName, selfCode){
   const day=rows.filter(x=>String(x.TRADE_DATE).slice(0,10)===md).sort((a,b)=>(b.TOTAL_MARKET_CAP||0)-(a.TOTAL_MARKET_CAP||0));
   if(day.length<2){ wrap.style.display='none'; return; }
   const self=day.find(x=>x.SECURITY_CODE===selfCode);
-  const top=day.slice(0,4);
+  const top=day.slice(0,3);
   if(self && !top.some(x=>x.SECURITY_CODE===self.SECURITY_CODE)) top[top.length-1]=self;
+  const rest=day.slice(0,10).filter(x=>!top.some(b=>b.SECURITY_CODE===x.SECURITY_CODE));
   const capTxt=v=>{if(!v)return '—';const y=v/1e8;return y>=10000?('¥'+(y/10000).toFixed(2)+'万亿'):('¥'+y.toFixed(0)+'亿');};
-  tb.innerHTML=top.map(x=>{
+  const rowHtml=x=>{
     const chg=x.CHANGE_RATE, pev=x.PE_TTM;
     return '<tr'+(self&&x.SECURITY_CODE===self.SECURITY_CODE?' class="self"':'')+'><td class="nm">'+x.SECURITY_NAME_ABBR+'</td>'
       +'<td class="n '+(chg>0?'up':(chg<0?'dn':''))+'">'+(chg>0?'+':'')+(chg==null?'—':Number(chg).toFixed(2)+'%')+'</td>'
       +'<td class="n">'+(pev==null?'—':(pev<0?'亏损':Number(pev).toFixed(1)+'x'))+'</td>'
       +'<td class="n">'+capTxt(x.TOTAL_MARKET_CAP)+'</td></tr>';
-  }).join('');
+  };
+  let html=top.map(rowHtml).join('');
+  if(rest.length){
+    html+=rest.map(x=>'<tr class="peer-x" style="display:none"'+rowHtml(x).slice(3)).join('');
+    html+='<tr><td colspan="4"><span class="plink" id="peerToggle">展开更多同行（+'+rest.length+'）▾</span></td></tr>';
+  }
+  tb.innerHTML=html;
+  const tg=document.getElementById('peerToggle');
+  if(tg) tg.onclick=()=>{
+    const xs=tb.querySelectorAll('tr.peer-x'); const show=xs.length&&xs[0].style.display==='none';
+    xs.forEach(r=>r.style.display=show?'':'none');
+    tg.textContent=show?'收起同行 ▴':('展开更多同行（+'+rest.length+'）▾');
+  };
   wrap.style.display='table';
 }
 async function renderSector(boards, pe, pb){
@@ -1496,6 +1541,8 @@ async function renderSector(boards, pe, pb){
   if(!hit){
     peEl.textContent='—'; pctEl.textContent='—'; pbEl.textContent='—';
     setT('secNote','行业估值表暂不可用（东财行业估值接口未返回匹配行业）。行业：'+indName+'。');
+    const ss0=document.getElementById('secStamp'); if(ss0) ss0.style.display='none';
+    const stg0=document.getElementById('secTag'); if(stg0) stg0.style.display='';
     const sv0=document.getElementById('secVerdict');
     if(sv0){ sv0.className='fin-alert'+(finGate?'':' calm'); sv0.textContent=finGate?('⚠ 个股财务走弱（'+finGate+'）→ 禁止放宽熔断 / 禁止翻倍加仓'):'行业估值暂不可用；基本面未触发雷区，按熔断纪律执行'; }
     secState='na'; secPctVal=null;
@@ -1515,6 +1562,15 @@ async function renderSector(boards, pe, pb){
     setT('secNote','东财行业估值「'+hit.BOARD_NAME+'」'+md+' 整体法 PE_TTM；分位=该行业在全部 '+day.length+' 个申万行业中的位置。同行表：东财个股估值明细（同行业当日、按总市值取前 4）。');
     renderPeers(hit.BOARD_NAME, selfCode);
     const sv=document.getElementById('secVerdict');
+    const sst=document.getElementById('secStamp');
+    if(sst){
+      const c0=pct<30, w0=!!finGate; sst.style.display='';
+      const stg=document.getElementById('secTag'); if(stg) stg.style.display='none';
+      if(c0&&w0){ sst.className='stamp o'; sst.textContent='仅防守 · 估值'+pct.toFixed(0)+'%分位'; }
+      else if(c0&&!w0){ sst.className='stamp g'; sst.textContent='可进攻 · 估值'+pct.toFixed(0)+'%分位'; }
+      else if(!c0&&w0){ sst.className='stamp r'; sst.textContent='禁止放宽 · 估值'+pct.toFixed(0)+'%分位'; }
+      else { sst.className='stamp o'; sst.textContent='谨慎 · 估值'+pct.toFixed(0)+'%分位'; }
+    }
     if(sv){
       const cheap=pct<30, weak=!!finGate;
       if(cheap&&weak){ sv.className='fin-alert'; sv.textContent='⚠ 板块位置低（'+pct.toFixed(0)+'% 分位），但个股财务走弱（'+finGate+'）→ 仅可防守，不可进攻：不加倍、不放宽熔断'; }
@@ -1535,6 +1591,7 @@ async function loadProfile(raw){
   const c=normCode(raw), m=c&&/^(sh|sz|bj)(\d{6})$/.exec(c); if(!m) return;
   const tok=++profileTok, em=m[2]+'.'+(m[1]==='sh'?'SH':(m[1]==='sz'?'SZ':'BJ'));
   finGate=''; selfCode=m[2]; finState='loading'; secState='loading'; secPctVal=null;
+  ['finStamp','secStamp'].forEach(id=>{const e=document.getElementById(id); if(e){e.style.display='none';}});
   setT('finPeriod','加载中…'); setT('secInd','加载中…');
   paintVotes();
   let pe=null,pb=null;
