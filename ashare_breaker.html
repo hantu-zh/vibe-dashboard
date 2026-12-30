@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -502,8 +500,13 @@ function auxFactors(series,i,c){
 function simulate(series,c,useBreaker,act){
   const layers=[],states=[],addTimes=[];
   let triggered=false,breakerIdx=-1,breakerAvg=0,cooldownUntil=-1,confidence=0,
-      blocked=0,closed=false,realized=0,mae=0,peakMargin=0,cooledDown=false;
+      blocked=0,closed=false,realized=0,mae=0,peakMargin=0,cooledDown=false,
+      episodes=0,lastTriggerIdx=-1,triggers=[],anchor=series[0].o;
   series.forEach((b,i)=>{
+    // 已平仓的波段：冷却期满且收盘收复熔断均价后，重新开始新一轮（可多次触发）
+    if(closed && i>cooldownUntil && b.c>=breakerAvg){
+      closed=false;triggered=false;cooledDown=true;layers.length=0;addTimes.length=0;anchor=b.c;
+    }
     if(triggered && !closed && cooldownUntil>=0 && i>cooldownUntil){
       const a=auxFactors(series,i-1,c);
       const lotsNow=layers.reduce((s,x)=>s+x.lots,0);
@@ -512,7 +515,7 @@ function simulate(series,c,useBreaker,act){
         triggered=false;cooledDown=true;addTimes.length=0;
       }else cooldownUntil=i;
     }
-    const addPrice=layers.length?layers[layers.length-1].price:series[0].o;
+    const addPrice=layers.length?layers[layers.length-1].price:(episodes?anchor:series[0].o);
     if(!closed && !triggered && layers.length<c.maxLayers && b.l<=addPrice-c.step){
       const px=Math.min(b.c,addPrice-c.step)+c.slippage;
       layers.push({idx:i,price:px,lots:c.baseLots*Math.pow(c.mult,layers.length)});
@@ -543,6 +546,7 @@ function simulate(series,c,useBreaker,act){
     const conf=Math.min(1,0.40+0.10*core+0.10*aux.filter(Boolean).length);
     if(useBreaker && !triggered && core>=2){
       triggered=true;breakerIdx=i;breakerAvg=avg;confidence=conf;cooldownUntil=i+c.cooldown;
+      episodes++;lastTriggerIdx=i;triggers.push(i);
       if(act==='close'){
         closed=true;const exitPx=b.c-c.slippage;realized=(exitPx-avg)*lots*100;
       }else if(act==='reduce_half'){
@@ -554,7 +558,7 @@ function simulate(series,c,useBreaker,act){
       realized,blocked,hits,aux,confidence,newLow,cooledDown});
   });
   const last=states[states.length-1];
-  return {states,layers,triggered,breakerIdx,blocked,closed,realized,mae,peakMargin,confidence,cooledDown,last};
+  return {states,layers,triggered,breakerIdx,blocked,closed,realized,mae,peakMargin,confidence,cooledDown,last,episodes,lastTriggerIdx,triggers};
 }
 
 function fmtUSD(v){return (v<0?'-':'')+'¥'+Math.round(Math.abs(v)).toLocaleString('en-US');}
@@ -607,12 +611,14 @@ function draw(){
     ctx.fillText(num,x,y+22); ctx.textAlign='left';
     ctx.font='11px '+getComputedStyle(document.body).getPropertyValue('--mono');
   });
-  if(active.triggered && active.breakerIdx>=0){
-    const x=X(active.breakerIdx);
+  (active.triggers||[]).forEach((ti,ti_k)=>{
+    const x=X(ti);
     ctx.strokeStyle='#ff5b6b';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);
     ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+ph);ctx.stroke();ctx.setLineDash([]);
     ctx.fillStyle='#ff5b6b';ctx.fillRect(x-38,T+2,76,16);
-    ctx.fillStyle='#06121e';ctx.font='10px sans-serif';ctx.fillText('熔断触发',x-32,T+14);
+    ctx.fillStyle='#06121e';ctx.font='10px sans-serif';ctx.fillText('熔断'+(active.triggers.length>1?'#'+(ti_k+1):'触发'),x-32,T+14);
+  });
+  if(active.triggered && active.breakerIdx>=0){
     const yAvg=Y(st[active.breakerIdx].avg);
     ctx.strokeStyle='rgba(255,91,107,.5)';ctx.setLineDash([6,4]);
     ctx.beginPath();ctx.moveTo(L,yAvg);ctx.lineTo(w-R,yAvg);ctx.stroke();ctx.setLineDash([]);
@@ -664,28 +670,31 @@ function draw(){
   const price=bars[bars.length-1].c;
   const openLots=active.closed?0:last.lots;
   const pot10=openLots*price*0.02*100, pot20=openLots*price*0.05*100;
-  const refLots=active.closed?ghost.last.lots:openLots;
+  const hasPos=openLots>0;
+  const refLots=hasPos?openLots:ghost.last.lots;
   const refPot2=refLots*price*0.02*100, refPot5=refLots*price*0.05*100;
   const avg=last.lots?last.avg:0;
   const rebound=active.closed?0:Math.max(0,avg-price);
   document.getElementById('kLayers').innerHTML=last.layers+' <small>/ '+cfg.maxLayers+' 层</small>';
-  document.getElementById('kLayersNote').textContent='熔断阈值 '+cfg.breakerLayers+' 层 · '+(active.closed?'已平仓，不再参与加仓':'被拦截加仓 '+active.blocked+' 次');
+  document.getElementById('kLayersNote').textContent='熔断阈值 '+cfg.breakerLayers+' 层 · '+(active.closed?'本波已平仓，待收复均价后重启':'本波被拦截加仓 '+active.blocked+' 次');
   document.getElementById('kLots').innerHTML=last.lots.toFixed(2)+' <small>手</small>';
   document.getElementById('kMargin').textContent='占用 '+fmtUSD(last.margin)+'（名义敞口 '+(last.exposure*100).toFixed(0)+'% 净值）';
-  document.getElementById('kState').textContent=active.triggered?'已触发 · 禁止加仓':'监控中';
-  document.getElementById('kStateNote').textContent=mode==='off'?'熔断未启用':active.triggered?'动作：'+({close:'停止并平仓',reduce_half:'减半',hold:'仅停止加仓'}[mode]):'六项核心命中 ≥2 即触发';
+  const dtf=t=>{const p=n=>String(n).padStart(2,'0');return p(t.getMonth()+1)+'-'+p(t.getDate());};
+  const lastTr=active.lastTriggerIdx>=0&&bars[active.lastTriggerIdx]?dtf(bars[active.lastTriggerIdx].t):'';
+  document.getElementById('kState').textContent=mode==='off'?'熔断未启用':(active.triggered?(active.closed?'已熔断 · 已平仓':'已触发 · 禁止加仓'):'监控中 · 未熔断');
+  document.getElementById('kStateNote').textContent=mode==='off'?'熔断未启用':(active.episodes?'样本内触发 '+active.episodes+' 次 · 最近 '+lastTr+(active.triggered?' · '+({close:'停止并平仓',reduce_half:'减半',hold:'仅停止加仓'}[mode]):' · 当前空仓'):'六项核心命中 ≥2 即触发');
   document.getElementById('kMae').textContent=fmtUSD(-active.mae);
   document.getElementById('kMaeNote').textContent='无熔断对照 '+fmtUSD(-ghost.mae)+' · 削减 '+(ghost.mae>0?((1-active.mae/ghost.mae)*100).toFixed(1):'0.0')+'%';
   document.getElementById('kPot').textContent=fmtUSD(-refPot2);
   const ghostNow=ghost.last.lots?(price-cfg.slippage-ghost.last.avg)*ghost.last.lots*100:0;
-  document.getElementById('kPotNote').textContent=(active.closed
-    ? '已平仓 · 敞口 0；参考：若未熔断，按现价浮亏约 '+fmtUSD(ghostNow)+'，再跌 5% → '+fmtUSD(-refPot5)
+  document.getElementById('kPotNote').textContent=(!hasPos
+    ? '当前空仓 · 参考：若未熔断，按现价浮亏约 '+fmtUSD(ghostNow)+'，再跌 5% → '+fmtUSD(-refPot5)
     : '再跌 2% → '+fmtUSD(-pot10)+' · 再跌 5% → '+fmtUSD(-pot20)+(rebound>0?' · 反弹 ¥'+rebound.toFixed(2)+' 回本':''));
   document.getElementById('tkPrice').textContent=price.toFixed(2);
   const base0=bars.length?bars[0].c:1;
   document.getElementById('tkDrop').textContent=((price/base0-1)*100).toFixed(2)+'%';
   document.getElementById('tkRange').textContent=hi.toFixed(2)+' / '+lo.toFixed(2);
-  const tk=document.getElementById('tkState');tk.textContent=active.triggered?'熔断中':'监控中';tk.className='badge'+(active.triggered?' alert':'');
+  const tk=document.getElementById('tkState');tk.textContent=active.triggered?(active.closed?'已平仓':'熔断中'):'监控中';tk.className='badge'+(active.triggered?' alert':'');
   document.getElementById('sideScore').textContent=hits+' / 6 命中 · 置信度 '+Math.round(conf*100)+'%';
   ['m1','m2','m3','m4','m5','m6'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=hitState[k]?'命中':'未命中';e.className='mark '+(hitState[k]?'ok':'no');});
   ['a1','a2','a3'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=auxState[k]?'确认':'未确认';e.className='mark '+(auxState[k]?'aux':'no');});
@@ -693,7 +702,7 @@ function draw(){
   const coolEl=document.getElementById('coolVal');
   const remain=active.breakerIdx>=0?Math.max(0,active.breakerIdx+cfg.cooldown-(bars.length-1)):0;
   if(!active.triggered) coolEl.textContent='未触发';
-  else if(active.closed) coolEl.textContent='已平仓 · 不再参与';
+  else if(active.closed) coolEl.textContent='本波已平仓 · 待重启';
   else if(active.cooledDown) coolEl.textContent='已解除（恢复加仓）';
   else if(remain>0) coolEl.textContent='冻结 · 剩余 '+remain+' 根';
   else coolEl.textContent='已到期 · 待收复 '+st[active.breakerIdx].avg.toFixed(2);
@@ -704,7 +713,7 @@ function draw(){
   const v=document.getElementById('verdict');
   v.className='verdict'+(active.triggered?' hit':'');
   if(mode==='off') v.textContent='熔断已关闭：加仓提示将全部放行（风险敞口无上限）';
-  else if(active.triggered) v.textContent='熔断触发（置信度 '+Math.round(conf*100)+'%）：BLOCK_ADD · '+({close:'EXIT_ALL 已平仓',reduce_half:'REDUCE_HALF 已减半',hold:'冻结加仓，持仓待处理'}[mode]);
+  else if(active.triggered&&active.closed) v.textContent='本波熔断于 '+lastTr+' 已平仓（样本内共触发 '+active.episodes+' 次）；当前空仓，待收复熔断均价后重新监控';
   else v.textContent='监控中：允许按计划加仓（核心命中 '+hits+' 项，需 ≥2 项）';
   document.getElementById('cN').textContent=cfg.breakerLayers;
   document.getElementById('cLB').textContent=cfg.lookback;
@@ -714,7 +723,7 @@ function draw(){
   tb.innerHTML=active.layers.length?active.layers.map((l,k)=>'<tr><td>'+(k+1)+'</td><td>'+l.lots.toFixed(2)+'</td><td>'+l.price.toFixed(2)+'</td><td class="green">'+fmtUSD((markPx-l.price)*l.lots*100)+'</td><td class="'+(active.closed?'amber':'')+'">'+(active.closed?'已平仓(熔断)':(mode==='reduce_half'&&active.triggered?'已减半':'持仓'))+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">尚未触发加仓</td></tr>';
   document.getElementById('cmpBad').textContent=fmtUSD(-ghost.mae);
   document.getElementById('cmpGood').textContent=fmtUSD(-active.mae);
-  document.getElementById('cmpText').innerHTML='同一路径下：无熔断累计 <b>'+ghost.last.lots.toFixed(2)+' 手</b>；启用熔断后 <b>'+last.lots.toFixed(2)+' 手</b>，拦截 <b>'+active.blocked+'</b> 次加仓，最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 收敛至 '+fmtUSD(-active.mae)+'。<br>'+(active.closed?'若未熔断，再跌 2% / 5% 浮亏约 <b>'+fmtUSD(-refPot2)+' / '+fmtUSD(-refPot5)+'</b>。':'若当前持仓再跌 2% / 5%，新增浮亏 <b>'+fmtUSD(-pot10)+' / '+fmtUSD(-pot20)+'</b>。')+'核心不是预测底部，而是<b>在判断被连续证伪时强行停止放大敞口</b>。';
+  document.getElementById('cmpText').innerHTML='同一路径下：无熔断累计 <b>'+ghost.last.lots.toFixed(2)+' 手</b>；启用熔断后 <b>'+last.lots.toFixed(2)+' 手</b>，拦截 <b>'+active.blocked+'</b> 次加仓，最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 收敛至 '+fmtUSD(-active.mae)+'。<br>'+(!hasPos?'若未熔断，再跌 2% / 5% 浮亏约 <b>'+fmtUSD(-refPot2)+' / '+fmtUSD(-refPot5)+'</b>。':'若当前持仓再跌 2% / 5%，新增浮亏 <b>'+fmtUSD(-pot10)+' / '+fmtUSD(-pot20)+'</b>。')+'核心不是预测底部，而是<b>在判断被连续证伪时强行停止放大敞口</b>。';
 }
 const DEFAULTS=Object.assign({},cfg);
 let rafPending=false;
