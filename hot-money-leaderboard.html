@@ -1,9 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="UTF-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>游资买卖排行榜 · 龙虎榜席位雷达</title>
 <style>
@@ -141,6 +139,10 @@ tbody.dense .dept{font-size:12px}
 .tag.more:hover{background:#dbe3ee;color:#26436e;border-color:#c6d3e6}
 .stock-pop{position:fixed;z-index:80;max-width:320px;max-height:260px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(15,28,48,.18);padding:9px 11px;font-size:11.5px;line-height:1.6;color:var(--ink-2);display:none}
 .stock-pop b{color:var(--ink)}
+.pop-stock{cursor:pointer;padding:2px 5px;border-radius:4px;white-space:nowrap}
+.pop-stock:hover{background:var(--accent-bg);color:var(--accent)}
+.k-link{cursor:pointer}
+.k-link:hover{color:var(--accent);text-decoration:underline}
 .pct-unit{font-size:10px;margin-left:1px;opacity:.78}
 .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(10px);background:#17202e;color:#fff;padding:9px 16px;border-radius:8px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:.2s;z-index:90}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -596,7 +598,7 @@ function renderTable(rows){
   var clr=function(v){return v===0?'zero':(v>=0?'red':'green')};
   $('tbody').innerHTML=rows.map(function(o,i){
     var st=Object.keys(o.stockNames).slice(0,3);
-    var tags=st.map(function(c){return '<span class="tag click" data-stock="'+esc(c)+'" title="点击筛选涉及 '+esc(c+' '+o.stockNames[c])+' 的席位">'+esc(o.stockNames[c]||c)+'</span>'}).join('');
+    var tags=st.map(function(c){return '<span class="tag click" data-stock="'+esc(c)+'" data-name="'+esc(o.stockNames[c]||'')+'" title="点击弹出 B 类 K 线（'+esc(c+' '+(o.stockNames[c]||''))+'）· Shift+点击筛选该股相关席位">'+esc(o.stockNames[c]||c)+'</span>'}).join('');
     if(o.stockList.length>3){
       var rest=o.stockList.slice(3).map(function(c){return c+' '+(o.stockNames[c]||'')}).join('、');
       tags+='<span class="tag more" data-rest="'+esc('共 '+o.stockList.length+' 只，其余：'+rest)+'">+'+(o.stockList.length-3)+'</span>';
@@ -621,18 +623,56 @@ function renderTable(rows){
     tg.onclick=function(e){
       e.stopPropagation();
       var code=tg.getAttribute('data-stock');
-      state.kw=code;$('kw').value=code;state.focusKey='';
-      render();$('tableCard').scrollIntoView({behavior:'smooth',block:'start'});
+      if(e.shiftKey){
+        state.kw=code;$('kw').value=code;state.focusKey='';
+        render();$('tableCard').scrollIntoView({behavior:'smooth',block:'start'});
+      }else openKB(code,tg.getAttribute('data-name'));
     };
   });
   hideStockPop();
   Array.prototype.forEach.call($('tbody').querySelectorAll('.tag.more'),function(tg){
     tg.onmouseenter=function(){showStockPop(tg,tg.getAttribute('data-rest')||'')};
-    tg.onmouseleave=hideStockPop;
+    tg.onmouseleave=scheduleHidePop;
   });
 }
+/* B 类 K 线弹窗：iframe 内统一委托父页 research.html 的 kline_popup.js（openKlineModal）；
+ * 独立打开本页时按需加载同源 kline_popup.js 兜底。 */
+function openKB(code,name){
+  var m=String(code||'').match(/(\d{6})/);if(!m)return;
+  var c6=m[1],nm=name||'';
+  var w=(window.parent&&window.parent!==window)?window.parent:window;
+  if(w.openKlineModal){w.openKlineModal(c6,nm,{tables:'all'});return}
+  if(w.openKline){w.openKline(c6,nm,{tables:'all'});return}
+  loadKlinePopup(function(){
+    if(window.openKlineModal)window.openKlineModal(c6,nm,{tables:'all'});
+    else if(window.openKline)window.openKline(c6,nm,{tables:'all'});
+    else alert('K线弹窗不可用');
+  });
+}
+function loadKlinePopup(cb){
+  if(window.openKlineModal||window.openKline){cb();return}
+  if(!window.__hmKlineQ){window.__hmKlineQ=[cb];var s=document.createElement('script');
+    s.src=(window.__SR__||location.pathname.replace(/[^/]*$/,''))+'kline_popup.js?v=20261025b';
+    s.onload=function(){var q=window.__hmKlineQ||[];window.__hmKlineQ=null;q.forEach(function(f){f()})};
+    s.onerror=function(){window.__hmKlineQ=null;alert('K线弹窗脚本加载失败')};
+    document.head.appendChild(s);
+  }else window.__hmKlineQ.push(cb);
+}
+var POP_T=null;
+function scheduleHidePop(){clearTimeout(POP_T);POP_T=setTimeout(hideStockPop,260)}
 function showStockPop(el,txt){
-  var p=$('stockPop');p.innerHTML='<b>其余涉及个股</b><br>'+esc(txt);
+  clearTimeout(POP_T);
+  var p=$('stockPop');
+  var items=[],re=/(\d{6}\.(?:SZ|SH|BJ))\s*([^、]*)/gi,m;
+  while((m=re.exec(txt))!==null)items.push({code:m[1],name:(m[2]||'').trim()});
+  p.innerHTML='<b>'+(items.length?'其余涉及个股（点击弹出 K 线）':'其余涉及个股')+'</b>'+
+    (items.length?'<br>'+items.map(function(x){return '<div class="pop-stock" data-code="'+esc(x.code)+'" data-name="'+esc(x.name)+'">'+esc(x.code+' '+x.name)+'</div>'}).join(''):'<br>'+esc(txt));
+  p.onmouseenter=function(){clearTimeout(POP_T)};
+  p.onmouseleave=scheduleHidePop;
+  p.onclick=function(e){
+    var row=e.target&&e.target.closest?e.target.closest('.pop-stock'):null;
+    if(row){e.stopPropagation();openKB(row.getAttribute('data-code'),row.getAttribute('data-name'));hideStockPop()}
+  };
   p.style.display='block';
   var r=el.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight;
   p.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.left))+'px';
@@ -739,14 +779,16 @@ async function openDrawer(key){
     }).sort(function(a,b){return (b.TRADE_DATE||'').localeCompare(a.TRADE_DATE||'')||(num(b.BUY)-num(a.BUY))});
     if(!mine.length){$('dBody').innerHTML='<tr><td colspan="8" class="empty">该区间未匹配到单日榜明细，可尝试取消「仅统计单日榜」</td></tr>';return}
     var tb=0,ts=0;
+    var nameMap={};state.rows.forEach(function(o){Object.keys(o.stockNames).forEach(function(c){var m=c.match(/(\d{6})/);if(m&&o.stockNames[c])nameMap[m[1]]=o.stockNames[c]})});
     $('dBody').innerHTML=mine.map(function(r){
       var buy=num(r.BUY),sell=num(r.SELL),net=num(r.NET);tb+=buy;ts+=sell;
+      var sName=r.SECURITY_NAME_ABBR||nameMap[String(r.SECURITY_CODE||'').match(/(\d{6})/)?String(r.SECURITY_CODE).match(/(\d{6})/)[1]:'']||'';
       var ch=num(r.CHANGE_RATE);
       var prob=(r.RISE_PROBABILITY_3DAY!=null&&num(r.TOTAL_BUYER_SALESTIMES_3DAY)>=10)
         ? num(r.RISE_PROBABILITY_3DAY).toFixed(1)+'% <span style="color:var(--ink-3)">('+num(r.TOTAL_BUYER_SALESTIMES_3DAY)+'次)</span>'
         : '<span style="color:var(--ink-3)">样本不足</span>';
       return '<tr><td>'+esc((r.TRADE_DATE||'').slice(0,10))+'</td>'+
-        '<td class="left"><b>'+esc(r.SECURITY_CODE)+'</b> '+esc(r.SECURITY_NAME_ABBR||'')+'</td>'+
+        '<td class="left"><span class="k-link" data-kcode="'+esc(r.SECURITY_CODE)+'" data-kname="'+esc(sName)+'" title="点击弹出 B 类 K 线"><b>'+esc(r.SECURITY_CODE)+'</b> '+esc(sName)+'</span></td>'+
         '<td class="'+(ch>=0?'red':'green')+'">'+fmtPct(ch)+'</td>'+
         '<td class="red">'+(buy?fmtMoney(buy):'—')+'</td>'+
         '<td class="green">'+(sell?fmtMoney(sell):'—')+'</td>'+
@@ -754,6 +796,9 @@ async function openDrawer(key){
         '<td>'+prob+'</td>'+
         '<td class="left" style="max-width:280px;overflow:hidden;text-overflow:ellipsis" title="'+esc(r.EXPLANATION||'')+'">'+esc(r.EXPLANATION||'')+'</td></tr>';
     }).join('');
+    Array.prototype.forEach.call($('dBody').querySelectorAll('.k-link'),function(el){
+      el.onclick=function(){openKB(el.getAttribute('data-kcode'),el.getAttribute('data-kname'))};
+    });
     $('dFoot').textContent='共 '+mine.length+' 条明细 · 买入合计 '+fmtMoney(tb)+' · 卖出合计 '+fmtMoney(ts)+' · 净额 '+fmtMoney(tb-ts)+'。3日胜率为该席位近3日买入后上涨概率（样本<10次不展示）。';
   }catch(e){$('dErr').innerHTML='<div class="err">明细加载失败：'+esc(e.message)+'</div>';$('dBody').innerHTML=''}
 }
