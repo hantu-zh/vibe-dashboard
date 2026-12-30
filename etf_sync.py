@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""ETF 交易台快照生成器：批量抓东财 IOPV/折溢价 -> 算折溢价 -> 生成 etf-desk-data.json。
-数据源：push2 ulist.np/get 单次批量（f2 现价 / f402 折溢价率 / f71 IOPV），
-主域名失败自动切 push2delay；避免逐只多次请求触发东财 TLS 重置/IP 限流。
-失败时不覆盖上一版有效 JSON；--force 允许低覆盖率写出（用于首次搭链路/测试）。
+"""ETF 交易台快照生成器：批量抓 IOPV/折溢价 -> 算折溢价 -> 生成 etf-desk-data.json。
+数据源：东财 push2 ulist.np/get 单次批量（f2 现价 / f402 折溢价率 / f71 IOPV），
+主域名失败自动切 push2delay；两者均未达标时回落腾讯 qt.gtimg.cn 批量行情（字段 3 现价 / 78 IOPV）。
+避免逐只多次请求触发东财 TLS 重置/IP 限流；失败时不覆盖上一版有效 JSON；
+--force 允许低覆盖率写出（用于首次搭链路/测试）。
 """
 import argparse
 import json
@@ -84,10 +85,56 @@ def parse_html_snapshot():
 
 BATCH_HOSTS = ["push2.eastmoney.com", "push2delay.eastmoney.com"]
 BATCH_FIELDS = "f12,f13,f14,f2,f71,f402"
+TENCENT_HOST = "qt.gtimg.cn"
+EM_SOURCE = "东方财富 push2 ulist.np/get（f2 现价 / f402 折溢价 / f71 IOPV）"
+TENCENT_SOURCE = "腾讯 qt.gtimg.cn（字段 3 现价 / 78 IOPV，东财兜底）"
+
+
+def fetch_tencent(items):
+    """第三源兜底：腾讯 qt.gtimg.cn 一次批量取现价与 IOPV，口径与东财 f71 一致。"""
+    syms = ",".join(it["mkt"] + it["code"] for it in items)
+    err = "IOPV 未提供"
+    for attempt in range(RETRIES):
+        try:
+            url = ("https://" + TENCENT_HOST + "/q=" + syms
+                   + "&r=" + str(int(time.time() * 1000)))
+            req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                text = r.read().decode("gbk", "replace")
+            by_code = {}
+            for line in text.strip().split("\n"):
+                if '="' not in line:
+                    continue
+                key, val = line.split('="', 1)
+                by_code[key.replace("v_", "").strip()[2:]] = val.rstrip('";').split("~")
+            results, bad = [], []
+            for it in items:
+                f = by_code.get(it["code"]) or []
+                try:
+                    price = float(f[3]) if len(f) > 3 and f[3] else None
+                    iopv = float(f[78]) if len(f) > 78 and f[78] else None
+                except ValueError:
+                    price = iopv = None
+                if price and price > 0 and iopv and iopv > 0 and 0.2 < price / iopv < 5:
+                    results.append({"ok": True, "code": it["code"], "name": f[1] or it["name"],
+                                    "price": price, "iopv": round(iopv, 4),
+                                    "premium": round((price / iopv - 1) * 100, 2)})
+                else:
+                    bad.append({"ok": False, "code": it["code"], "name": it["name"], "error": "IOPV 未提供"})
+            if len(results) >= MIN_OK and len(results) / len(items) >= MIN_RATE:
+                print("TENCENT %s: %d/%d 达标（东财兜底）" % (TENCENT_HOST, len(results), len(items)))
+                return results + bad
+            err = "批量覆盖率不足 %d/%d" % (len(results), len(items))
+        except Exception as e:
+            err = type(e).__name__ + ": " + str(e)[:80]
+        if attempt < RETRIES - 1:
+            time.sleep(0.6 * (attempt + 1) + random.random() * 0.3)
+    print("TENCENT FAIL %s: %s" % (TENCENT_HOST, err))
+    return []
 
 
 def fetch_all(items):
-    """一次批量请求取回全部 UNIVERSE 的现价/IOPV/折溢价；主域名失败切备用域名。"""
+    """一次批量请求取回全部 UNIVERSE 的现价/IOPV/折溢价；东财双域名失败后切腾讯源。返回 (results, source)。"""
     secids = ",".join(("1." if it["mkt"] == "sh" else "0.") + it["code"] for it in items)
     err = "IOPV 未提供"
     for host in BATCH_HOSTS:
@@ -121,17 +168,21 @@ def fetch_all(items):
                     if bad:
                         print("BATCH %s: %d/%d 达标，跳过 %d 只（%s）" % (
                             host, len(results), len(items), len(bad), ",".join(b["code"] for b in bad[:5])))
-                    return results + bad
+                    return results + bad, EM_SOURCE
                 err = "批量覆盖率不足 %d/%d" % (len(results), len(items))
             except Exception as e:
                 err = type(e).__name__ + ": " + str(e)[:80]
             if attempt < RETRIES - 1:
                 time.sleep(0.6 * (attempt + 1) + random.random() * 0.3)
         print("BATCH FAIL %s: %s" % (host, err))
-    return [{"ok": False, "code": it["code"], "name": it["name"], "error": err} for it in items]
+    fallback = fetch_tencent(items)
+    if fallback:
+        return fallback, TENCENT_SOURCE
+    return [{"ok": False, "code": it["code"], "name": it["name"], "error": err} for it in items], EM_SOURCE + " / " + TENCENT_SOURCE
 
 
-def build_alerts(premiums, items, manual_rows):
+def build_alerts(premiums, items, manual_rows, source=""):
+    src_tag = "腾讯 qt.gtimg.cn" if "腾讯" in source else "东财 f43/f71"
     name_map = {it["code"]: it["name"] for it in items}
     covered = set()
     for a in manual_rows:
@@ -140,7 +191,7 @@ def build_alerts(premiums, items, manual_rows):
     high = sorted([(c, p) for c, p in premiums.items() if p is not None and p > 5 and c not in covered], key=lambda x: -x[1])
     for code, p in high:
         rows.append({"lvl": "red", "tag": "禁买", "code": code, "name": name_map.get(code, code),
-                     "data": "实时 IOPV 折溢价 +%.2f%%（东财 f43/f71，快照）" % p,
+                     "data": "实时 IOPV 折溢价 +%.2f%%（%s，快照）" % (p, src_tag),
                      "meaning": "买入即先付 %.0f%% 稀缺价 + 溢价收敛风险" % p})
     watch = sorted([(c, p) for c, p in premiums.items() if p is not None and 3 < p <= 5 and c not in covered], key=lambda x: -x[1])
     for code, p in watch:
@@ -198,10 +249,10 @@ def main():
         print("ERR: 解析 UNIVERSE 失败，仅得 %d 只" % len(items))
         return 2
     print("UNIVERSE: %d 只，内嵌基线 %s" % (len(items), snap_time))
-    results = fetch_all(items)
+    results, source = fetch_all(items)
     ok = [r for r in results if r["ok"]]
     rate = len(ok) / len(items)
-    print("东财 IOPV 批量抓取：%d/%d (%.0f%%)" % (len(ok), len(items), rate * 100))
+    print("IOPV 批量抓取：%d/%d (%.0f%%) [%s]" % (len(ok), len(items), rate * 100, source))
     if results and len(ok) < MIN_OK or rate < MIN_RATE:
         print("WARN: 未达有效阈值（>=%d 只且 >=%.0f%%）" % (MIN_OK, MIN_RATE * 100))
         for r in results:
@@ -235,7 +286,7 @@ def main():
             "data": "12-23 开市起停牌至 10:30（国泰、博时、富国等公告），含 513100 / 513110 / 513390 / 513500 / 513870 / 159941 等",
             "meaning": "公告类快照需人工核对基金公司/交易所原文，不随 IOPV 自动刷新"
         }]
-    alerts = build_alerts(premiums, items, manual)
+    alerts = build_alerts(premiums, items, manual, source)
 
     payload = {
         "version": version,
@@ -243,7 +294,7 @@ def main():
         "snapDate": data_date,
         "snapTime": data_date + " 收盘",
         "snapNoteTime": data_date + " 收盘",
-        "source": "东方财富 push2 stock/get（f43 现价 / f71 IOPV）",
+        "source": source,
         "coverage": {"ok": len(ok), "total": len(items), "rate": round(rate, 3)},
         "incomplete": bool(stale),
         "staleCodes": stale,
