@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -323,6 +321,10 @@ details.oos-d>summary:hover{color:var(--cyan)}
 .vote-sum{padding:5px 10px;font-size:11.5px;font-weight:600}
 .peer-tb .plink{color:var(--cyan);cursor:pointer;font-size:11px;user-select:none}
 
+.only{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:800;font-style:normal;color:#9fd8ff;border:1px solid rgba(63,193,240,.45);vertical-align:middle}
+.alert-bar{margin-bottom:0;border-radius:8px 8px 0 0}
+.vote-strip{margin-top:0;padding:8px;background:#0b1520;border:1px solid rgba(255,91,107,.28);border-top:0;border-radius:0 0 8px 8px}
+
 </style>
 <nav id="site-nav" aria-label="策略台主导航">
   <span class="sn-brand">📊 量能策略台<small>3D筹码 · 缠论 · 盯盘 · 熔断</small></span>
@@ -391,7 +393,6 @@ details.oos-d>summary:hover{color:var(--cyan)}
       <div class="ab-verdict" id="abVerdict">结论：加载中…</div>
     </div>
     <div class="ab-bot">
-      <div class="ab-kv ab-allow"><span>当前允许加仓</span><b id="abAllow" class="green">—</b></div>
       <div class="ab-kv"><span>当前敞口 / 占净值</span><b id="abExpo">0 手 · 0%</b></div>
       <div class="ab-kv"><span>再跌 5% 潜在浮亏</span><b id="abPot" class="amber">-¥0</b></div>
       <div class="ab-kv"><span>标的 / 现价</span><b id="abSym" class="cy">—</b></div>
@@ -568,7 +569,7 @@ details.oos-d>summary:hover{color:var(--cyan)}
         <div class="loss-row"><span title="浮亏/净值 ≥ 阈值即触发熔断第 5 项条件；限额金额 = 净值 × 该阈值">最大亏损限额占用（净值 × <span id="lossPctBase">2.0</span>% 浮亏熔断线）</span><span><b id="lossUsed">¥0</b> / <b id="lossLimit">¥0</b> · <b id="lossPctTxt" style="color:var(--danger)">0%</b></span></div>
         <div class="loss-track"><i id="lossBar"></i></div>
       </div>
-      <div class="big-allow"><span>当前允许加仓</span><b id="bigAllow">—</b><span id="bigAllowNote">—</span></div>
+      <div class="big-allow"><span>当前允许加仓<em class="only">唯一口径</em></span><b id="bigAllow">—</b><span id="bigAllowNote">—</span></div>
       <p class="hintline" style="padding:0 14px 10px;margin:0">口径：模拟仓位，1 手 = 100 股，按收盘价成交，未计 T+1 / 涨跌停 / 佣金；各层手数按 ×2 复利递增（策略模拟手数，非实盘可成交数量）。「无熔断」= 同一路径下不设熔断的理论推演，峰值通常打满最大层数（触顶）。</p>
     </div>
     </div>
@@ -1255,8 +1256,7 @@ function draw(){
     document.getElementById('abMae').textContent=fmtUSD(-active.mae);
     document.getElementById('abExpo').textContent=last.lots.toFixed(2)+' 手 · 占净值 '+(last.lots*price*100/Math.max(1,cfg.equity)*100).toFixed(1)+'%';
     document.getElementById('abPot').textContent=fmtUSD(-(refLots*price*0.05*100));
-    document.getElementById('abAllow').textContent=(mode==='off')?'—':((active.triggered||active.closed)?'0 手 · 禁止加仓':(gateOn?'0 手 · 资格否决':'下一层 '+nextLots.toFixed(2)+' 手'));
-    document.getElementById('abAllow').className=(mode!=='off'&&(active.triggered||active.closed||gateOn))?'red':(risky?'amber':'green');
+    { const ae=document.getElementById('abAllow'); if(ae){ ae.textContent=(mode==='off')?'—':((active.triggered||active.closed)?'0 手 · 禁止加仓':(gateOn?'0 手 · 资格否决':'下一层 '+nextLots.toFixed(2)+' 手')); ae.className=(mode!=='off'&&(active.triggered||active.closed||gateOn))?'red':(risky?'amber':'green'); } }
     const abSymEl=document.getElementById('abSym');
     if(abSymEl) abSymEl.textContent=document.getElementById('tkSym').textContent.replace(/\s+/g,' ')+' · '+price.toFixed(2);
     document.getElementById('abNote').innerHTML='历史触发 '+(active.episodes||0)+' 次 · 峰值敞口 '+peakA.toFixed(2)+' 手 · 无熔断峰值 '+peakG.toFixed(2)+' 手<br>参考浮亏（未熔断·再跌 5%）'+fmtUSD(-refPot5);
@@ -1395,14 +1395,14 @@ function paintVotes(){
   else put(3,'pass','✔ 已确认','现价 '+c.price.toFixed(2)+' 站上 MA20 '+c.ma20.toFixed(2),'✓');
   /* ④ 纪律 Checklist */
   if(c.mode==='off') put(4,'','— 熔断关闭','加仓提示全部放行','·');
-  else if(c.triggered) put(4,'fail','🚨 '+(c.closed?'已熔断平仓':'熔断中'),'核心 '+c.hits+' / 6 命中 ≥2 → 允许加仓 0 手','✕');
+  else if(c.triggered) put(4,'fail','🚨 '+(c.closed?'已熔断平仓':'熔断中'),'核心 '+c.hits+' / 6 命中 ≥2 → 禁止加仓','✕');
   else if(c.hits===1) put(4,'warn','⚠ 1 / 6 命中','仅 1 项 · 需 ≥2 项才熔断','!');
   else put(4,'pass','✔ '+c.hits+' / 6 命中','未触发熔断 · 按纪律可按计划加仓','✓');
   const sumEl=document.getElementById('voteSum'); if(!sumEl) return;
   const passN=[1,2,3,4].filter(i=>st[i]==='pass').length;
   if(c.mode==='off'){ sumEl.className='vote-sum'; sumEl.textContent='⚪ 熔断已关闭：票决仅作提示，加仓提示全部放行（对照用）'; }
-  else if(c.triggered){ sumEl.className='vote-sum bad'; sumEl.textContent='🛑 加仓资格：纪律已熔断（核心 '+c.hits+'/6 命中）→ 允许加仓 0 手，冷却 '+cfg.cooldown+' 根内只看不动'; }
-  else if(c.gate || c.aux0){ const why=[]; if(c.gate) why.push('基本面未确认'); if(c.aux0) why.push('均线压制未确认'); sumEl.className='vote-sum bad'; sumEl.textContent='🛑 加仓资格：不具备（'+why.join(' + ')+'）→ 允许加仓 0 手；下一层计划 '+c.nextLots.toFixed(2)+' 手，仅作计划、不执行'; }
+  else if(c.triggered){ sumEl.className='vote-sum bad'; sumEl.textContent='🛑 加仓资格：纪律已熔断（核心 '+c.hits+'/6 命中）→ 禁止加仓，冷却 '+cfg.cooldown+' 根内只看不动'; }
+  else if(c.gate || c.aux0){ const why=[]; if(c.gate) why.push('基本面未确认'); if(c.aux0) why.push('均线压制未确认'); sumEl.className='vote-sum bad'; sumEl.textContent='🛑 加仓资格：不具备（'+why.join(' + ')+'）→ 禁止加仓；下一层计划 '+c.nextLots.toFixed(2)+' 手仅作计划、不执行（看中栏大号）'; }
   else if(passN<4){ sumEl.className='vote-sum warn'; sumEl.textContent='⚠ 加仓资格：有条件通过（'+passN+' / 4）→ 可按计划加仓 '+c.nextLots.toFixed(2)+' 手，但不得加倍、不得放宽熔断'; }
   else { sumEl.className='vote-sum ok'; sumEl.textContent='✅ 加仓资格：'+passN+' / 4 通过 → 可按纪律加仓 '+c.nextLots.toFixed(2)+' 手（仍受熔断约束）'; }
 }
