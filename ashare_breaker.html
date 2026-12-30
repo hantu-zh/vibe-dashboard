@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A股版 · 加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -177,6 +175,40 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
 .quote-panel .ac-row{gap:8px}
 .quote-panel .hintline{margin:8px 0 0}
 @media (max-width:700px){.quote-panel .ac-row{flex-wrap:wrap}.quote-panel .ac-row input{flex:1 1 100%}}
+
+/* ===== 强提醒驱动 v3（顶部预警条吸顶 + 发光卡片 + 信号条） ===== */
+.alert-bar{position:sticky;top:46px;z-index:700;gap:18px;padding:10px 16px;border-left:4px solid var(--amber)}
+.alert-bar.ok{background:linear-gradient(90deg,#08170f,#0d1720 45%,#0d1720);border-color:#24384b;border-left-color:var(--down);box-shadow:none}
+.alert-bar.warn{background:linear-gradient(90deg,#241705,#0d1720 50%,#0d1720);border-color:rgba(245,166,35,.55);border-left-color:var(--amber);box-shadow:0 0 16px rgba(245,166,35,.16)}
+.alert-bar.danger{background:linear-gradient(90deg,#2c0b0b,#170e13 50%,#0d1720);border-color:rgba(255,91,107,.65);border-left-color:var(--danger);box-shadow:0 0 20px rgba(255,91,107,.24)}
+.ab-lamp{padding:6px 14px;border-radius:999px;font-size:15px}
+.ab-lamp.ok{animation:none}
+.ab-huge{display:flex;flex-direction:column;line-height:1.15}
+.ab-huge span{font-size:10px;color:var(--muted);letter-spacing:.3px}
+.ab-huge b{font-family:var(--mono);font-size:21px;font-weight:800;color:var(--danger);letter-spacing:.3px}
+.ab-allow b{font-size:19px;font-weight:800}
+.panel.warn{border-color:rgba(245,166,35,.55);box-shadow:0 0 14px rgba(245,166,35,.12)}
+.panel.danger{border-color:rgba(255,91,107,.6);box-shadow:0 0 18px rgba(255,91,107,.18)}
+.signal-big{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:6px;margin-bottom:10px;font-weight:800;font-size:14px;border:1px solid var(--line2);background:#0c2131;color:var(--muted)}
+.signal-big.warn{color:var(--amber);border-color:rgba(245,166,35,.6);background:rgba(245,166,35,.1);animation:pulse 1.5s infinite}
+.signal-big.danger{color:var(--danger);border-color:rgba(255,91,107,.7);background:rgba(255,91,107,.13);animation:pulse 1.1s infinite}
+.signal-big b{font-family:var(--mono);font-size:13px}
+.loss-box{padding:10px 14px 0;border-top:1px dashed #122e42;margin-top:8px}
+.loss-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-bottom:5px}
+.loss-row b{font-family:var(--mono);color:var(--text)}
+.loss-track{height:10px;border-radius:5px;background:#0f2c40;overflow:hidden}
+.loss-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber),var(--danger));border-radius:5px;transition:width .25s}
+.big-allow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 14px 10px;padding:9px 12px;border-radius:6px;border:1px solid var(--line2);background:#0c2131;font-size:11px;color:var(--muted)}
+.big-allow b{font-family:var(--mono);font-size:19px;font-weight:800;color:var(--down)}
+.big-allow b.red{color:var(--danger)}
+.cmp-box .v{font-size:23px;font-weight:800}
+.modes .mode{font-size:12px;padding:8px 4px;font-weight:600}
+.mode.on{color:#04161d;background:var(--cyan);border-color:var(--cyan)}
+.mode.on[data-mode="close"]{color:#fff;background:var(--danger);border-color:var(--danger)}
+.mode.on[data-mode="reduce_half"]{color:#1a1200;background:var(--amber);border-color:var(--amber)}
+.mode.on[data-mode="off"]{color:var(--muted);background:#1b2c3d;border-color:var(--line2)}
+.verdict{font-weight:600}
+.verdict.gate{border-color:rgba(245,166,35,.65);background:rgba(245,166,35,.1);color:var(--amber)}
 </style>
 </head>
 <body>
@@ -258,12 +290,12 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
     </div>
   </section>
 
-  <section class="alert-bar" id="alertBar">
+  <section class="alert-bar ok" id="alertBar">
     <div class="ab-lamp ok" id="abLamp"><span class="dot"></span><span id="abLampTxt">监控中 · 未熔断</span></div>
-    <div class="ab-kv"><span>最大不利浮亏 MAE</span><b id="abMae" class="red">-¥0</b></div>
+    <div class="ab-huge"><span>最大不利浮亏 MAE</span><b id="abMae">-¥0</b></div>
     <div class="ab-kv"><span>当前敞口 / 占净值</span><b id="abExpo">0 手 · 0%</b></div>
     <div class="ab-kv"><span>再跌 5% 潜在浮亏</span><b id="abPot" class="amber">-¥0</b></div>
-    <div class="ab-kv"><span>当前允许加仓</span><b id="abAllow" class="green">—</b></div>
+    <div class="ab-kv ab-allow"><span>当前允许加仓</span><b id="abAllow" class="green">—</b></div>
     <div class="ab-note" id="abNote">—</div>
   </section>
 
@@ -300,7 +332,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
 
   <section class="main">
     <aside class="col-side">
-      <div class="panel">
+      <div class="panel" id="finPanel">
         <div class="panel-hd"><h2>财务简单档案</h2><span class="right tag" id="finPeriod">—</span></div>
         <div class="fin-grid">
           <div class="fin-item"><div class="lbl">PE(TTM)</div><div class="v" id="finPE">—</div></div>
@@ -347,7 +379,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
       </div>
     </div>
 
-    <div class="panel">
+    <div class="panel" id="expoPanel">
       <div class="panel-hd">
         <h2>累计敞口 · 阶梯图（手）</h2>
         <span class="right tag">左轴 手数(对数) · 右轴 占满仓% · 青=有熔断 / 红虚线=无熔断</span>
@@ -367,6 +399,11 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
       <div class="chart-wrap" style="padding-top:0">
         <canvas id="subChart" height="180"></canvas>
       </div>
+      <div class="loss-box">
+        <div class="loss-row"><span title="浮亏/净值 ≥ 阈值即触发熔断第 5 项条件；限额金额 = 净值 × 该阈值">最大亏损限额占用（净值 × <span id="lossPctBase">2.0</span>% 浮亏熔断线）</span><span><b id="lossUsed">¥0</b> / <b id="lossLimit">¥0</b> · <b id="lossPctTxt" style="color:var(--danger)">0%</b></span></div>
+        <div class="loss-track"><i id="lossBar"></i></div>
+      </div>
+      <div class="big-allow"><span>当前允许加仓</span><b id="bigAllow">—</b><span id="bigAllowNote">—</span></div>
       <p class="hintline" style="padding:0 14px 10px;margin:0">口径：模拟仓位，1 手 = 100 股，按收盘价成交，未计 T+1 / 涨跌停 / 佣金；各层手数按 ×2 复利递增（策略模拟手数，非实盘可成交数量）。「无熔断」= 同一路径下不设熔断的理论推演，峰值通常打满最大层数（触顶）。</p>
     </div>
     </div>
@@ -374,6 +411,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
     <aside class="panel" id="sidePanel">
       <div class="panel-hd"><h2>熔断判定 · 实时</h2><span class="right tag" id="sideScore">0 / 6 命中</span></div>
       <div class="side-body">
+        <div class="signal-big ok" id="signalBig"><span id="signalTxt">⚪ 观察 · 未触发熔断</span><b id="signalScore">0 / 6</b></div>
         <div class="sec">
           <div class="sec-title">六项核心条件（≥2 项即硬熔断）</div>
           <div class="cond"><span>连续加仓层数 ≥ <b id="cN">3</b></span><span class="mark no" id="m1">未命中</span></div>
@@ -925,6 +963,7 @@ function draw(){
   if(mode==='off') v.textContent='熔断已关闭：加仓提示将全部放行（风险敞口无上限）';
   else if(active.triggered&&active.closed) v.textContent='本波熔断于 '+lastTr+' 已平仓（样本内共触发 '+active.episodes+' 次）；当前空仓，待收复熔断均价后重新监控';
   else v.textContent='监控中：允许按计划加仓（核心命中 '+hits+' 项，需 ≥2 项）';
+  if(!active.triggered && mode!=='off' && finGate){ v.className='verdict gate'; v.textContent+=' · ⚠ 基本面未确认（'+finGate+'）→ 禁止放宽熔断'; }
   document.getElementById('cN').textContent=cfg.breakerLayers;
   document.getElementById('cLB').textContent=cfg.lookback;
   ['cFreqW','cFreqT','cLoss','cCool'].forEach((id,k)=>{const el=document.getElementById(id);if(el)el.textContent=[cfg.freqWindow,cfg.freqThreshold,(cfg.lossRatio*100).toFixed(1)+'%',cfg.cooldown][k];});
@@ -949,6 +988,33 @@ function draw(){
     document.getElementById('abAllow').textContent=(mode==='off')?'—':((active.triggered||active.closed)?'0 手 · 禁止加仓':'下一层 '+(cfg.baseLots*Math.pow(cfg.mult,last.layers)).toFixed(2)+' 手');
     document.getElementById('abAllow').className=(mode!=='off'&&(active.triggered||active.closed))?'red':'green';
     document.getElementById('abNote').innerHTML='历史触发 '+(active.episodes||0)+' 次 · 峰值敞口 '+peakA.toFixed(2)+' 手 · 无熔断峰值 '+peakG.toFixed(2)+' 手<br>参考浮亏（未熔断·再跌 5%）'+fmtUSD(-refPot5);
+  }
+  /* ===== 强提醒联动 v3 ===== */
+  const sigEl=document.getElementById('signalBig');
+  if(sigEl){
+    const cls=mode==='off'?'ok':(active.triggered?'danger':(last.lots>0?'warn':'ok'));
+    sigEl.className='signal-big '+cls;
+    document.getElementById('signalTxt').textContent=mode==='off'?'⚪ 熔断已关闭 · 不拦截':(active.triggered?(active.closed?'🔴 已熔断 · 本波已平仓':'🔴 熔断中 · 禁止加仓'):(last.lots>0?'🟠 观察 · 持仓中未触发':'⚪ 观察 · 未触发熔断'));
+    document.getElementById('signalScore').textContent=hits+' / 6 命中 · 置信 '+Math.round(conf*100)+'%';
+    document.getElementById('sidePanel').className='panel '+cls;
+    document.getElementById('expoPanel').className='panel '+(cls==='ok'?'warn':cls);
+  }
+  const bAllow=document.getElementById('bigAllow');
+  if(bAllow){
+    bAllow.textContent=(mode==='off')?'不拦截':((active.triggered||active.closed)?'0 手':'下一层 '+(cfg.baseLots*Math.pow(cfg.mult,last.layers)).toFixed(2)+' 手');
+    bAllow.className=(mode!=='off'&&(active.triggered||active.closed))?'red':'';
+    document.getElementById('bigAllowNote').textContent=(mode==='off')?'熔断已关闭：加仓提示全部放行':((active.triggered||active.closed)?'已锁定 · 禁止追加（'+cfg.breakerLayers+' 层触发 / 冷却 '+cfg.cooldown+' 根）':'需六项核心命中 ≥2 才拦截 · 已开 '+last.layers+' / '+cfg.maxLayers+' 层');
+  }
+  const lossLimit=Math.max(1,cfg.equity*cfg.lossRatio), lossUsed=Math.max(0,active.mae), lp=lossUsed/lossLimit*100;
+  const lUsedEl=document.getElementById('lossUsed');
+  if(lUsedEl){
+    lUsedEl.textContent=fmtUSD(-lossUsed);
+    document.getElementById('lossLimit').textContent=fmtUSD(-lossLimit);
+    const lpEl=document.getElementById('lossPctTxt');
+    lpEl.textContent=lp.toFixed(1)+'%';
+    lpEl.style.color=lp>=80?'var(--danger)':(lp>=50?'var(--amber)':'var(--down)');
+    document.getElementById('lossBar').style.width=Math.min(100,lp)+'%';
+    document.getElementById('lossPctBase').textContent=(cfg.lossRatio*100).toFixed(1);
   }
 }
 const DEFAULTS=Object.assign({},cfg);
@@ -1022,7 +1088,7 @@ function bind(){
 }
 
 /* ================= 财务简单档案 + 板块对比 ================= */
-let profileTok=0;
+let profileTok=0, finGate='';
 function setT(id,t){const e=document.getElementById(id);if(e)e.textContent=t;}
 function setV(id,t,cls){const e=document.getElementById(id);if(!e)return;e.textContent=t;e.className='v '+(cls||'');}
 function pctTxt(v,d){return (v==null||!isFinite(v))?'—':((v>0?'+':'')+Number(v).toFixed(d==null?1:d)+'%');}
@@ -1042,6 +1108,7 @@ function renderFin(rows,pe,pb){
   if(!cur){
     setT('finPeriod','无数据'); al.className='fin-alert calm';
     al.textContent='该标的暂无财务档案（指数 / 新股 / 港股通不适用）';
+    finGate=''; document.getElementById('finPanel').className='panel'; try{scheduleDraw();}catch(e){}
     setT('finROE','—'); setT('finRev','—'); setT('finNP','—'); setT('finDebt','—'); setT('finNote','');
     return;
   }
@@ -1061,8 +1128,11 @@ function renderFin(rows,pe,pb){
   if(debt!=null&&debt>60) warns.push('资产负债率 '+debt.toFixed(0)+'%（>60%）');
   if(roe!=null&&roe<5) warns.push('ROE '+roe.toFixed(1)+'%（<5%）');
   if(cur.JYXJLYYSR!=null&&cur.JYXJLYYSR<0) warns.push('经营现金流/营收为负');
-  if(warns.length){ al.className='fin-alert'; al.textContent='⚠ 财务雷区：'+warns.join('；'); }
-  else { al.className='fin-alert calm'; al.textContent='✓ 规则检查未触发财务雷区（净利/营收转负、负债率>60%、ROE<5%、经营现金流<0）'; }
+  finGate=warns.length?warns.join('；'):'';
+  document.getElementById('finPanel').className='panel '+(warns.length?'warn':'');
+  if(warns.length){ al.className='fin-alert'; al.textContent='⚠ 加仓前提警示：'+warns.join('；')+' → 基本面未确认改善，禁止放宽熔断'; }
+  else { al.className='fin-alert calm'; al.textContent='✓ 规则检查未触发财务雷区（净利/营收转负、负债率>60%、ROE<5%、经营现金流<0）；基本面不构成放宽熔断的理由'; }
+  try{scheduleDraw();}catch(e){}
   setT('finNote','来源：东财 F10 主要指标（'+(cur.REPORT_DATE_NAME||'')+'，累计口径）+ 腾讯实时估值。迷你走势 = 近 '+rows.length+' 期 ROE / 营收同比 / 净利同比（旧→新）。');
 }
 async function renderSector(boards, pe, pb){
@@ -1113,6 +1183,7 @@ async function renderSector(boards, pe, pb){
 async function loadProfile(raw){
   const c=normCode(raw), m=c&&/^(sh|sz|bj)(\d{6})$/.exec(c); if(!m) return;
   const tok=++profileTok, em=m[2]+'.'+(m[1]==='sh'?'SH':(m[1]==='sz'?'SZ':'BJ'));
+  finGate='';
   setT('finPeriod','加载中…'); setT('secInd','加载中…');
   let pe=null,pb=null;
   try{
