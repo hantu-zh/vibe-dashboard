@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
-<script src="gate.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>加仓熔断监控台 · Martingale Circuit Breaker</title>
 <style>
@@ -38,7 +36,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);fon
 .kpi .val small{font-size:12px;font-weight:400;color:var(--muted);margin-left:4px}
 .kpi .note{font-size:11px;color:var(--dim);margin-top:5px}
 .kpi.amber .val{color:var(--amber)} .kpi.danger .val{color:var(--danger)}
-.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;margin-bottom:12px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;margin-bottom:12px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .panel-hd{height:36px;padding:0 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);background:var(--panel2)}
 .panel-hd h2{font-size:13px;font-weight:600;margin:0}
@@ -95,8 +93,21 @@ td.red{color:var(--up)} td.green{color:var(--down)} td.amber{color:var(--amber)}
 .cmp-box .v{font-family:var(--mono);font-size:18px;font-weight:600;margin-top:3px}
 .cmp-box.good .v{color:var(--down)} .cmp-box.bad .v{color:var(--danger)}
 footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(--line);padding-top:10px}
+.tip{cursor:help;border-bottom:1px dashed var(--dim)}
+.btnrow{display:flex;gap:6px;margin-bottom:8px}
+.btn{font-size:11px;padding:3px 8px;border:1px solid var(--line2);border-radius:3px;background:transparent;color:var(--muted);cursor:pointer}
+.btn:hover{color:var(--cyan);border-color:var(--cyan)}
+.hintline{font-size:10px;color:var(--dim);margin:6px 0 0;line-height:1.45}
+.oos-wrap{overflow-x:auto}
+.oos td:first-child,.oos th:first-child{position:sticky;left:0;background:var(--panel);z-index:1}
+.oos td.remark{text-align:left;white-space:normal;min-width:180px;color:var(--muted);font-size:10px}
+.mode.confirm{border-color:var(--danger);color:var(--danger);background:rgba(255,91,107,.1)}
+.side-toggle{display:none;white-space:nowrap}
 @media (max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:1050px){.main,.bottom{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.ticker{display:none}}
+@media (max-width:1050px){.main,.bottom{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.ticker{display:none}
+  .side-toggle{display:inline-block;margin-left:auto}
+  .main aside.panel{display:none}
+  .main aside.panel.open{display:block}}
 </style>
 </head>
 <body>
@@ -152,6 +163,7 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
   <div class="page-title">
     <h1>多资产量化交易平台 · 加仓熔断监控台</h1>
     <span class="sub">把「加仓提示」从买入信号改判为风险信号 · 样本：XAUUSD 12/29–12/30 下跌路径</span>
+    <button class="chip side-toggle" id="btnPanel">判定面板 ▾</button>
   </div>
 
   <section class="kpis">
@@ -227,13 +239,20 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
           <div class="sec-title">趋势 / 抛压辅助因子（仅上调置信度）</div>
           <div class="auxrow"><span>价格低于 MA20/60 且斜率向下</span><span class="mark no" id="a1">未确认</span></div>
           <div class="auxrow"><span>ATR 波动率扩张（&gt;1.2×）</span><span class="mark no" id="a2">未确认</span></div>
-          <div class="auxrow"><span>单边路径效率 ≥ 0.70</span><span class="mark no" id="a3">未确认</span></div>
-          <div class="cond" style="margin-top:4px"><span>「禁止加仓」置信度</span><b id="confVal">0%</b></div>
+          <div class="auxrow"><span class="tip" title="近 10 根 K 线：|最新收盘 − 10 根前收盘| ÷ 逐根涨跌绝对值之和，越接近 1 越单边">单边路径效率 ≥ 0.70（近10根）</span><span class="mark no" id="a3">未确认</span></div>
+          <div class="cond" style="margin-top:4px"><span class="tip" title="口径：0.40 + 0.10×核心命中数 + 0.10×辅助因子确认数，上限 100%。表示「禁止加仓」的证据强度，不是价格涨跌概率预测">「禁止加仓」置信度</span><b id="confVal">0%</b></div>
           <div class="cond"><span>冷却期 <b>12</b> 根 · 状态</span><b id="coolVal">未触发</b></div>
+          <p class="hintline" id="coolNote">冷却期内仍可减仓 / 止损；解除条件：收盘收复熔断均价且趋势因子解除。</p>
         </div>
 
         <div class="sec">
           <div class="sec-title">参数调节</div>
+          <div class="btnrow">
+            <button class="btn" id="btnReset">重置默认</button>
+            <button class="btn" id="btnSave">保存预设</button>
+            <button class="btn" id="btnLoad">读取预设</button>
+          </div>
+          <p class="hintline" style="margin:0 0 8px">修改仅作用于本页沙盒模拟，不会改动 circuit_breaker.py 与线上规则。</p>
           <div class="ctrl">
             <div><label>加仓倍数 <span class="num" id="vMult">2.0×</span></label><input type="range" id="pMult" min="1.2" max="2.5" step="0.1" value="2"></div>
             <div><label>加仓步长 <span class="num" id="vStep">$5</span></label><input type="range" id="pStep" min="3" max="12" step="1" value="5"></div>
@@ -276,31 +295,36 @@ footer{margin-top:14px;font-size:11px;color:var(--dim);border-top:1px solid var(
       <div class="panel-hd"><h2>回测口径 · 可直接跑的规则</h2><span class="tag">circuit_breaker.py</span></div>
       <div class="bottom-body">
         <ol>
-          <li><b>数据</b>：15m/1h OHLC，含点差与滑点（默认 0.35 美元单边），样本内调参、样本外验证。</li>
+          <li><b>数据</b>：15m/1h OHLC，含点差与滑点（默认 0.35 美元单边：开仓加、平仓减），样本内调参、样本外验证。</li>
+          <li><b>成交与成本假设</b>：市价单按收盘价 ± 滑点成交；跳空缺口不做有利跳价（按当根收盘价成交，实盘缺口可能更差）；隔夜利息 <code>overnight_cost_per_lot</code> 默认 0，可按需计入。</li>
           <li><b>入场</b>：首笔按既有信号；此后价格较上一开仓价下跌 <code>step</code> 触发加仓，仓位 <code>base × mult^layer</code>；事前设定总仓位上限与失效条件属<b>分批建仓</b>，由浮亏触发的才进入本引擎。</li>
           <li><b>硬熔断</b>：六项核心条件命中 ≥2 项 → <code>BLOCK_ADD</code>，动作可选 <code>EXIT_ALL</code> / <code>REDUCE_HALF</code> / 仅冻结。</li>
-          <li><b>辅助与冷却</b>：MA20/60 趋势、ATR 扩张、路径效率只上调「禁止加仓」置信度；熔断后 12 根冷却期内冻结，仅在价格收复熔断均价且趋势解除时恢复。</li>
+          <li><b>辅助与冷却</b>：MA20/60 趋势、ATR 扩张、路径效率（近 10 根 |净位移|/总路程）只上调「禁止加仓」置信度；熔断后 12 根冷却期内冻结，仅在价格收复熔断均价且趋势解除时恢复。</li>
           <li><b>评价指标</b>：MAE、最大敞口/保证金峰值、拦截加仓次数、触发次数、误杀率、尾部损失削减比。</li>
-          <li><b>防过拟合</b>：固定随机种子 20261230，覆盖单边下跌 / V型反转 / 宽幅震荡 / 慢牛上涨 / 跳空下跌；四维参数网格报告敏感性，不挑单点最优。</li>
+          <li><b>防过拟合</b>：固定随机种子 20261230，覆盖单边下跌 / V型反转 / 宽幅震荡 / 慢牛上涨 / 跳空下跌；参数网格扫描范围：N∈[2,8]、新低窗口∈[5,40]、频率阈值∈[2,6]、浮亏阈值∈[0.5%,5%]，报告敏感性而非挑单点最优。</li>
         </ol>
       </div>
     </div>
   </section>
 
   <section class="panel" style="margin-top:12px">
-    <div class="panel-hd"><h2>样本外多情景验收 · 防过拟合</h2><span class="tag">固定随机种子 20261230 · 与 circuit_breaker.py 输出一致</span></div>
+    <div class="panel-hd"><h2>样本外多情景验收 · 防过拟合</h2><span class="tag">固定随机种子 20261230 · 与 circuit_breaker.py 输出一致</span>
+      <div class="right"><button class="chip" id="btnCsv">导出 CSV</button></div>
+    </div>
     <div class="bottom-body">
-      <table class="oos">
-        <thead><tr><th>情景</th><th>峰值手数</th><th>无熔断 MAE</th><th>有熔断 MAE</th><th>尾部削减</th><th>触发次数</th><th>误杀</th></tr></thead>
+      <div class="oos-wrap">
+      <table class="oos" id="oosTable">
+        <thead><tr><th>情景</th><th>峰值手数</th><th>无熔断 MAE</th><th>有熔断 MAE</th><th>尾部削减</th><th>触发次数</th><th>误杀</th><th>结论 / 备注</th></tr></thead>
         <tbody>
-          <tr><td>单边下跌（12/29–12/30）</td><td>0.07</td><td class="bad">-$43,114</td><td class="good">-$61</td><td class="good">99.9%</td><td>1</td><td>0</td></tr>
-          <tr><td>V型反转</td><td>0.07</td><td class="bad">-$48,776</td><td class="good">-$62</td><td class="good">99.9%</td><td>1</td><td>0</td></tr>
-          <tr><td>宽幅震荡</td><td>0.07</td><td class="bad">-$774</td><td class="good">-$66</td><td class="good">91.5%</td><td>1</td><td>1</td></tr>
-          <tr><td>慢牛上涨</td><td>0.01</td><td>-$2</td><td>-$2</td><td>0.0%</td><td>0</td><td>0</td></tr>
-          <tr><td>跳空下跌</td><td>0.07</td><td class="bad">-$256,830</td><td class="good">-$25</td><td class="good">100.0%</td><td>1</td><td>0</td></tr>
+          <tr><td>单边下跌（12/29–12/30）</td><td>0.07</td><td class="bad">-$43,114</td><td class="good">-$61</td><td class="good">99.9%</td><td>1</td><td>0</td><td class="remark">符合预期：第 3 层触发，尾部敞口被截断</td></tr>
+          <tr><td>V型反转</td><td>0.07</td><td class="bad">-$48,776</td><td class="good">-$62</td><td class="good">99.9%</td><td>1</td><td>0</td><td class="remark">符合预期：反弹前已离场，少赚但躲过深跌</td></tr>
+          <tr><td>宽幅震荡</td><td>0.07</td><td class="bad">-$774</td><td class="good">-$66</td><td class="good">91.5%</td><td>1</td><td>1</td><td class="remark">需观察：1 次误杀，属截断尾部的保险成本</td></tr>
+          <tr><td>慢牛上涨</td><td>0.01</td><td>-$2</td><td>-$2</td><td>0.0%</td><td>0</td><td>0</td><td class="remark">符合预期：无浮亏加仓，未触发</td></tr>
+          <tr><td>跳空下跌</td><td>0.07</td><td class="bad">-$256,830</td><td class="good">-$25</td><td class="good">100.0%</td><td>1</td><td>0</td><td class="remark">符合预期：按收盘价成交，实盘跳空滑点可能更大</td></tr>
         </tbody>
       </table>
-      <p style="margin:8px 0 0;font-size:11px;color:var(--dim)">误杀定义：熔断后冷却期内价格收复熔断均价，且「无熔断」方案最终盈利——量化截断尾部的保险成本；1/5 情景出现误杀属于可接受代价。熔断不预测顶底，只限制行为：输出「当前处于连续否定状态，禁止新增敞口；已有敞口上限 X，若再跌 Y 则强平」。</p>
+      </div>
+      <p style="margin:8px 0 0;font-size:11px;color:var(--dim)"><b>误杀定义</b>：熔断触发后 12 根冷却期内收盘价收复「熔断时均价」，且「无熔断」方案最终盈利——用于量化截断尾部的保险成本；1/5 情景出现误杀属于可接受代价。<b>熔断是截断尾部，不是提高胜率</b>；它不预测顶底，只限制行为：输出「当前处于连续否定状态，禁止新增敞口；已有敞口上限 X，若再跌 Y 则强平」。</p>
     </div>
   </section>
 
@@ -527,8 +551,9 @@ function draw(){
   document.getElementById('kMae').textContent=fmtUSD(-active.mae);
   document.getElementById('kMaeNote').textContent='无熔断对照 '+fmtUSD(-ghost.mae)+' · 削减 '+(ghost.mae>0?((1-active.mae/ghost.mae)*100).toFixed(1):'0.0')+'%';
   document.getElementById('kPot').textContent=fmtUSD(-pot10);
+  const ghostNow=ghost.last.lots?(price-cfg.slippage-ghost.last.avg)*ghost.last.lots*100:0;
   document.getElementById('kPotNote').textContent=(active.closed
-    ? '已平仓 · 敞口 0（对照：未平仓再跌 $10 → '+fmtUSD(-last.lots*10*100)+'）'
+    ? '已平仓 · 敞口 0；若未熔断按现价浮亏约 '+fmtUSD(ghostNow)
     : '再跌 $20 → '+fmtUSD(-pot20)+(rebound>0?' · 反弹 $'+rebound.toFixed(2)+' 回本':''));
   document.getElementById('tkPrice').textContent=price.toFixed(2);
   document.getElementById('tkDrop').textContent=((price/3624.10-1)*100).toFixed(2)+'%';
@@ -538,8 +563,16 @@ function draw(){
   ['a1','a2','a3'].forEach((id,k)=>{const e=document.getElementById(id);e.textContent=auxState[k]?'确认':'未确认';e.className='mark '+(auxState[k]?'aux':'no');});
   document.getElementById('confVal').textContent=Math.round(conf*100)+'%';
   const coolEl=document.getElementById('coolVal');
-  coolEl.textContent=active.triggered?(active.closed?'已平仓 · 不再参与':(active.cooledDown?'已解除':'冻结中')):'未触发';
+  const remain=active.breakerIdx>=0?Math.max(0,active.breakerIdx+cfg.cooldown-(bars.length-1)):0;
+  if(!active.triggered) coolEl.textContent='未触发';
+  else if(active.closed) coolEl.textContent='已平仓 · 不再参与';
+  else if(active.cooledDown) coolEl.textContent='已解除（恢复加仓）';
+  else if(remain>0) coolEl.textContent='冻结 · 剩余 '+remain+' 根';
+  else coolEl.textContent='已到期 · 待收复 '+st[active.breakerIdx].avg.toFixed(2);
   coolEl.style.color=active.triggered?'var(--danger)':'var(--text)';
+  document.getElementById('coolNote').textContent=active.triggered
+    ? '冷却期内仍可减仓 / 止损；解除条件：收盘收复熔断均价 '+(st[active.breakerIdx]?st[active.breakerIdx].avg.toFixed(2):'-')+' 且趋势因子解除。'
+    : '冷却期内仍可减仓 / 止损；解除条件：收盘收复熔断均价且趋势因子解除。';
   const v=document.getElementById('verdict');
   v.className='verdict'+(active.triggered?' hit':'');
   if(mode==='off') v.textContent='熔断已关闭：加仓提示将全部放行（风险敞口无上限）';
@@ -549,10 +582,17 @@ function draw(){
   document.getElementById('cLB').textContent=cfg.lookback;
   const tb=document.getElementById('posBody');
   const markPx=active.closed?bars[active.breakerIdx].c-cfg.slippage:price;
-  tb.innerHTML=active.layers.length?active.layers.map((l,k)=>'<tr><td>'+(k+1)+'</td><td>'+l.lots.toFixed(2)+'</td><td>'+l.price.toFixed(2)+'</td><td class="green">'+fmtUSD((markPx-l.price)*l.lots*100)+'</td><td class="'+(active.closed?'amber':'')+'">'+(active.closed?'已平仓':(mode==='reduce_half'&&active.triggered?'已减半':'持仓'))+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">尚未触发加仓</td></tr>';
+  tb.innerHTML=active.layers.length?active.layers.map((l,k)=>'<tr><td>'+(k+1)+'</td><td>'+l.lots.toFixed(2)+'</td><td>'+l.price.toFixed(2)+'</td><td class="green">'+fmtUSD((markPx-l.price)*l.lots*100)+'</td><td class="'+(active.closed?'amber':'')+'">'+(active.closed?'已平仓(熔断)':(mode==='reduce_half'&&active.triggered?'已减半':'持仓'))+'</td></tr>').join(''):'<tr><td colspan="5" class="empty">尚未触发加仓</td></tr>';
   document.getElementById('cmpBad').textContent=fmtUSD(-ghost.mae);
   document.getElementById('cmpGood').textContent=fmtUSD(-active.mae);
   document.getElementById('cmpText').innerHTML='同一路径下：无熔断累计 <b>'+ghost.last.lots.toFixed(2)+' 手</b>；启用熔断后 <b>'+last.lots.toFixed(2)+' 手</b>，拦截 <b>'+active.blocked+'</b> 次加仓，最大不利浮亏由 '+fmtUSD(-ghost.mae)+' 收敛至 '+fmtUSD(-active.mae)+'。<br>若当前持仓再跌 $10 / $20，新增浮亏 <b>'+fmtUSD(-pot10)+' / '+fmtUSD(-pot20)+'</b>。核心不是预测底部，而是<b>在判断被连续证伪时强行停止放大敞口</b>。';
+}
+const DEFAULTS=Object.assign({},cfg);
+let rafPending=false;
+function scheduleDraw(){
+  if(rafPending) return;
+  rafPending=true;
+  requestAnimationFrame(()=>{rafPending=false;draw();});
 }
 function bind(){
   const map={pMult:['mult','vMult',v=>v.toFixed(1)+'×'],pStep:['step','vStep',v=>'$'+v],pN:['breakerLayers','vN',v=>v],pMax:['maxLayers','vMax',v=>v]};
@@ -560,16 +600,45 @@ function bind(){
     const el=document.getElementById(id);
     el.addEventListener('input',()=>{cfg[key]=parseFloat(el.value);document.getElementById(vid).textContent=fmt(cfg[key]);
       if(key==='maxLayers'&&cfg.breakerLayers>cfg.maxLayers){cfg.breakerLayers=cfg.maxLayers;document.getElementById('pN').value=cfg.maxLayers;document.getElementById('vN').textContent=cfg.maxLayers;}
-      draw();});
+      scheduleDraw();});
   });
+  let pendClose=false, pendTimer=null;
   document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{
-    document.querySelectorAll('.mode').forEach(x=>x.classList.remove('on'));b.classList.add('on');mode=b.dataset.mode;draw();
+    const m=b.dataset.mode;
+    if(m==='close' && mode!=='close' && !pendClose){
+      pendClose=true; b.textContent='再点确认 EXIT_ALL'; b.classList.add('confirm');
+      clearTimeout(pendTimer); pendTimer=setTimeout(()=>{pendClose=false;b.textContent='停止并平仓';b.classList.remove('confirm');},3000);
+      return;
+    }
+    if(pendTimer) clearTimeout(pendTimer);
+    pendClose=false;
+    document.querySelectorAll('.mode').forEach(x=>{x.classList.remove('on');x.classList.remove('confirm');});
+    document.querySelector('[data-mode="close"]').textContent='停止并平仓';
+    b.classList.add('on'); mode=m; scheduleDraw();
   }));
   document.querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>{
     document.querySelectorAll('[data-tf]').forEach(x=>x.classList.remove('on'));b.classList.add('on');
   }));
-  document.getElementById('btnGhost').addEventListener('click',e=>{showGhost=!showGhost;e.target.classList.toggle('on',showGhost);draw();});
-  window.addEventListener('resize',draw);
+  document.getElementById('btnGhost').addEventListener('click',e=>{showGhost=!showGhost;e.target.classList.toggle('on',showGhost);scheduleDraw();});
+  const syncSliders=()=>{document.getElementById('pMult').value=cfg.mult;document.getElementById('vMult').textContent=cfg.mult.toFixed(1)+'×';
+    document.getElementById('pStep').value=cfg.step;document.getElementById('vStep').textContent='$'+cfg.step;
+    document.getElementById('pN').value=cfg.breakerLayers;document.getElementById('vN').textContent=cfg.breakerLayers;
+    document.getElementById('pMax').value=cfg.maxLayers;document.getElementById('vMax').textContent=cfg.maxLayers;};
+  document.getElementById('btnReset').addEventListener('click',()=>{Object.assign(cfg,DEFAULTS);syncSliders();scheduleDraw();});
+  document.getElementById('btnSave').addEventListener('click',()=>{try{localStorage.setItem('breakerPreset',JSON.stringify({mult:cfg.mult,step:cfg.step,breakerLayers:cfg.breakerLayers,maxLayers:cfg.maxLayers,mode:mode}));}catch(e){} scheduleDraw();});
+  document.getElementById('btnLoad').addEventListener('click',()=>{try{const p=JSON.parse(localStorage.getItem('breakerPreset')||'null');if(p){Object.assign(cfg,p);mode=p.mode||mode;
+    document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('on',x.dataset.mode===mode));syncSliders();scheduleDraw();}}catch(e){}});
+  document.getElementById('btnCsv').addEventListener('click',()=>{
+    const rows=[...document.querySelectorAll('#oosTable tr')].map(tr=>[...tr.children].map(td=>{
+      const v=td.textContent.trim();return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+    }).join(','));
+    const blob=new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='breaker_oos_scenarios.csv';a.click();
+  });
+  const btnPanel=document.getElementById('btnPanel');
+  if(btnPanel) btnPanel.addEventListener('click',()=>{const a=document.querySelector('aside.panel');a.classList.toggle('open');
+    btnPanel.textContent=a.classList.contains('open')?'收起判定面板 ▴':'判定面板 ▾';});
+  window.addEventListener('resize',scheduleDraw);
 }
 bind();draw();
 </script>
