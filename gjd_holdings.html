@@ -202,6 +202,14 @@ body.embed .notice{margin-top:4px}
     <div class="card"><div class="k">区间末 · 占比252日分位</div><div class="v" id="k4">—</div><div class="x" id="k4x">—</div></div>
   </div>
 
+  <div class="panel" id="yrPanel">
+    <div class="panel-head">
+      <h2><span id="yrTitle">单年速览</span> <span class="tag">头部300ETF 占沪深300流通市值比 · 一条线看全年 · 自动更新</span></h2>
+      <div class="tools"><span class="dim" style="font-size:11px" id="yrNote"></span></div>
+    </div>
+    <div id="chartYr" class="chart" style="height:290px"></div>
+  </div>
+
   <div class="panel" style="position:relative">
     <div class="panel-head">
       <h2>① 国家队持仓代理 <span class="tag">头部300ETF规模占沪深300流通市值 vs 指数 · 双Y轴</span></h2>
@@ -538,6 +546,62 @@ window.DATA_DICT = [["日期","交易日","YYYY-MM-DD","腾讯 fqkline 沪深300
     up:'#ff4d4f', dn:'#00c853', grid:'#171d26'
   };
   var dates = D.dates, n = dates.length;
+
+  /* ---- 单年速览（简洁版）：最新一年「占流通市值比」一条线 + 起 / 低 / 末 三个标注，随 gjd_data.json 自动更新 ---- */
+  (function drawYearOverview(){
+    var el = document.getElementById('chartYr');
+    if(!el || typeof echarts === 'undefined') return;
+    var end = (D.meta && D.meta.end) || D.dates[D.dates.length-1] || '';
+    var year = end.slice(0,4), idx = [];
+    for(var i=0;i<D.dates.length;i++){ if(D.dates[i].slice(0,4) === year) idx.push(i); }
+    var tEl = document.getElementById('yrTitle');
+    if(tEl) tEl.textContent = year + ' 单年速览';
+    if(!idx.length){ el.style.display = 'none'; return; }
+    var ds=[], vs=[], pc=[];
+    for(var k=0;k<idx.length;k++){ var t = idx[k]; ds.push(D.dates[t]); vs.push(D.ratio[t]); pc.push(D.pct252[t]); }
+    function pct(v, d){ if(v==null || !isFinite(v)) return '—'; return (Math.abs(v) >= 1 ? v.toFixed(d==null?2:d) : v.toFixed(3)) + '%'; }
+    function md(d){ return (+d.slice(5,7)) + '/' + (+d.slice(8,10)); }
+    function pct252(v){ return (v==null || !isFinite(v)) ? '—' : v.toFixed(1) + '%'; }
+    var iMin = 0;
+    for(var q=1;q<vs.length;q++){ if(vs[q] < vs[iMin]) iMin = q; }
+    var iLast = vs.length - 1;
+    var note = document.getElementById('yrNote');
+    if(note) note.textContent = '数据截至 ' + ds[iLast] + ' · 每日 18:30 跟随 gjd_data.json 自动更新';
+    function mk(pos, txt, color, align){
+      return { coord:[ds[pos], vs[pos]], value: vs[pos],
+               label:{ show:true, position:'top', distance:8, formatter: txt, color: color, fontSize:12, fontWeight:'bold', align: align || 'center' } };
+    }
+    var marks = [
+      mk(0, md(ds[0]) + ' ' + pct(vs[0]), '#e6edf3', 'left'),
+      mk(iMin, md(ds[iMin]) + ' 低点 ' + pct(vs[iMin]), '#5eead4'),
+      mk(iLast, md(ds[iLast]) + ' ' + pct(vs[iLast]) + ' · 分位 ' + pct252(pc[iLast]), '#f7c948', 'right')
+    ];
+    var ch = echarts.init(el);
+    ch.setOption({
+      backgroundColor: 'transparent',
+      grid: { left: 52, right: 34, top: 44, bottom: 26 },
+      tooltip: { trigger: 'axis', backgroundColor: 'rgba(13,17,23,.96)', borderColor: '#30363d', borderWidth: 1,
+        textStyle: { color: '#c9d1d9', fontSize: 12 },
+        formatter: function(p){ var p0 = p[0]; return p0.name + '<br>占流通市值 <b>' + pct(p0.value) + '</b> · 252日分位 ' + pct252(pc[p0.dataIndex]); } },
+      xAxis: { type: 'category', data: ds, boundaryGap: false,
+        axisLine: { lineStyle: { color: '#2a3145' } }, axisTick: { show: false },
+        axisLabel: { color: '#8b949e', fontSize: 11, interval: function(i, v){ return i === 0 || v.slice(5,7) !== ds[i-1].slice(5,7); },
+          formatter: function(v){ return (+v.slice(5,7)) + '月'; } } },
+      yAxis: { type: 'value',
+        min: function(v){ return Math.max(0, Math.floor((v.min - 0.18) * 10) / 10); },
+        max: function(v){ return Math.ceil((v.max + 0.30) * 10) / 10; },
+        axisLabel: { color: '#8b949e', fontSize: 11, formatter: function(v){ return v.toFixed(1) + '%'; } },
+        splitLine: { lineStyle: { color: '#171d26' } } },
+      series: [{
+        name: '占流通市值比', type: 'line', data: vs, smooth: false, symbol: 'none',
+        lineStyle: { color: '#f7c948', width: 2.4 },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: 'rgba(247,201,72,.26)' }, { offset: 1, color: 'rgba(247,201,72,.02)' } ]) },
+        markPoint: { symbol: 'circle', symbolSize: 8, itemStyle: { color: '#f7c948', borderColor: '#0d1117', borderWidth: 1.5 }, data: marks }
+      }]
+    });
+    window.addEventListener('resize', function(){ ch.resize(); });
+  })();
 
   /* ---- X 轴坐标工厂：两种轴共用同一套 series 数据，只在这里做坐标转换 ----
      category：直接给 'YYYY-MM-DD' 字符串，交易日等距，周末/节假日天然跳过、绝不断线；
