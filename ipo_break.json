@@ -1,8 +1,8 @@
 {
   "meta": {
-    "generated_at": "2027-01-01T00:21:54+08:00",
+    "generated_at": "2027-01-02T00:40:04+08:00",
     "as_of": "2026-12-31",
-    "window_start": "2024-01-02",
+    "window_start": "2024-01-03",
     "window": "近 3 年上市",
     "rules_version": "v5",
     "formula": "含权息破发% = 后复权最新收盘价 / IPO 发行价 - 1；名义破发% = 未复权现价 / 发行价 - 1",
@@ -45,41 +45,45 @@
       "universe": 238,
       "l1_removed": 0,
       "nominal_break": 46,
-      "real_break": 34,
-      "final": 34,
-      "deep": 23,
+      "real_break": 30,
+      "final": 30,
+      "deep": 21,
       "extreme": 4,
-      "long_term": 6,
+      "long_term": 5,
       "lift_warning": 5,
-      "low_pe_deep": 5,
+      "low_pe_deep": 4,
       "low_liquidity": 22,
-      "macd_divergence": 12,
+      "macd_divergence": 10,
       "mild_volume": 3,
       "ttm_loss": 6,
       "lift_high_risk": 5,
       "fundflow_5d": 0,
-      "signal_valid": 9,
+      "signal_valid": 7,
       "signal_expired": 6,
       "signal_cashed": 0,
       "catalyst_positive": 6,
       "finance_double_up": 4,
       "resonance": 0,
-      "peer_low_sample": 8,
+      "peer_low_sample": 7,
       "tail_raid": 0,
       "flow_minute_ok": 0,
       "holder_vcpe": 0,
       "holder_state": 0,
-      "holder_unknown": 2,
+      "holder_unknown": 1,
       "sector_matched": 0
     },
     "excluded_by_layer": {
-      "P0": 12
+      "P0": 16
     },
     "warnings": [
+      "603448 后复权主源与备源均失败",
+      "001248 后复权主源与备源均失败",
+      "001365 后复权主源与备源均失败",
+      "603293 后复权主源与备源均失败",
       "688790 后复权主源与备源均失败",
       "688759 后复权主源与备源均失败",
-      "逐股资金流仅 8/34 成功，整体降级为单日快照口径",
-      "分钟级资金流仅 0/34 成功，尾盘偷袭标记降级为「数据缺失」"
+      "逐股资金流仅 4/30 成功，整体降级为单日快照口径",
+      "分钟级资金流仅 0/30 成功，尾盘偷袭标记降级为「数据缺失」"
     ],
     "disclaimer": "风险信号排除不等于对财务造假的法律认定；审计意见与证监会处罚无结构化数据源，以公告标题+人工黑名单为准，需人工复核。破发≠低估，注册制下高发行PE个股破发可能是估值回归。「行业破发率」只是同行是否同步杀跌的代理指标，并非行业景气度（营收增速/库存周期无结构化数据源），样本数 <5 的行业已标注。破发持续期分含权息与名义两种口径，名义口径会被送转除权放大，主判据以含权息为准。MACD 底背离、温和放量、主力资金净额、主力成本偏离、僵尸股等均为形态/统计标签，不是买卖信号；资金流逐股接口失败时会自动降级为单日快照口径并在页面标注。「20 日均成交额 < 5000 万」只是可切换筛选器，不作为入池硬门槛——冷门错杀股与高流动性本就互斥，硬过滤会剔掉大半池子。「TTM 转亏」是预警标签，因 L2 只核对经审计年报，上市后首个报告期转亏需人工复核。v4：「同行破发率」是广度（家数占比），个股破发% 是幅度（价格百分比），量纲不同不可相减；「同行相对」用无量纲百分位 PR 表示个股在同行业近 3 年新股中的涨跌幅名次，样本 <5 的行业标灰且不参与筛选，PR 也不是行业景气度。择时信号保质期按交易日计：底背离/温和放量自当前连续成立首日起，超过 10 个交易日且涨幅 <3% 标「过期」，涨幅 >=8% 标「已兑现」，只降级展示不改入池。业绩催化取最新报告期实际同比为主，业绩预告仅近 90 天内才标「近期」，正面与负面标签均输出；归母同比 >300% 视为低基数失真，不计「业绩双增」。「四维共振」清单是同行/深度/业绩/有效信号四维交集并排除 TTM 亏损、大额解禁、立案处罚的观察入口，池内从未做持有期与卖出规则回测，不是胜率结论或买卖信号。仅供形态研究，不构成投资建议。v5：新增三条实战细节——①尾盘偷袭/诱多：分钟级资金流拆早/午/尾三段，尾盘净额占全天 >50% 且当日上涨标「尾盘偷袭疑似」，提示次日易低开，仅作风险提示不改入池；分钟接口不可用时整批降级为「分时数据缺失」。②解禁股东类型：优先用 RPT_LIFT_DETAIL 股东名单、退化到解禁公告标题关键词，区分「创投/机构(真雷)」「国资/大股东(假雷)」；结构化源缺失时标「股东(待核)」，全失败标「未知」，明确标注「推测需人工确认」，绝不当成硬结论。③板块联动：行业+概念板块当日涨跌幅与个股当日涨跌幅算 relative（正=逆势强控盘，负=跟风），板块归属取自腾讯 qt.gtimg 的 mk 字段、板块涨跌幅取自东财板块行情，任一源不可用时标「—」。研报 ipo_break_pick.html 由每日 workflow 用固定公式机械重算（回踩 MA10/MA20 作入场区、近期低点作止损、估值修复/前高作目标），公式在报告内公开，属机械测算而非建议。"
   },
@@ -206,7 +210,7 @@
         "prime_cost_20d": 30.26,
         "cost_gap": -0.1507,
         "turnover": 4.5804,
-        "score": 59.82885396,
+        "score": 56.30838913,
         "ratio_3d": 0.186,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -393,7 +397,7 @@
         "prime_cost_20d": 13.71,
         "cost_gap": -0.0948,
         "turnover": 2.367,
-        "score": 66.88312502,
+        "score": 64.76357852,
         "ratio_3d": 0.109566666667,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -575,7 +579,7 @@
         "prime_cost_20d": 47.16,
         "cost_gap": -0.0061,
         "turnover": 1.0307,
-        "score": 64.27915172,
+        "score": 61.16361294,
         "ratio_3d": 0.0969,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -659,26 +663,18 @@
         "first_break_at": 41,
         "first_day_break": false
       },
-      "duration_nominal": {
-        "bars": 153,
-        "break_days": 100,
-        "break_ratio": 0.6536,
-        "cur_streak": 91,
-        "max_streak": 91,
-        "first_break_at": 41,
-        "first_day_break": false
-      },
+      "duration_nominal": null,
       "micro": {
         "amt20_yi": 0.294,
-        "turnover20": 2.12,
-        "seg_days": 91,
-        "seg_turnover": 2.83,
+        "turnover20": null,
+        "seg_days": null,
+        "seg_turnover": null,
         "seg_amt_yi": 0.449,
         "drawdown": -0.6719,
         "volume_ratio": 0.88,
         "macd_divergence": false,
         "mild_volume": false,
-        "zombie": false,
+        "zombie": null,
         "low_liquidity": true,
         "div_since": null,
         "div_age": null,
@@ -693,9 +689,12 @@
         "signal_age": null,
         "signal_rise": null,
         "signal_state": "无信号",
-        "day_chg": 0.0149
+        "day_chg": 0.0149,
+        "partial": true,
+        "source": "腾讯估算",
+        "vol_unit": "手"
       },
-      "hfq_source": "东财",
+      "hfq_source": "腾讯备源",
       "fin": {
         "2026": null,
         "2025": {
@@ -759,7 +758,7 @@
         "prime_cost_20d": 37.5,
         "cost_gap": -0.0351,
         "turnover": 1.3721,
-        "score": 72.5128277,
+        "score": 68.94164285,
         "ratio_3d": 0.148433333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -938,7 +937,7 @@
         "prime_cost_20d": 11.71,
         "cost_gap": -0.0329,
         "turnover": 0.3553,
-        "score": 57.36937271,
+        "score": 54.12168941,
         "ratio_3d": 0.096666666667,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -1118,7 +1117,7 @@
         "prime_cost_20d": 48.16,
         "cost_gap": -0.0858,
         "turnover": 1.4999,
-        "score": 60.68365822,
+        "score": 57.11150362,
         "ratio_3d": 0.053433333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -1179,192 +1178,6 @@
       }
     },
     {
-      "code": "603448",
-      "name": "天博智能",
-      "listing_date": "2026-09-07",
-      "issue_price": 62.65,
-      "price": 44.92,
-      "issue_pe": 21.43,
-      "industry": "汽车制造业",
-      "market_type": "上交所其他",
-      "board": "沪主板",
-      "nominal_pct": -0.2830007980845969,
-      "hfq_close": 44.92,
-      "as_of": "2026-12-31",
-      "first_day_premium": 0.33248204309656826,
-      "adj_pct": -0.2830007980845969,
-      "duration": {
-        "bars": 78,
-        "break_days": 72,
-        "break_ratio": 0.9231,
-        "cur_streak": 67,
-        "max_streak": 67,
-        "first_break_at": 5,
-        "first_day_break": false
-      },
-      "duration_nominal": {
-        "bars": 78,
-        "break_days": 72,
-        "break_ratio": 0.9231,
-        "cur_streak": 67,
-        "max_streak": 67,
-        "first_break_at": 5,
-        "first_day_break": false
-      },
-      "micro": {
-        "amt20_yi": 1.081,
-        "turnover20": 9.38,
-        "seg_days": 67,
-        "seg_turnover": 10.27,
-        "seg_amt_yi": 1.273,
-        "drawdown": -0.4619,
-        "volume_ratio": 0.69,
-        "macd_divergence": true,
-        "mild_volume": false,
-        "zombie": false,
-        "low_liquidity": false,
-        "div_since": "2026-12-31",
-        "div_age": 0,
-        "div_rise": 0.0,
-        "div_state": "有效",
-        "mild_since": null,
-        "mild_age": null,
-        "mild_rise": null,
-        "mild_state": null,
-        "signal_kind": "底背离",
-        "signal_since": "2026-12-31",
-        "signal_age": 0,
-        "signal_rise": 0.0,
-        "signal_state": "有效",
-        "day_chg": 0.0147
-      },
-      "hfq_source": "东财",
-      "fin": {
-        "2026": null,
-        "2025": {
-          "netprofit": 350889164.8,
-          "deduct_eps": 3.9
-        }
-      },
-      "observe": [
-        "财报资料不足"
-      ],
-      "risk_flags": [],
-      "deep": true,
-      "depth_tier": "深度",
-      "valuation": {
-        "pe_now": 21.73,
-        "pe_compress": 1.014,
-        "pe_low": 21.72969941,
-        "pe_high": 30.59014008,
-        "pe_percentile": 0.0,
-        "pe_negative": false,
-        "low_pe_deep": false,
-        "pe_deteriorated": false,
-        "report": "2026年三季报"
-      },
-      "lift": {
-        "count": 1,
-        "max_ratio": 0.004,
-        "total_ratio": 0.004,
-        "next_date": "2027-03-08",
-        "cap_yi": 0.0,
-        "days_to_next": 66,
-        "months_since_listing": 6.0,
-        "lift_type": "首发配售半年期",
-        "high_risk": false,
-        "near": false,
-        "holder_type": "未知",
-        "holder_confidence": "none"
-      },
-      "industry_stat": {
-        "total": 20,
-        "broken": 10,
-        "rate": 0.5,
-        "low_sample": false,
-        "peer_count": 20,
-        "peer_rank": 4,
-        "peer_pr": 20.0,
-        "peer_basis": -0.283,
-        "peer_median": 0.0447,
-        "peer_excess": -32.8,
-        "peer_env": "中性",
-        "peer_usable": true
-      },
-      "market_cap": {
-        "float_mv_yi": 10.56,
-        "total_mv_yi": 53.9,
-        "turnover_rate": 5.21
-      },
-      "fundflow": {
-        "source": "单日快照",
-        "fallback": true,
-        "prime_inflow_1d": -1953662,
-        "prime_inflow_5d": null,
-        "prime_cost_20d": 49.0,
-        "cost_gap": -0.0833,
-        "turnover": 5.2144,
-        "score": 64.5770132,
-        "ratio_3d": 0.118733333333,
-        "as_of": "2026-12-31",
-        "flow_split": null
-      },
-      "sector": {
-        "name": null,
-        "chg": null,
-        "relative": null,
-        "boards": [],
-        "matched": false
-      },
-      "catalyst": {
-        "report_date": "2026-09-30",
-        "report_label": "2026三季报",
-        "notice_date": "2026-10-29",
-        "profit_yoy": -11.22,
-        "revenue_yoy": 4.65,
-        "finance_tag": "增收不增利",
-        "finance_cls": "risk",
-        "forecast": {
-          "type": "略减",
-          "notice_date": "2026-09-04",
-          "report_date": "2026-09-30",
-          "finance": "归属于上市公司股东的净利润"
-        },
-        "forecast_recent": false,
-        "forecast_positive": false,
-        "dividend": {
-          "progress": "董事会决议通过",
-          "yield": 0.007791629564,
-          "per_share": 3.5,
-          "report_date": "2026-09-30",
-          "notice_date": "2026-12-18"
-        },
-        "tags": [
-          {
-            "text": "增收不增利",
-            "cls": "risk"
-          }
-        ],
-        "positive": false
-      },
-      "resonance": {
-        "dims": {
-          "同行浅破发": false,
-          "深度破发": true,
-          "业绩双增": false,
-          "信号有效": false
-        },
-        "score": 1,
-        "clean": true,
-        "hit": false,
-        "missing": [
-          "同行浅破发",
-          "业绩双增",
-          "信号有效"
-        ]
-      }
-    },
-    {
       "code": "688816",
       "name": "易思维",
       "listing_date": "2026-02-11",
@@ -1388,26 +1201,18 @@
         "first_break_at": 95,
         "first_day_break": false
       },
-      "duration_nominal": {
-        "bars": 215,
-        "break_days": 121,
-        "break_ratio": 0.5628,
-        "cur_streak": 118,
-        "max_streak": 118,
-        "first_break_at": 94,
-        "first_day_break": false
-      },
+      "duration_nominal": null,
       "micro": {
         "amt20_yi": 0.182,
-        "turnover20": 2.0,
-        "seg_days": 118,
-        "seg_turnover": 2.28,
+        "turnover20": null,
+        "seg_days": null,
+        "seg_turnover": null,
         "seg_amt_yi": 0.218,
         "drawdown": -0.5339,
         "volume_ratio": 0.99,
         "macd_divergence": true,
         "mild_volume": false,
-        "zombie": false,
+        "zombie": null,
         "low_liquidity": true,
         "div_since": "2026-08-12",
         "div_age": 95,
@@ -1422,9 +1227,12 @@
         "signal_age": 95,
         "signal_rise": -0.1941,
         "signal_state": "过期",
-        "day_chg": 0.0041
+        "day_chg": 0.0041,
+        "partial": true,
+        "source": "腾讯估算",
+        "vol_unit": "股"
       },
-      "hfq_source": "东财",
+      "hfq_source": "腾讯备源",
       "fin": {
         "2026": null,
         "2025": {
@@ -1455,7 +1263,7 @@
         "total_ratio": 0.2079,
         "next_date": "2027-02-12",
         "cap_yi": 10.12,
-        "days_to_next": 42,
+        "days_to_next": 41,
         "months_since_listing": 12.0,
         "lift_type": "首发一年期",
         "high_risk": true,
@@ -1490,7 +1298,7 @@
         "prime_cost_20d": 44.35,
         "cost_gap": -0.0709,
         "turnover": 3.0333,
-        "score": 62.10534922,
+        "score": 58.7783328,
         "ratio_3d": 0.2347,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -1667,7 +1475,7 @@
         "prime_cost_20d": 34.52,
         "cost_gap": -0.0093,
         "turnover": 0.2972,
-        "score": 75.97218002,
+        "score": 72.64349672,
         "ratio_3d": 0.0904,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -1846,7 +1654,7 @@
         "prime_cost_20d": 24.2,
         "cost_gap": -0.0415,
         "turnover": 1.5626,
-        "score": 67.92531352,
+        "score": 64.35315892,
         "ratio_3d": 0.065566666667,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -2024,7 +1832,7 @@
         "prime_cost_20d": 21.83,
         "cost_gap": -0.0789,
         "turnover": 1.1363,
-        "score": 64.98816731,
+        "score": 61.65948401,
         "ratio_3d": 0.109533333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -2079,183 +1887,6 @@
         "hit": false,
         "missing": [
           "同行浅破发",
-          "业绩双增",
-          "信号有效"
-        ]
-      }
-    },
-    {
-      "code": "603293",
-      "name": "埃泰克",
-      "listing_date": "2026-04-16",
-      "issue_price": 33.49,
-      "price": 25.91,
-      "issue_pe": 29.71,
-      "industry": "计算机、通信和其他电子设备制造业",
-      "market_type": "上交所其他",
-      "board": "沪主板",
-      "nominal_pct": -0.22633621976709473,
-      "hfq_close": 25.91,
-      "as_of": "2026-12-31",
-      "first_day_premium": 1.1206330247835172,
-      "adj_pct": -0.22633621976709473,
-      "duration": {
-        "bars": 176,
-        "break_days": 56,
-        "break_ratio": 0.3182,
-        "cur_streak": 7,
-        "max_streak": 49,
-        "first_break_at": 120,
-        "first_day_break": false
-      },
-      "duration_nominal": {
-        "bars": 176,
-        "break_days": 56,
-        "break_ratio": 0.3182,
-        "cur_streak": 7,
-        "max_streak": 49,
-        "first_break_at": 120,
-        "first_day_break": false
-      },
-      "micro": {
-        "amt20_yi": 0.906,
-        "turnover20": 8.52,
-        "seg_days": 7,
-        "seg_turnover": 13.02,
-        "seg_amt_yi": 1.405,
-        "drawdown": -0.6352,
-        "volume_ratio": 0.97,
-        "macd_divergence": false,
-        "mild_volume": false,
-        "zombie": false,
-        "low_liquidity": false,
-        "div_since": null,
-        "div_age": null,
-        "div_rise": null,
-        "div_state": null,
-        "mild_since": null,
-        "mild_age": null,
-        "mild_rise": null,
-        "mild_state": null,
-        "signal_kind": null,
-        "signal_since": null,
-        "signal_age": null,
-        "signal_rise": null,
-        "signal_state": "无信号",
-        "day_chg": 0.0023
-      },
-      "hfq_source": "东财",
-      "fin": {
-        "2026": null,
-        "2025": {
-          "netprofit": 248397925.22,
-          "deduct_eps": 1.74
-        }
-      },
-      "observe": [
-        "财报资料不足"
-      ],
-      "risk_flags": [],
-      "deep": true,
-      "depth_tier": "深度",
-      "valuation": {
-        "pe_now": 25.26,
-        "pe_compress": 0.8502,
-        "pe_low": 24.49066891,
-        "pe_high": 51.20420599,
-        "pe_percentile": 0.0288,
-        "pe_negative": false,
-        "low_pe_deep": true,
-        "pe_deteriorated": false,
-        "report": "2026年三季报"
-      },
-      "lift": {
-        "count": 0,
-        "max_ratio": 0.0,
-        "total_ratio": 0.0,
-        "next_date": null,
-        "cap_yi": 0.0,
-        "days_to_next": null,
-        "months_since_listing": null,
-        "lift_type": null,
-        "high_risk": false,
-        "near": false
-      },
-      "industry_stat": {
-        "total": 63,
-        "broken": 7,
-        "rate": 0.1111,
-        "low_sample": false,
-        "peer_count": 63,
-        "peer_rank": 4,
-        "peer_pr": 6.3,
-        "peer_basis": -0.2263,
-        "peer_median": 1.0482,
-        "peer_excess": -127.5,
-        "peer_env": "浅破发",
-        "peer_usable": true
-      },
-      "market_cap": {
-        "float_mv_yi": 9.28,
-        "total_mv_yi": 46.4,
-        "turnover_rate": 3.89
-      },
-      "fundflow": {
-        "source": "单日快照",
-        "fallback": true,
-        "prime_inflow_1d": -2983040,
-        "prime_inflow_5d": null,
-        "prime_cost_20d": 29.69,
-        "cost_gap": -0.1274,
-        "turnover": 3.895,
-        "score": 60.67037878,
-        "ratio_3d": 0.1355,
-        "as_of": "2026-12-31",
-        "flow_split": null
-      },
-      "sector": {
-        "name": null,
-        "chg": null,
-        "relative": null,
-        "boards": [],
-        "matched": false
-      },
-      "catalyst": {
-        "report_date": "2026-09-30",
-        "report_label": "2026三季报",
-        "notice_date": "2026-10-29",
-        "profit_yoy": -34.7,
-        "revenue_yoy": 14.37,
-        "finance_tag": "增收不增利",
-        "finance_cls": "risk",
-        "forecast": {
-          "type": "略增",
-          "notice_date": "2026-04-15",
-          "report_date": "2026-03-31",
-          "finance": "归属于上市公司股东的净利润"
-        },
-        "forecast_recent": false,
-        "forecast_positive": true,
-        "dividend": null,
-        "tags": [
-          {
-            "text": "增收不增利",
-            "cls": "risk"
-          }
-        ],
-        "positive": false
-      },
-      "resonance": {
-        "dims": {
-          "同行浅破发": true,
-          "深度破发": true,
-          "业绩双增": false,
-          "信号有效": false
-        },
-        "score": 2,
-        "clean": true,
-        "hit": false,
-        "missing": [
           "业绩双增",
           "信号有效"
         ]
@@ -2347,7 +1978,7 @@
         "total_ratio": 0.2265,
         "next_date": "2027-01-20",
         "cap_yi": 5.7,
-        "days_to_next": 19,
+        "days_to_next": 18,
         "months_since_listing": 36.0,
         "lift_type": "首发三年期",
         "high_risk": true,
@@ -2382,7 +2013,7 @@
         "prime_cost_20d": 13.37,
         "cost_gap": -0.0584,
         "turnover": 2.8241,
-        "score": 68.4322355,
+        "score": 63.9785522,
         "ratio_3d": 0.0867,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -2527,7 +2158,7 @@
         "total_ratio": 0.3429,
         "next_date": "2027-01-06",
         "cap_yi": 15.99,
-        "days_to_next": 5,
+        "days_to_next": 4,
         "months_since_listing": 12.0,
         "lift_type": "首发一年期",
         "high_risk": true,
@@ -2562,7 +2193,7 @@
         "prime_cost_20d": 51.52,
         "cost_gap": -0.0883,
         "turnover": 2.8976,
-        "score": 71.97436454,
+        "score": 68.77043714,
         "ratio_3d": 0.187533333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -2744,7 +2375,7 @@
         "prime_cost_20d": 19.57,
         "cost_gap": -0.0876,
         "turnover": 1.3386,
-        "score": 63.92737475,
+        "score": 60.39010093,
         "ratio_3d": 0.132,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -2921,7 +2552,7 @@
         "prime_cost_20d": 46.93,
         "cost_gap": -0.0326,
         "turnover": 0.4674,
-        "score": 64.02744307,
+        "score": 60.98590429,
         "ratio_3d": 0.172533333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -3007,15 +2638,15 @@
       "duration_nominal": null,
       "micro": {
         "amt20_yi": 0.191,
-        "turnover20": 2.17,
-        "seg_days": 64,
-        "seg_turnover": 2.6,
+        "turnover20": null,
+        "seg_days": null,
+        "seg_turnover": null,
         "seg_amt_yi": 0.245,
         "drawdown": -0.5074,
         "volume_ratio": 0.98,
         "macd_divergence": false,
         "mild_volume": false,
-        "zombie": false,
+        "zombie": null,
         "low_liquidity": true,
         "div_since": null,
         "div_age": null,
@@ -3030,9 +2661,12 @@
         "signal_age": null,
         "signal_rise": null,
         "signal_state": "无信号",
-        "day_chg": 0.0101
+        "day_chg": 0.0101,
+        "partial": true,
+        "source": "腾讯估算",
+        "vol_unit": "手"
       },
-      "hfq_source": "东财",
+      "hfq_source": "腾讯备源",
       "fin": {
         "2026": null,
         "2025": {
@@ -3096,7 +2730,7 @@
         "prime_cost_20d": 15.14,
         "cost_gap": -0.0183,
         "turnover": 1.3899,
-        "score": 65.00626357,
+        "score": 61.43410897,
         "ratio_3d": 0.107666666667,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -3242,7 +2876,7 @@
         "total_ratio": 0.3491,
         "next_date": "2027-01-11",
         "cap_yi": 7.76,
-        "days_to_next": 10,
+        "days_to_next": 9,
         "months_since_listing": 36.0,
         "lift_type": "首发三年期",
         "high_risk": true,
@@ -3277,7 +2911,7 @@
         "prime_cost_20d": 9.7,
         "cost_gap": -0.0513,
         "turnover": 2.1198,
-        "score": 63.97286434,
+        "score": 60.64418104,
         "ratio_3d": 0.0863,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -3458,7 +3092,7 @@
         "prime_cost_20d": 37.15,
         "cost_gap": -0.1531,
         "turnover": 2.1408,
-        "score": 57.16672396,
+        "score": 53.53870081,
         "ratio_3d": 0.154333333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -3603,7 +3237,7 @@
         "total_ratio": 0.0156,
         "next_date": "2027-03-23",
         "cap_yi": 1.34,
-        "days_to_next": 81,
+        "days_to_next": 80,
         "months_since_listing": 17.9,
         "lift_type": "其他节点",
         "high_risk": false,
@@ -3638,7 +3272,7 @@
         "prime_cost_20d": 41.54,
         "cost_gap": -0.0629,
         "turnover": 2.71,
-        "score": 72.39706246,
+        "score": 69.09375766,
         "ratio_3d": 0.1036,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -3817,7 +3451,7 @@
         "prime_cost_20d": 24.66,
         "cost_gap": -0.034,
         "turnover": 1.3995,
-        "score": 66.3001531,
+        "score": 62.99105838,
         "ratio_3d": 0.049833333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -3996,7 +3630,7 @@
         "prime_cost_20d": 44.22,
         "cost_gap": -0.0734,
         "turnover": 2.8716,
-        "score": 71.37512415,
+        "score": 68.21955765,
         "ratio_3d": 0.231733333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -4174,7 +3808,7 @@
         "prime_cost_20d": 22.75,
         "cost_gap": -0.0487,
         "turnover": 1.2473,
-        "score": 64.29831759,
+        "score": 60.72616299,
         "ratio_3d": 0.088933333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -4325,7 +3959,7 @@
         "total_ratio": 0.3722,
         "next_date": "2027-03-15",
         "cap_yi": 8.35,
-        "days_to_next": 73,
+        "days_to_next": 72,
         "months_since_listing": 36.0,
         "lift_type": "首发三年期",
         "high_risk": true,
@@ -4360,7 +3994,7 @@
         "prime_cost_20d": 18.06,
         "cost_gap": 0.1039,
         "turnover": 7.6622,
-        "score": 73.07110741,
+        "score": 72.51734468,
         "ratio_3d": 0.1024,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -4538,7 +4172,7 @@
         "prime_cost_20d": 14.57,
         "cost_gap": -0.0256,
         "turnover": 3.3351,
-        "score": 64.43637631,
+        "score": 61.10769301,
         "ratio_3d": 0.1106,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -4623,26 +4257,18 @@
         "first_break_at": 87,
         "first_day_break": false
       },
-      "duration_nominal": {
-        "bars": 216,
-        "break_days": 67,
-        "break_ratio": 0.3102,
-        "cur_streak": 51,
-        "max_streak": 51,
-        "first_break_at": 87,
-        "first_day_break": false
-      },
+      "duration_nominal": null,
       "micro": {
         "amt20_yi": 0.493,
-        "turnover20": 7.5,
-        "seg_days": 5,
-        "seg_turnover": 15.48,
-        "seg_amt_yi": 1.047,
+        "turnover20": null,
+        "seg_days": null,
+        "seg_turnover": null,
+        "seg_amt_yi": 1.049,
         "drawdown": -0.4108,
         "volume_ratio": 2.06,
         "macd_divergence": false,
         "mild_volume": true,
-        "zombie": false,
+        "zombie": null,
         "low_liquidity": true,
         "div_since": null,
         "div_age": null,
@@ -4657,9 +4283,12 @@
         "signal_age": 5,
         "signal_rise": -0.0834,
         "signal_state": "有效",
-        "day_chg": -0.0307
+        "day_chg": -0.0307,
+        "partial": true,
+        "source": "腾讯估算",
+        "vol_unit": "手"
       },
-      "hfq_source": "东财",
+      "hfq_source": "腾讯备源",
       "fin": {
         "2026": null,
         "2025": {
@@ -4690,7 +4319,7 @@
         "total_ratio": 0.087,
         "next_date": "2027-02-12",
         "cap_yi": 3.03,
-        "days_to_next": 42,
+        "days_to_next": 41,
         "months_since_listing": 12.1,
         "lift_type": "首发一年期",
         "high_risk": false,
@@ -4725,7 +4354,7 @@
         "prime_cost_20d": 34.88,
         "cost_gap": -0.0224,
         "turnover": 13.8848,
-        "score": 66.08885178,
+        "score": 62.90128398,
         "ratio_3d": 0.236833333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -4904,7 +4533,7 @@
         "prime_cost_20d": 39.14,
         "cost_gap": 0.0269,
         "turnover": 0.2798,
-        "score": 70.49601214,
+        "score": 67.71348034,
         "ratio_3d": 0.173,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -4950,185 +4579,6 @@
           }
         ],
         "positive": true
-      },
-      "resonance": {
-        "dims": {
-          "同行浅破发": false,
-          "深度破发": false,
-          "业绩双增": false,
-          "信号有效": false
-        },
-        "score": 0,
-        "clean": true,
-        "hit": false,
-        "missing": [
-          "同行浅破发",
-          "深度破发",
-          "业绩双增",
-          "信号有效"
-        ]
-      }
-    },
-    {
-      "code": "001365",
-      "name": "天海电子",
-      "listing_date": "2026-05-18",
-      "issue_price": 27.19,
-      "price": 25.1,
-      "issue_pe": 23.4,
-      "industry": "汽车制造业",
-      "market_type": "深交所其他",
-      "board": "深主板",
-      "nominal_pct": -0.07686649503493925,
-      "hfq_close": 25.1,
-      "as_of": "2026-12-31",
-      "first_day_premium": 1.468554615667525,
-      "adj_pct": -0.07686649503493925,
-      "duration": {
-        "bars": 157,
-        "break_days": 32,
-        "break_ratio": 0.2038,
-        "cur_streak": 32,
-        "max_streak": 32,
-        "first_break_at": 126,
-        "first_day_break": false
-      },
-      "duration_nominal": {
-        "bars": 157,
-        "break_days": 32,
-        "break_ratio": 0.2038,
-        "cur_streak": 32,
-        "max_streak": 32,
-        "first_break_at": 126,
-        "first_day_break": false
-      },
-      "micro": {
-        "amt20_yi": 0.712,
-        "turnover20": 4.33,
-        "seg_days": 32,
-        "seg_turnover": 4.97,
-        "seg_amt_yi": 0.807,
-        "drawdown": -0.6338,
-        "volume_ratio": 0.81,
-        "macd_divergence": false,
-        "mild_volume": false,
-        "zombie": false,
-        "low_liquidity": false,
-        "div_since": null,
-        "div_age": null,
-        "div_rise": null,
-        "div_state": null,
-        "mild_since": null,
-        "mild_age": null,
-        "mild_rise": null,
-        "mild_state": null,
-        "signal_kind": null,
-        "signal_since": null,
-        "signal_age": null,
-        "signal_rise": null,
-        "signal_state": "无信号",
-        "day_chg": 0.027
-      },
-      "hfq_source": "东财",
-      "fin": {
-        "2026": null,
-        "2025": {
-          "netprofit": 641287051.09,
-          "deduct_eps": 1.3678
-        }
-      },
-      "observe": [
-        "财报资料不足"
-      ],
-      "risk_flags": [],
-      "deep": false,
-      "depth_tier": "浅度",
-      "valuation": {
-        "pe_now": 30.11,
-        "pe_compress": 1.287,
-        "pe_low": 27.91063988,
-        "pe_high": 54.8989405,
-        "pe_percentile": 0.0817,
-        "pe_negative": false,
-        "low_pe_deep": false,
-        "pe_deteriorated": false,
-        "report": "2026年三季报"
-      },
-      "lift": {
-        "count": 0,
-        "max_ratio": 0.0,
-        "total_ratio": 0.0,
-        "next_date": null,
-        "cap_yi": 0.0,
-        "days_to_next": null,
-        "months_since_listing": null,
-        "lift_type": null,
-        "high_risk": false,
-        "near": false
-      },
-      "industry_stat": {
-        "total": 20,
-        "broken": 10,
-        "rate": 0.5,
-        "low_sample": false,
-        "peer_count": 20,
-        "peer_rank": 7,
-        "peer_pr": 35.0,
-        "peer_basis": -0.0769,
-        "peer_median": 0.0447,
-        "peer_excess": -12.2,
-        "peer_env": "中性",
-        "peer_usable": true
-      },
-      "market_cap": {
-        "float_mv_yi": 15.86,
-        "total_mv_yi": 131.78,
-        "turnover_rate": 3.45
-      },
-      "fundflow": {
-        "source": "单日快照",
-        "fallback": true,
-        "prime_inflow_1d": -2962455,
-        "prime_inflow_5d": null,
-        "prime_cost_20d": 26.01,
-        "cost_gap": -0.0351,
-        "turnover": 3.4469,
-        "score": 66.00235187,
-        "ratio_3d": 0.130266666667,
-        "as_of": "2026-12-31",
-        "flow_split": null
-      },
-      "sector": {
-        "name": null,
-        "chg": null,
-        "relative": null,
-        "boards": [],
-        "matched": false
-      },
-      "catalyst": {
-        "report_date": "2026-09-30",
-        "report_label": "2026三季报",
-        "notice_date": "2026-10-30",
-        "profit_yoy": -26.98,
-        "revenue_yoy": 13.36,
-        "finance_tag": "增收不增利",
-        "finance_cls": "risk",
-        "forecast": {
-          "type": "续盈",
-          "notice_date": "2026-05-15",
-          "report_date": "2026-06-30",
-          "finance": "归属于上市公司股东的净利润"
-        },
-        "forecast_recent": false,
-        "forecast_positive": true,
-        "dividend": null,
-        "tags": [
-          {
-            "text": "增收不增利",
-            "cls": "risk"
-          }
-        ],
-        "positive": false
       },
       "resonance": {
         "dims": {
@@ -5269,7 +4719,7 @@
         "prime_cost_20d": 33.06,
         "cost_gap": -0.0836,
         "turnover": 2.2591,
-        "score": 61.79430089,
+        "score": 58.25923416,
         "ratio_3d": 0.086333333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -5293,7 +4743,7 @@
           "type": "预减",
           "notice_date": "2026-04-29",
           "report_date": "2025-12-31",
-          "finance": "扣除非经常性损益后的净利润"
+          "finance": "归属于上市公司股东的净利润"
         },
         "forecast_recent": false,
         "forecast_positive": false,
@@ -5453,7 +4903,7 @@
         "prime_cost_20d": 26.72,
         "cost_gap": 0.0037,
         "turnover": 0.9071,
-        "score": 71.14939862,
+        "score": 67.852309,
         "ratio_3d": 0.1428,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -5598,7 +5048,7 @@
         "total_ratio": 0.1719,
         "next_date": "2027-01-15",
         "cap_yi": 10.09,
-        "days_to_next": 14,
+        "days_to_next": 13,
         "months_since_listing": 12.0,
         "lift_type": "首发一年期",
         "high_risk": false,
@@ -5633,7 +5083,7 @@
         "prime_cost_20d": 21.76,
         "cost_gap": -0.0557,
         "turnover": 5.2563,
-        "score": 62.80972912,
+        "score": 59.44323172,
         "ratio_3d": 0.1119,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -5814,7 +5264,7 @@
         "prime_cost_20d": 20.13,
         "cost_gap": -0.0082,
         "turnover": 2.0558,
-        "score": 62.12165201,
+        "score": 58.81848191,
         "ratio_3d": 0.069333333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -5870,186 +5320,6 @@
         "missing": [
           "深度破发",
           "信号有效"
-        ]
-      }
-    },
-    {
-      "code": "001248",
-      "name": "华润新能源",
-      "listing_date": "2026-07-02",
-      "issue_price": 10.11,
-      "price": 9.81,
-      "issue_pe": 21.99,
-      "industry": "电力、热力生产和供应业",
-      "market_type": "深交所其他",
-      "board": "深主板",
-      "nominal_pct": -0.029673590504450953,
-      "hfq_close": 9.81,
-      "as_of": "2026-12-31",
-      "first_day_premium": 1.3689416419386746,
-      "adj_pct": -0.029673590504450953,
-      "duration": {
-        "bars": 125,
-        "break_days": 17,
-        "break_ratio": 0.136,
-        "cur_streak": 8,
-        "max_streak": 8,
-        "first_break_at": 96,
-        "first_day_break": false
-      },
-      "duration_nominal": {
-        "bars": 125,
-        "break_days": 17,
-        "break_ratio": 0.136,
-        "cur_streak": 8,
-        "max_streak": 8,
-        "first_break_at": 96,
-        "first_day_break": false
-      },
-      "micro": {
-        "amt20_yi": 2.182,
-        "turnover20": 2.03,
-        "seg_days": 8,
-        "seg_turnover": 1.22,
-        "seg_amt_yi": 1.286,
-        "drawdown": -0.5904,
-        "volume_ratio": 0.63,
-        "macd_divergence": true,
-        "mild_volume": false,
-        "zombie": true,
-        "low_liquidity": false,
-        "div_since": "2026-12-24",
-        "div_age": 5,
-        "div_rise": -0.017,
-        "div_state": "有效",
-        "mild_since": null,
-        "mild_age": null,
-        "mild_rise": null,
-        "mild_state": null,
-        "signal_kind": "底背离",
-        "signal_since": "2026-12-24",
-        "signal_age": 5,
-        "signal_rise": -0.017,
-        "signal_state": "有效",
-        "day_chg": 0.0103
-      },
-      "hfq_source": "东财",
-      "fin": {
-        "2026": null,
-        "2025": {
-          "netprofit": 6101808398.5,
-          "deduct_eps": 0.55
-        }
-      },
-      "observe": [
-        "财报资料不足"
-      ],
-      "risk_flags": [],
-      "deep": false,
-      "depth_tier": "浅度",
-      "valuation": {
-        "pe_now": 32.62,
-        "pe_compress": 1.4834,
-        "pe_low": 29.82661014,
-        "pe_high": 57.97154343,
-        "pe_percentile": 0.0993,
-        "pe_negative": false,
-        "low_pe_deep": false,
-        "pe_deteriorated": false,
-        "report": "2026年三季报"
-      },
-      "lift": {
-        "count": 1,
-        "max_ratio": 0.0231,
-        "total_ratio": 0.0231,
-        "next_date": "2027-01-04",
-        "cap_yi": 30.12,
-        "days_to_next": 3,
-        "months_since_listing": 6.1,
-        "lift_type": "首发配售半年期",
-        "high_risk": false,
-        "near": true,
-        "holder_type": "大股东",
-        "holder_confidence": "公告标题关键词"
-      },
-      "industry_stat": {
-        "total": 2,
-        "broken": 1,
-        "rate": 0.5,
-        "low_sample": true,
-        "peer_count": 2,
-        "peer_rank": 1,
-        "peer_pr": 50.0,
-        "peer_basis": -0.0297,
-        "peer_median": 0.1204,
-        "peer_excess": -15.0,
-        "peer_env": "中性",
-        "peer_usable": false
-      },
-      "market_cap": {
-        "float_mv_yi": 104.22,
-        "total_mv_yi": 1306.85,
-        "turnover_rate": 1.44
-      },
-      "fundflow": {
-        "source": "单日快照",
-        "fallback": true,
-        "prime_inflow_1d": 3920169,
-        "prime_inflow_5d": null,
-        "prime_cost_20d": 10.12,
-        "cost_gap": -0.0307,
-        "turnover": 1.4437,
-        "score": 72.70347717,
-        "ratio_3d": 0.312666666667,
-        "as_of": "2026-12-31",
-        "flow_split": null
-      },
-      "sector": {
-        "name": null,
-        "chg": null,
-        "relative": null,
-        "boards": [],
-        "matched": false
-      },
-      "catalyst": {
-        "report_date": "2026-09-30",
-        "report_label": "2026三季报",
-        "notice_date": "2026-10-29",
-        "profit_yoy": -25.6,
-        "revenue_yoy": 0.43,
-        "finance_tag": "增收不增利",
-        "finance_cls": "risk",
-        "forecast": {
-          "type": "略减",
-          "notice_date": "2026-06-26",
-          "report_date": "2026-06-30",
-          "finance": "归属于上市公司股东的净利润"
-        },
-        "forecast_recent": false,
-        "forecast_positive": false,
-        "dividend": null,
-        "tags": [
-          {
-            "text": "增收不增利",
-            "cls": "risk"
-          }
-        ],
-        "positive": false
-      },
-      "resonance": {
-        "dims": {
-          "同行浅破发": false,
-          "深度破发": false,
-          "业绩双增": false,
-          "信号有效": true
-        },
-        "score": 1,
-        "clean": true,
-        "hit": false,
-        "missing": [
-          "同行浅破发",
-          "深度破发",
-          "业绩双增"
         ]
       }
     },
@@ -6172,7 +5442,7 @@
         "prime_cost_20d": 23.15,
         "cost_gap": -0.0416,
         "turnover": 1.6093,
-        "score": 62.8273097,
+        "score": 59.2551551,
         "ratio_3d": 0.120133333333,
         "as_of": "2026-12-31",
         "flow_split": null
@@ -6235,6 +5505,34 @@
     }
   ],
   "excluded": [
+    {
+      "code": "603448",
+      "name": "天博智能",
+      "layer": "P0",
+      "reason": "复权数据缺失",
+      "evidence": ""
+    },
+    {
+      "code": "001248",
+      "name": "华润新能源",
+      "layer": "P0",
+      "reason": "复权数据缺失",
+      "evidence": ""
+    },
+    {
+      "code": "001365",
+      "name": "天海电子",
+      "layer": "P0",
+      "reason": "复权数据缺失",
+      "evidence": ""
+    },
+    {
+      "code": "603293",
+      "name": "埃泰克",
+      "layer": "P0",
+      "reason": "复权数据缺失",
+      "evidence": ""
+    },
     {
       "code": "001220",
       "name": "世盟股份",
@@ -6321,12 +5619,13 @@
     }
   ],
   "changes": {
-    "prev_as_of": "2026-12-30",
-    "added": [
-      "603406"
-    ],
+    "prev_as_of": "2026-12-31",
+    "added": [],
     "removed": [
-      "001220"
+      "001248",
+      "001365",
+      "603293",
+      "603448"
     ]
   }
 }
