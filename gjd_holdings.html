@@ -555,7 +555,8 @@ window.DATA_DICT = [["日期","交易日","YYYY-MM-DD","腾讯 fqkline 沪深300
     var year = end.slice(0,4), idx = [];
     for(var i=0;i<D.dates.length;i++){ if(D.dates[i].slice(0,4) === year) idx.push(i); }
     var tEl = document.getElementById('yrTitle');
-    if(tEl) tEl.textContent = year + ' 单年速览';
+    if(tEl){ var yNow = (new Date()).getFullYear();
+      tEl.textContent = year + (parseInt(year,10) < yNow ? ' 全年速览' : ' 单年速览'); }
     if(!idx.length){ el.style.display = 'none'; return; }
     var ds=[], vs=[], pc=[];
     for(var k=0;k<idx.length;k++){ var t = idx[k]; ds.push(D.dates[t]); vs.push(D.ratio[t]); pc.push(D.pct252[t]); }
@@ -586,12 +587,14 @@ window.DATA_DICT = [["日期","交易日","YYYY-MM-DD","腾讯 fqkline 沪深300
       xAxis: { type: 'category', data: ds, boundaryGap: false,
         axisLine: { lineStyle: { color: '#2a3145' } }, axisTick: { show: false },
         axisLabel: { color: '#8b949e', fontSize: 11, interval: function(i, v){ return i === 0 || v.slice(5,7) !== ds[i-1].slice(5,7); },
-          formatter: function(v){ return (+v.slice(5,7)) + '月'; } } },
+          formatter: function(v){ return v.slice(5,7) + '月'; } },
+        splitLine: { show: true, interval: function(i, v){ return i === 0 || v.slice(5,7) !== ds[i-1].slice(5,7); },
+          lineStyle: { color: '#1d2433' } } },
       yAxis: { type: 'value',
         min: function(v){ return Math.max(0, Math.floor((v.min - 0.18) * 10) / 10); },
         max: function(v){ return Math.ceil((v.max + 0.30) * 10) / 10; },
         axisLabel: { color: '#8b949e', fontSize: 11, formatter: function(v){ return v.toFixed(1) + '%'; } },
-        splitLine: { lineStyle: { color: '#171d26' } } },
+        splitLine: { lineStyle: { color: '#1d2433' } } },
       series: [{
         name: '占流通市值比', type: 'line', data: vs, smooth: false, symbol: 'none',
         lineStyle: { color: '#f7c948', width: 2.4 },
