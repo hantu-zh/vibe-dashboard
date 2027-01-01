@@ -457,7 +457,7 @@ footer a:hover{color:var(--cyan)}
   var dualSort={k:'diffpct',dir:-1}, rankSort={k:'strength',dir:-1};
   var dualFilter={q:'',abn:false,miss:false,dir:'all'};
   var rankFilter={q:'',low:false,excludeLow:false,dir:'all'};
-  var shiftMode='video'; // ⑦ 窗口模式: video(复刻视频口径) | d20 | d60
+  var shiftMode='d20'; // ⑦ 窗口模式: d20(近20日·滚动,默认) | d60(近60日·滚动) | video(复刻视频口径·固定历史基准)
   var COLORS=['#00e5ff','#ff2d6a','#ffb020','#1dd6a0','#8b7cff','#ff7ac6','#5fd0ff'];
   var DEAD=0.15; // 涨跌死区(%)，区内不判方向
 
@@ -523,24 +523,30 @@ footer a:hover{color:var(--cyan)}
   // ---------- ⑦ 主攻方向迁移 ----------
   // 数据: snap.categories[] = {name, flow, cum60, series[逐日净申赎]}; series 对齐 history.dates 尾部
   // 口径: 板块窗口净申赎 ÷ 全市场窗口净申赎总额(含负值) = 结构占比; 对比前期 vs 近期两窗口
-  function shiftWindow(){
+  function shiftAxisDates(){
     var dates=(snap.history&&snap.history.dates)||[];
     var cats=snap.categories||[];
     var L=cats.length?cats[0].series.length:0;
-    var sd=dates.slice(-L); // series 对应的日期轴
-    var n=sd.length;
-    if(shiftMode==='video'){
-      // 复刻视频口径: 前期 10/15-11/30, 近期 12/01-12/18 (按数据年份)
+    return {sd:dates.slice(-L),n:Math.min(dates.length,L)}; // series 对应的日期轴
+  }
+  // 指定模式的窗口: w1/w2=索引数组, d1/d2=真实日期区间(MM-DD~MM-DD, 滚动窗口随数据移动)
+  function shiftWindowFor(mode,sd,n){
+    var w1=[],w2=[];
+    if(mode==='video'){
+      // 复刻视频口径: 前期 10/15-11/30, 近期 12/01-12/18 (按数据年份, 固定历史基准, 不随数据滚动)
       var yr=(sd[n-1]||'').slice(0,4);
       var lo1=yr+'-10-15',hi1=yr+'-11-30',lo2=yr+'-12-01',hi2=yr+'-12-18';
-      var w1=[],w2=[];
       sd.forEach(function(d,i){if(d>=lo1&&d<=hi1)w1.push(i);if(d>=lo2&&d<=hi2)w2.push(i);});
-      return {d1:lo1.slice(5)+'–'+hi1.slice(5),d2:lo2.slice(5)+'–'+hi2.slice(5),w1:w1,w2:w2};
+      return {d1:lo1.slice(5)+'~'+hi1.slice(5),d2:lo2.slice(5)+'~'+hi2.slice(5),w1:w1,w2:w2};
     }
-    var k=shiftMode==='d20'?20:60;
-    var w1=[],w2=[];
+    var k=mode==='d60'?60:20;
     for(var i=0;i<n;i++){if(i>=n-2*k&&i<n-k)w1.push(i);else if(i>=n-k)w2.push(i);}
-    return {d1:'前'+k+'日',d2:'近'+k+'日',w1:w1,w2:w2};
+    var rg=function(w){return w.length?(sd[w[0]]||'').slice(5)+'~'+(sd[w[w.length-1]]||'').slice(5):'—';};
+    return {d1:rg(w1),d2:rg(w2),w1:w1,w2:w2};
+  }
+  function shiftWindow(){
+    var A=shiftAxisDates();
+    return shiftWindowFor(shiftMode,A.sd,A.n);
   }
   function renderShift(){
     var cats=snap.categories||[];
@@ -567,7 +573,10 @@ footer a:hover{color:var(--cyan)}
     var sorted=rows.slice().sort(function(a,b){return b.b-a.b;}); // 按近期净申赎额排序
     var maxAbs=Math.max.apply(null,rows.map(function(r){return Math.max(Math.abs(r.p1),Math.abs(r.p2));}).concat([1]));
     // tabs
-    var tabs=[['video','视频口径 (10/15–11/30 vs 12/01–12/18)'],['d20','近20日'],['d60','近60日']];
+    var AD=shiftAxisDates();
+    var W20=shiftWindowFor('d20',AD.sd,AD.n), W60=shiftWindowFor('d60',AD.sd,AD.n), WV=shiftWindowFor('video',AD.sd,AD.n);
+    var cut=AD.n?'（数据截止 '+(AD.sd[AD.n-1]||'').slice(5)+'）':'';
+    var tabs=[['d20','近20日 · '+W20.d1+' vs '+W20.d2],['d60','近60日 · '+W60.d1+' vs '+W60.d2],['video','视频口径 · 固定基准 '+WV.d1+' vs '+WV.d2+'，不滚动'+cut]];
     document.getElementById('shiftTabs').innerHTML=tabs.map(function(t){
       return '<button class="shift-tab'+(shiftMode===t[0]?' on':'')+'" data-m="'+t[0]+'">'+t[1]+'</button>';
     }).join('');
@@ -641,7 +650,7 @@ footer a:hover{color:var(--cyan)}
     });
     document.getElementById('shiftNote').innerHTML='<div class="note-sum"><span><b>口径</b>：板块净申赎÷全市场净申赎总额（含负值）＝结构占比，比较前期 vs 近期两窗口变化；占比翻倍＝主攻方向生变。<b>红＝占比升、绿＝占比降</b>（仅方向，与净流入/流出无关）。</span><button class="note-toggle" data-note="shiftNote">查看完整口径 ▾</button></div>'+
       '<div class="note-body"><div class="note-tools"><input class="note-search" type="text" placeholder="搜索口径关键词，匹配处高亮…"><button class="copy-btn" data-copy="shiftNoteText">⧉ 复制口径</button></div>'+
-      '<div class="note-text" id="shiftNoteText">借鉴视频「主攻方向迁移」方法论：把时段切成前后两段，比较各板块净申赎占全市场总额的比例变化。<b>占比上升＝该方向资金结构权重增强</b>，占比翻倍即为「主攻方向生变」信号；占比转负＝资金撤离。数据源＝snapshot.categories[].series（逐日净申赎，对齐 history.dates 尾部）。窗口：<b>复刻视频口径</b>＝前期10/15–11/30 vs 近期12/01–12/18；<b>近20/60日</b>＝等分前后两半。与视频数字略有差异是分母口径/窗口天数不同所致，方向一致。结构性观测，非真实资金归因。<b>颜色与条形</b>：红/绿只表示占比变化方向（↑升红、↓降绿），不代表资金净流入/净流出；条形长度按 |占比| 绘制，负值占比同样按绝对值画长、数字带负号；横轴刻度随当前窗口最大|占比|自动归一。</div></div>';
+      '<div class="note-text" id="shiftNoteText">借鉴视频「主攻方向迁移」方法论：把时段切成前后两段，比较各板块净申赎占全市场总额的比例变化。<b>占比上升＝该方向资金结构权重增强</b>，占比翻倍即为「主攻方向生变」信号；占比转负＝资金撤离。数据源＝snapshot.categories[].series（逐日净申赎，对齐 history.dates 尾部）。窗口：<b>近20/60日</b>（默认近20日，滚动窗口）＝最近 N 个交易日等分前后两半，标签与卡片显示真实日期区间，随每日数据滚动；<b>视频口径</b>＝固定历史基准（前期10/15–11/30 vs 近期12/01–12/18，写死、不随数据滚动，仅供与视频对照）。与视频数字略有差异是分母口径/窗口天数不同所致，方向一致。结构性观测，非真实资金归因。<b>颜色与条形</b>：红/绿只表示占比变化方向（↑升红、↓降绿），不代表资金净流入/净流出；条形长度按 |占比| 绘制，负值占比同样按绝对值画长、数字带负号；横轴刻度随当前窗口最大|占比|自动归一。</div></div>';
     bindShiftNote();
   }
   // 窗口切换会重建 shiftNote 的 innerHTML，需重新绑定其折叠/搜索/复制
