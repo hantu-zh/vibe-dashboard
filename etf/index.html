@@ -563,5 +563,27 @@
     .catch(function(e){J('lsStats').textContent='空头持仓数据暂不可用（'+((e&&e.message)||'加载失败')+'）';});
 })();
 </script>
+
+<script>
+/* 嵌入 chan_report 时上报内容高度，外层把 iframe 撑到实际高度，页面只留一条滚动条 */
+(function(){
+  if(window.parent === window) return;
+  var last = -1;
+  function send(){
+    var h = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+    if(!h || Math.abs(h - last) < 2) return;
+    last = h;
+    try{ window.parent.postMessage({ type:'vibeFrameHeight', h: h }, '*'); }catch(e){}
+  }
+  window.addEventListener('load', send);
+  window.addEventListener('resize', send);
+  setTimeout(send, 300); setTimeout(send, 1500); setTimeout(send, 4000);
+  if('ResizeObserver' in window){
+    var ro = new ResizeObserver(send);
+    ro.observe(document.documentElement);
+    if(document.body) ro.observe(document.body);
+  }
+})();
+</script>
 </body>
 </html>
