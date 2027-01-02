@@ -188,6 +188,16 @@
   #legend{top:112px}
   #loading{z-index:40}
 </style>
+<style id="mobile-cards-offset">
+  /* 手机窄屏（逻辑宽 ≤520px）：信息卡与图例卡纵向堆叠，避免图例卡压住信息卡的「收起」按钮；
+     topbar 允许换行，按钮不再挤压成竖排文字。桌面端不受影响。 */
+  @media(max-width:520px){
+    #topbar{flex-wrap:wrap;height:auto;min-height:54px;padding:8px 16px;gap:8px 10px}
+    #info{width:min(278px,calc(100vw - 32px))}
+    #legend{left:16px;right:auto}
+    #guideWrap{width:calc(100vw - 32px)}
+  }
+</style>
 
 <div id="app"></div>
 
@@ -1053,6 +1063,30 @@ function bindToggle(headId, cardId, toggleId){
     tog.textContent=card.classList.contains('collapsed')?'展开 ▸':'收起 ▾';
   });
 }
+// —— 手机窄屏：卡片纵向堆叠（图例卡跟随信息卡下方，宽度 ≤520px 时生效）——
+(function(){
+  const mInfo=document.getElementById('info'), mLegend=document.getElementById('legend'),
+        mLegendTog=document.getElementById('legendToggle'), mTopbar=document.getElementById('topbar');
+  const mMq=matchMedia('(max-width:520px)');
+  function syncCardTops(){
+    if(mMq.matches){
+      mInfo.style.top=(mTopbar.getBoundingClientRect().bottom+12)+'px';
+      mLegend.style.top=(mInfo.getBoundingClientRect().bottom+10)+'px';
+    }else{
+      mInfo.style.top=''; mLegend.style.top='';
+    }
+  }
+  if(mMq.matches && !mLegend.classList.contains('collapsed')){
+    mLegend.classList.add('collapsed');
+    if(mLegendTog) mLegendTog.textContent='展开 ▸';
+  }
+  window.addEventListener('resize',syncCardTops);
+  if('ResizeObserver' in window){
+    new ResizeObserver(syncCardTops).observe(mInfo);
+    new ResizeObserver(syncCardTops).observe(mTopbar);
+  }
+  syncCardTops();
+})();
 bindToggle('guideHead','guide','guideToggle');
 bindToggle('readHead','readguide','readToggle');
 bindToggle('infoHead','info','infoToggle');
