@@ -191,6 +191,9 @@
 <style id="mobile-cards-offset">
   /* 手机窄屏（逻辑宽 ≤520px）：信息卡与图例卡纵向堆叠，避免图例卡压住信息卡的「收起」按钮；
      topbar 允许换行，按钮不再挤压成竖排文字。桌面端不受影响。 */
+  /* 容器本体放行指针事件（透明空隙不拦截触摸/滚轮），卡片自身恢复可点 */
+  #guideWrap{pointer-events:none}
+  #guideWrap .gcard{pointer-events:auto}
   @media(max-width:520px){
     #topbar{flex-wrap:wrap;height:auto;min-height:54px;padding:8px 16px;gap:8px 10px}
     #info{width:min(278px,calc(100vw - 32px))}
@@ -1076,9 +1079,16 @@ function bindToggle(headId, cardId, toggleId){
       mInfo.style.top=''; mLegend.style.top='';
     }
   }
-  if(mMq.matches && !mLegend.classList.contains('collapsed')){
-    mLegend.classList.add('collapsed');
-    if(mLegendTog) mLegendTog.textContent='展开 ▸';
+  // 窄屏默认收起图例卡与解读卡，把画面让给 3D（都可点「展开」再看）
+  if(mMq.matches){
+    [['legend', mLegend, mLegendTog], ['guide', document.getElementById('guide'), document.getElementById('guideToggle')]]
+      .forEach(function(pair){
+        var card = pair[1], tog = pair[2];
+        if(card && !card.classList.contains('collapsed')){
+          card.classList.add('collapsed');
+          if(tog) tog.textContent = '展开 ▸';
+        }
+      });
   }
   window.addEventListener('resize',syncCardTops);
   if('ResizeObserver' in window){
