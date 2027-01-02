@@ -329,9 +329,26 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 app.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
+// —— 滚轮缩放除零修复：three 0.160 OrbitControls 的 getZoomScale 用 (devicePixelRatio|0) 做除数，
+// 浏览器页面缩放 <100%（如 80%/90%）时 dpr=0.8 → 取整为 0 → 除零 → 一档滚轮距离归零（贴脸）/反向飞到无穷远。
+// 给 window.devicePixelRatio 套一层“最低 1”的影子 getter 根除除零；renderer 像素比已在上方按真实 dpr 设置，不受影响。
+(function(){
+  try{
+    var dprDesc = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')
+               || Object.getOwnPropertyDescriptor(Window.prototype, 'devicePixelRatio');
+    if(dprDesc && dprDesc.get){
+      Object.defineProperty(window, 'devicePixelRatio', {
+        get: function(){ return Math.max(1, dprDesc.get.call(window)); },
+        configurable: true
+      });
+    }
+  }catch(e){}
+})();
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI*0.52;
+controls.minDistance = 100;   // 缩放下限：防止把相机缩进山体（内部面被剔除，看起来像“缩不回来”）
+controls.maxDistance = 3200;  // 缩放上限：略大于正面/俯视预设(2700)，防止飞出远裁剪面导致画面空白
 controls.target.set(0, 25, 0);
 let needsRender = true;
 controls.addEventListener('change', ()=>{ needsRender = true; });
